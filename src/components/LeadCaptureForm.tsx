@@ -1,8 +1,12 @@
 import { useId, useState, type FormEvent } from 'react'
 import {
+  DEFAULT_LEAD_INTEREST,
+  DEMO_LEAD_INTERESTS,
+  DEMO_MULTI_FACILITY_INTEREST,
   LEAD_INTERESTS,
   LEAD_ROLES,
   LEAD_FAILURE_MESSAGE,
+  MULTI_FACILITY_LEAD_INTEREST,
   buildLeadMailto,
   emptyLeadForm,
   leadSubmitErrorMessage,
@@ -19,16 +23,26 @@ interface LeadCaptureFormProps {
   defaultInterest?: LeadInterest
   idPrefix?: string
   variant?: 'modal' | 'page'
+  hidePricing?: boolean
+}
+
+function demoSafeInterest(interest: LeadInterest): string {
+  if (interest === MULTI_FACILITY_LEAD_INTEREST) return DEMO_MULTI_FACILITY_INTEREST
+  if ((DEMO_LEAD_INTERESTS as readonly string[]).includes(interest)) return interest
+  return DEFAULT_LEAD_INTEREST
 }
 
 export default function LeadCaptureForm({
   defaultInterest = '15-Min Walkthrough',
   idPrefix,
   variant = 'modal',
+  hidePricing = false,
 }: LeadCaptureFormProps) {
   const reactId = useId()
   const prefix = idPrefix ?? `lead-${reactId.replace(/:/g, '')}`
-  const [form, setForm] = useState<LeadFormValues>(() => emptyLeadForm(defaultInterest))
+  const resolvedInterest = hidePricing ? demoSafeInterest(defaultInterest) : defaultInterest
+  const interestOptions = hidePricing ? DEMO_LEAD_INTERESTS : LEAD_INTERESTS
+  const [form, setForm] = useState<LeadFormValues>(() => emptyLeadForm(resolvedInterest))
   const [errors, setErrors] = useState<LeadFieldErrors>({})
   const [status, setStatus] = useState<SubmitState>('idle')
   const [mailto, setMailto] = useState('')
@@ -213,7 +227,7 @@ export default function LeadCaptureForm({
             value={form.interest}
             onChange={(event) => update('interest', event.target.value)}
           >
-            {LEAD_INTERESTS.map((interest) => (
+            {interestOptions.map((interest) => (
               <option key={interest} value={interest}>
                 {interest}
               </option>

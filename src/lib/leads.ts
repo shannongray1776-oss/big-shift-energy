@@ -30,6 +30,9 @@ export const EARLY_ADOPTER_LEAD_INTEREST: LeadInterest =
 export const MULTI_FACILITY_LEAD_INTEREST: LeadInterest =
   'Multi-Facility Lifetime Discount (2+ buildings)'
 
+export const DEMO_LEAD_INTERESTS = ['15-Min Walkthrough', 'Multiple buildings'] as const
+export const DEMO_MULTI_FACILITY_INTEREST = 'Multiple buildings'
+
 export const LEAD_TIMEOUT_MESSAGE =
   'The request took too long and was stopped after 8 seconds. You can try again, or email us directly and we will still follow up.'
 export const LEAD_FAILURE_MESSAGE =
@@ -57,7 +60,7 @@ export interface LeadFieldErrors {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export function emptyLeadForm(interest: LeadInterest = DEFAULT_LEAD_INTEREST): LeadFormValues {
+export function emptyLeadForm(interest: string = DEFAULT_LEAD_INTEREST): LeadFormValues {
   return {
     fullName: '',
     role: '',
