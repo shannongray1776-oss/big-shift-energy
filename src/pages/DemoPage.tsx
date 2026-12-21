@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import BrandMark from '../components/BrandMark'
 import FillShiftModal from '../components/FillShiftModal'
 import MasterScheduleModal, { type LoadedSchedule } from '../components/MasterScheduleModal'
@@ -317,17 +316,14 @@ export default function DemoPage() {
     <div className="demo-shell">
       <header className="demo-top">
         <div className="wrap demo-top-inner">
-          <Link className="brand" to="/">
+          <div className="brand">
             <BrandMark />
             <span>
               Big Shift Energy
               <small>Interactive white-label demo</small>
             </span>
-          </Link>
+          </div>
           <div className="hero-actions" style={{ marginTop: 0 }}>
-            <Link className="btn btn-ghost btn-small" to="/">
-              Back to site
-            </Link>
             <button
               className="btn btn-ghost btn-small"
               type="button"
@@ -625,7 +621,11 @@ export default function DemoPage() {
       {toast && !modal ? <div className="toast">{toast}</div> : null}
 
       {walkthroughOpen ? (
-        <WalkthroughModal interest={DEFAULT_LEAD_INTEREST} onClose={() => setWalkthroughOpen(false)} />
+        <WalkthroughModal
+          interest={DEFAULT_LEAD_INTEREST}
+          hidePricing
+          onClose={() => setWalkthroughOpen(false)}
+        />
       ) : null}
     </div>
   )

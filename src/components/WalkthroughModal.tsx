@@ -5,17 +5,28 @@ import { modalTitleForInterest, type LeadInterest } from '../lib/leads'
 interface WalkthroughModalProps {
   interest: LeadInterest
   onClose: () => void
+  hidePricing?: boolean
 }
 
-export default function WalkthroughModal({ interest, onClose }: WalkthroughModalProps) {
+const DEMO_WALKTHROUGH_INTRO =
+  "Share a few details and we'll set up a practical 15-minute walkthrough for your building."
+const PRICING_WALKTHROUGH_INTRO =
+  'Share a few details and we will set up a practical 15-minute walkthrough for your building. Founding facilities: free for 90 days, then $150/month for life.'
+
+export default function WalkthroughModal({ interest, onClose, hidePricing = false }: WalkthroughModalProps) {
   return (
     <Modal title={modalTitleForInterest(interest)} onClose={onClose} className="lead" labelledBy="walkthrough-modal-title">
       <div data-testid="walkthrough-modal">
         <p className="muted lead-intro">
-          Share a few details and we will set up a practical 15-minute walkthrough for your building. Founding
-          facilities: free for 90 days, then $150/month for life.
+          {hidePricing ? DEMO_WALKTHROUGH_INTRO : PRICING_WALKTHROUGH_INTRO}
         </p>
-        <LeadCaptureForm key={interest} defaultInterest={interest} idPrefix="walkthrough" variant="modal" />
+        <LeadCaptureForm
+          key={interest}
+          defaultInterest={interest}
+          idPrefix="walkthrough"
+          variant="modal"
+          hidePricing={hidePricing}
+        />
       </div>
     </Modal>
   )
