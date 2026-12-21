@@ -90,13 +90,3 @@ export interface GroupedCallOff {
   variants: string[]
   records: CallOffRecord[]
 }
-
-export interface LeadRequest {
-  id: string
-  name: string
-  role: string
-  facilityName: string
-  bedCount: string
-  contact: string
-  createdAt: string
-}

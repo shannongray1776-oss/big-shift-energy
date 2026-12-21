@@ -4,8 +4,9 @@ Sales website and interactive white-label demo for Big Shift Energy, a floor-sta
 
 ## What is included
 
-- `/` — sales landing page with hero, problem, features, pricing, founder story, FAQ, and founding-pilot form
+- `/` — sales landing page with hero, problem, features, pricing, founder story, FAQ, and a walkthrough / founding-spot lead form
 - `/demo` — clickable demo with Admin and Floor Supervisor views, live census/PPD math, floor boards, call-off tracking, and zone sheet preview
+- CTA buttons open a lead-capture modal. Submissions go to the founding inbox through FormSubmit AJAX, which works on a static host with no backend.
 
 All demo data is fictional. The sample building is **Oakridge Meadows Skilled Nursing & Rehab** (96 beds). No real facility, staff, or resident data is used.
 

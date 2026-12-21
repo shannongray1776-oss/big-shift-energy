@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import BrandMark from '../components/BrandMark'
 import Modal from '../components/Modal'
+import WalkthroughModal from '../components/WalkthroughModal'
+import { DEFAULT_LEAD_INTEREST } from '../lib/leads'
 import {
   SAMPLE_DATES,
   clearDemoState,
@@ -57,6 +59,7 @@ export default function DemoPage() {
   const [modal, setModal] = useState<ModalKind>(null)
   const [selected, setSelected] = useState<Assignment | null>(null)
   const [toast, setToast] = useState('')
+  const [walkthroughOpen, setWalkthroughOpen] = useState(false)
 
   const census = state.censusByDate[date] ?? 84
   const metrics = useMemo(
@@ -214,6 +217,13 @@ export default function DemoPage() {
             <Link className="btn btn-ghost btn-small" to="/">
               Back to site
             </Link>
+            <button
+              className="btn btn-ghost btn-small"
+              type="button"
+              onClick={() => setWalkthroughOpen(true)}
+            >
+              Book a walkthrough
+            </button>
             <button className="btn btn-primary btn-small" type="button" onClick={resetDemo}>
               Reset Demo Data
             </button>
@@ -518,6 +528,10 @@ export default function DemoPage() {
       ) : null}
 
       {toast && !modal ? <div className="toast">{toast}</div> : null}
+
+      {walkthroughOpen ? (
+        <WalkthroughModal interest={DEFAULT_LEAD_INTEREST} onClose={() => setWalkthroughOpen(false)} />
+      ) : null}
     </div>
   )
 }

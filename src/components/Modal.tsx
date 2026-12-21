@@ -8,6 +8,7 @@ interface ModalProps {
   labelledBy?: string
   actions?: ReactNode
   hideHeader?: boolean
+  className?: string
 }
 
 export default function Modal({
@@ -18,6 +19,7 @@ export default function Modal({
   labelledBy = 'modal-title',
   actions,
   hideHeader = false,
+  className,
 }: ModalProps) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -35,7 +37,7 @@ export default function Modal({
   return (
     <div className="modal-backdrop" onClick={onClose} role="presentation">
       <div
-        className={`modal-card${wide ? ' wide' : ''}`}
+        className={`modal-card${wide ? ' wide' : ''}${className ? ` ${className}` : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
