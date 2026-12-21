@@ -1,13 +1,15 @@
-import { STARTING_CENSUS } from '../lib/staffing'
+import { kindForTag, STARTING_CENSUS } from '../lib/staffing'
 import type {
   Assignment,
   CallOffRecord,
+  CoverageTag,
   DemoState,
   Floor,
   Role,
   SampleDate,
   ShiftId,
   ShiftLength,
+  ShiftWindow,
   StaffKind,
 } from '../lib/types'
 
@@ -17,7 +19,42 @@ export const SAMPLE_DATES: SampleDate[] = [
   { iso: '2026-12-23', label: 'Wed Dec 23', weekday: 'Wednesday' },
 ]
 
-export const DEMO_STORAGE_KEY = 'bse-demo-state-v1'
+export const DEMO_STORAGE_KEY = 'bse-demo-state-v2'
+
+export interface FloatCandidate {
+  name: string
+  tag: CoverageTag
+}
+
+export const DEMO_FLOAT_POOL: FloatCandidate[] = [
+  { name: 'Rowan Blake', tag: 'Float' },
+  { name: 'Paloma Reyes', tag: 'Float' },
+  { name: 'Gideon Frost', tag: 'PRN' },
+  { name: 'Nia Okeke', tag: 'PRN' },
+  { name: 'Hugo Lang', tag: 'PRN' },
+  { name: 'Maren Vogel', tag: 'Agency' },
+  { name: 'Elliot Shaw', tag: 'Agency' },
+  { name: 'Amara Whitfield', tag: 'Agency' },
+]
+
+export function floatKind(tag: CoverageTag): StaffKind {
+  return kindForTag(tag)
+}
+
+export function describeDate(iso: string): SampleDate {
+  const known = SAMPLE_DATES.find((item) => item.iso === iso)
+  if (known) return known
+  const [year, month, day] = iso.split('-').map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day))
+  const weekday = date.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
+  const label = date.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
+  return { iso, label, weekday }
+}
 
 let assignmentSeq = 0
 let callOffSeq = 0
@@ -30,6 +67,7 @@ function assignment(
   name: string,
   length: ShiftLength = 1,
   kind: StaffKind = 'regular',
+  window?: ShiftWindow,
 ): Assignment {
   assignmentSeq += 1
   return {
@@ -42,6 +80,8 @@ function assignment(
     length,
     kind,
     calledOff: false,
+    canceled: false,
+    window: length === 1 ? 'full' : window,
   }
 }
 
@@ -75,9 +115,9 @@ function dayRoster(date: string, variant: 'mon' | 'tue' | 'wed'): Assignment[] {
     assignment(date, '1', '1st Floor', 'CNA', 'Tasha Nguyen'),
     assignment(date, '1', '1st Floor', 'CNA', 'Luis Ortega'),
     assignment(date, '1', '1st Floor', 'CNA', variant === 'tue' ? 'Imani Brooks' : 'Keisha Brown'),
-    assignment(date, '1', '1st Floor', 'CNA', 'Omar Haddad', 0.5),
-    assignment(date, '1', '1st Floor', 'CNA', 'Sable Quinn', 0.5),
-    assignment(date, '1', '1st Floor', 'CNA', 'Nina Kowalski', 0.5),
+    assignment(date, '1', '1st Floor', 'CNA', 'Omar Haddad', 0.5, 'regular', 'early'),
+    assignment(date, '1', '1st Floor', 'CNA', 'Sable Quinn', 0.5, 'regular', 'late'),
+    assignment(date, '1', '1st Floor', 'CNA', 'Nina Kowalski', 0.5, 'regular', 'early'),
     assignment(date, '1', '1st Floor', 'CNA', 'Morgan Ellis', 1, 'agency'),
     assignment(date, '1', '2nd Floor', 'RN', 'Jordan Hale'),
     assignment(date, '1', '2nd Floor', 'LPN', 'Chris Okonkwo'),
@@ -86,26 +126,26 @@ function dayRoster(date: string, variant: 'mon' | 'tue' | 'wed'): Assignment[] {
     assignment(date, '1', '2nd Floor', 'CNA', 'Caleb Foster'),
     assignment(date, '1', '2nd Floor', 'CNA', 'Rosa Delgado'),
     assignment(date, '1', '2nd Floor', 'CNA', 'Jamal Wright'),
-    assignment(date, '1', '2nd Floor', 'CNA', 'Harper Quinn', 0.5),
+    assignment(date, '1', '2nd Floor', 'CNA', 'Harper Quinn', 0.5, 'regular', 'early'),
     assignment(date, '2', '1st Floor', 'RN', 'Priya Nandakumar'),
     assignment(date, '2', '1st Floor', 'LPN', 'Samira Patel'),
     assignment(date, '2', '1st Floor', 'CNA', 'Sofia Alvarez'),
     assignment(date, '2', '1st Floor', 'CNA', 'Malik Johnson'),
     assignment(date, '2', '1st Floor', 'CNA', 'Grace Kim'),
     assignment(date, '2', '1st Floor', 'CNA', 'Andre Baptiste'),
-    assignment(date, '2', '1st Floor', 'CNA', 'Lila Moretti', 0.5),
+    assignment(date, '2', '1st Floor', 'CNA', 'Lila Moretti', 0.5, 'regular', 'early'),
     assignment(date, '2', '2nd Floor', 'RN', 'Elena Vasquez'),
     assignment(date, '2', '2nd Floor', 'LPN', 'Avery Brooks'),
     assignment(date, '2', '2nd Floor', 'CNA', 'Benito Cruz'),
     assignment(date, '2', '2nd Floor', 'CNA', 'Paige Ellison'),
     assignment(date, '2', '2nd Floor', 'CNA', 'Yusuf Demir'),
     assignment(date, '2', '2nd Floor', 'CNA', 'Clara Bennett'),
-    assignment(date, '2', '2nd Floor', 'CNA', 'Theo Marsh', 0.5),
+    assignment(date, '2', '2nd Floor', 'CNA', 'Theo Marsh', 0.5, 'regular', 'early'),
     assignment(date, '3', '1st Floor', 'RN', 'Marcus Webb'),
     assignment(date, '3', '1st Floor', 'LPN', 'Noah Feldman'),
     assignment(date, '3', '1st Floor', 'CNA', 'Amira Solis'),
     assignment(date, '3', '1st Floor', 'CNA', 'Jonah Pell'),
-    assignment(date, '3', '1st Floor', 'CNA', 'Ruth Calder', 0.5),
+    assignment(date, '3', '1st Floor', 'CNA', 'Ruth Calder', 0.5, 'regular', 'early'),
     assignment(date, '3', '2nd Floor', 'RN', 'Helen Okada'),
     assignment(date, '3', '2nd Floor', 'LPN', 'Irene Cho'),
     assignment(date, '3', '2nd Floor', 'CNA', 'Simon Adeyemi'),
@@ -114,7 +154,14 @@ function dayRoster(date: string, variant: 'mon' | 'tue' | 'wed'): Assignment[] {
   )
 
   if (eveningAgency) {
-    rows.push(assignment(date, '2', '2nd Floor', 'CNA', 'Casey Bloom', 1, 'agency'))
+    // Agency covers 1st Floor. 2nd Floor keeps an open LPN line and Theo's unpaired 2P-6P half.
+    const openLpn = rows.findIndex(
+      (row) => row.name === 'Avery Brooks' && row.shift === '2' && row.floor === '2nd Floor',
+    )
+    if (openLpn >= 0) rows.splice(openLpn, 1)
+    rows.push(assignment(date, '2', '1st Floor', 'CNA', 'Casey Bloom', 1, 'agency', 'full'))
+    const casey = rows[rows.length - 1]
+    casey.tag = 'Agency'
   }
 
   if (variant === 'wed') {
