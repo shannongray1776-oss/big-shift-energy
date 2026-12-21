@@ -18,7 +18,6 @@ export const SAMPLE_DATES: SampleDate[] = [
 ]
 
 export const DEMO_STORAGE_KEY = 'bse-demo-state-v1'
-export const LEAD_STORAGE_KEY = 'bse-lead-requests-v1'
 
 let assignmentSeq = 0
 let callOffSeq = 0

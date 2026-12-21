@@ -1,9 +1,17 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AgencyCalculator from '../components/AgencyCalculator'
 import BrandMark from '../components/BrandMark'
-import Modal from '../components/Modal'
-import { createSeedState, LEAD_STORAGE_KEY, SAMPLE_DATES } from '../data/sample'
+import LeadCaptureForm from '../components/LeadCaptureForm'
+import WalkthroughModal from '../components/WalkthroughModal'
+import { createSeedState, SAMPLE_DATES } from '../data/sample'
+import {
+  DEFAULT_LEAD_INTEREST,
+  EARLY_ADOPTER_LEAD_INTEREST,
+  FOUNDING_LEAD_INTEREST,
+  MULTI_FACILITY_LEAD_INTEREST,
+  type LeadInterest,
+} from '../lib/leads'
 import {
   FACILITY_BEDS,
   FACILITY_NAME,
@@ -11,7 +19,6 @@ import {
   formatHours,
   formatPpd,
 } from '../lib/staffing'
-import type { LeadRequest } from '../lib/types'
 
 const FEATURES = [
   {
@@ -71,21 +78,17 @@ const FAQS = [
   },
 ]
 
-const emptyLead = {
-  name: '',
-  role: 'DON',
-  facilityName: '',
-  bedCount: '',
-  contact: '',
-}
-
 export default function LandingPage() {
-  const [walkthroughOpen, setWalkthroughOpen] = useState(false)
+  const [leadInterest, setLeadInterest] = useState<LeadInterest | null>(null)
   const preview = useMemo(() => {
     const seed = createSeedState()
     const date = SAMPLE_DATES[0].iso
     return dayMetrics(seed.assignments, date, seed.censusByDate[date], '1')
   }, [])
+
+  function openLead(interest: LeadInterest) {
+    setLeadInterest(interest)
+  }
 
   return (
     <div>
@@ -109,7 +112,11 @@ export default function LandingPage() {
             <Link className="btn btn-ghost btn-small" to="/demo">
               Live demo
             </Link>
-            <button className="btn btn-primary btn-small" type="button" onClick={() => setWalkthroughOpen(true)}>
+            <button
+              className="btn btn-primary btn-small"
+              type="button"
+              onClick={() => openLead(DEFAULT_LEAD_INTEREST)}
+            >
               Book a walkthrough
             </button>
           </nav>
@@ -137,7 +144,7 @@ export default function LandingPage() {
                 <Link className="btn btn-primary" to="/demo">
                   Try Live Interactive Demo
                 </Link>
-                <button className="btn btn-navy" type="button" onClick={() => setWalkthroughOpen(true)}>
+                <button className="btn btn-navy" type="button" onClick={() => openLead(DEFAULT_LEAD_INTEREST)}>
                   Book a 15-Min Walkthrough
                 </button>
               </div>
@@ -301,9 +308,9 @@ export default function LandingPage() {
                   <li>Same live board, PPD math, and zone sheets &amp; master monthly schedules</li>
                   <li>Built for the first buildings willing to run it on the floor</li>
                 </ul>
-                <a className="btn btn-primary" href="#contact">
+                <button className="btn btn-primary" type="button" onClick={() => openLead(FOUNDING_LEAD_INTEREST)}>
                   Claim a founding spot
-                </a>
+                </button>
               </article>
               <article className="price-card">
                 <h3>Early Adopter Offer</h3>
@@ -316,7 +323,7 @@ export default function LandingPage() {
                   <li>Regular vs. agency hours breakdown</li>
                   <li>Call-off tracker and one-click daily zone sheet &amp; master schedule PDFs</li>
                 </ul>
-                <button className="btn btn-navy" type="button" onClick={() => setWalkthroughOpen(true)}>
+                <button className="btn btn-navy" type="button" onClick={() => openLead(EARLY_ADOPTER_LEAD_INTEREST)}>
                   Talk through a building
                 </button>
               </article>
@@ -331,7 +338,7 @@ export default function LandingPage() {
                   <li>Same floor tools in every building</li>
                   <li>Pricing that stays easy to audit</li>
                 </ul>
-                <button className="btn btn-ghost" type="button" onClick={() => setWalkthroughOpen(true)}>
+                <button className="btn btn-ghost" type="button" onClick={() => openLead(MULTI_FACILITY_LEAD_INTEREST)}>
                   Ask about multiple buildings
                 </button>
               </article>
@@ -383,12 +390,11 @@ export default function LandingPage() {
             <div className="contact-grid">
               <div>
                 <p className="section-lead">
-                  Founding facilities run free for 90 days, then $150/month for life. Share the role, bed count, and
-                  best contact. This form stores the request on this device and gives you a mail fallback, so it works
-                  even before a live inbox is connected.
+                  Founding facilities run free for 90 days, then $150/month for life. Share your role, facility, and
+                  work email. We will reach out within one business day to set up a 15-minute walkthrough.
                 </p>
               </div>
-              <LeadForm />
+              <LeadCaptureForm idPrefix="contact" variant="page" defaultInterest={DEFAULT_LEAD_INTEREST} />
             </div>
           </div>
         </section>
@@ -411,155 +417,12 @@ export default function LandingPage() {
         <Link className="btn btn-primary" to="/demo">
           Try demo
         </Link>
-        <button className="btn btn-navy" type="button" onClick={() => setWalkthroughOpen(true)}>
+        <button className="btn btn-navy" type="button" onClick={() => openLead(DEFAULT_LEAD_INTEREST)}>
           Book walkthrough
         </button>
       </div>
 
-      {walkthroughOpen ? (
-        <Modal title="Book a 15-min walkthrough" onClose={() => setWalkthroughOpen(false)}>
-          <p className="muted" style={{ margin: '12px 0 16px' }}>
-            A short working session for NHAs, DONs, ADONs, and schedulers. Founding facilities: free for 90 days, then
-            $150/month for life.
-          </p>
-          <LeadForm compact onDone={() => undefined} />
-        </Modal>
-      ) : null}
+      {leadInterest ? <WalkthroughModal interest={leadInterest} onClose={() => setLeadInterest(null)} /> : null}
     </div>
   )
-}
-
-function LeadForm({ compact = false, onDone }: { compact?: boolean; onDone?: () => void }) {
-  const [form, setForm] = useState(emptyLead)
-  const [submitted, setSubmitted] = useState<LeadRequest | null>(null)
-
-  function update(field: keyof typeof emptyLead, value: string) {
-    setForm((current) => ({ ...current, [field]: value }))
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const request: LeadRequest = {
-      id: `lead-${Date.now()}`,
-      ...form,
-      createdAt: new Date().toISOString(),
-    }
-    const existing = readLeads()
-    localStorage.setItem(LEAD_STORAGE_KEY, JSON.stringify([request, ...existing]))
-    setSubmitted(request)
-    onDone?.()
-  }
-
-  if (submitted) {
-    const mailto = buildMailto(submitted)
-    return (
-      <div className={`confirm-box${compact ? '' : ' form-card'}`}>
-        <h3>Request saved.</h3>
-        <p>
-          Thanks, {submitted.name}. We have the {submitted.role} request for {submitted.facilityName} on this
-          device. If you want a copy in your inbox, use the mail fallback below.
-        </p>
-        <div className="form-actions">
-          <a className="btn btn-primary" href={mailto}>
-            Open mail fallback
-          </a>
-          <button
-            className="btn btn-ghost"
-            type="button"
-            onClick={() => {
-              setSubmitted(null)
-              setForm(emptyLead)
-            }}
-          >
-            Send another
-          </button>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <form className={compact ? undefined : 'panel form-card'} onSubmit={handleSubmit}>
-      <div className="form-grid">
-        <div className="field">
-          <label htmlFor={compact ? 'modal-name' : 'name'}>Name</label>
-          <input
-            id={compact ? 'modal-name' : 'name'}
-            required
-            value={form.name}
-            onChange={(event) => update('name', event.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor={compact ? 'modal-role' : 'role'}>Role</label>
-          <select
-            id={compact ? 'modal-role' : 'role'}
-            value={form.role}
-            onChange={(event) => update('role', event.target.value)}
-          >
-            <option>DON</option>
-            <option>ADON</option>
-            <option>Administrator</option>
-            <option>Scheduler</option>
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor={compact ? 'modal-facility' : 'facility'}>Facility Name</label>
-          <input
-            id={compact ? 'modal-facility' : 'facility'}
-            required
-            value={form.facilityName}
-            onChange={(event) => update('facilityName', event.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor={compact ? 'modal-beds' : 'beds'}>Bed Count</label>
-          <input
-            id={compact ? 'modal-beds' : 'beds'}
-            required
-            inputMode="numeric"
-            value={form.bedCount}
-            onChange={(event) => update('bedCount', event.target.value)}
-          />
-        </div>
-        <div className="field full">
-          <label htmlFor={compact ? 'modal-contact' : 'contact'}>Email / Phone</label>
-          <input
-            id={compact ? 'modal-contact' : 'contact'}
-            required
-            value={form.contact}
-            onChange={(event) => update('contact', event.target.value)}
-          />
-        </div>
-      </div>
-      <div className="form-actions">
-        <button className="btn btn-primary" type="submit">
-          Request a founding spot
-        </button>
-      </div>
-    </form>
-  )
-}
-
-function readLeads(): LeadRequest[] {
-  try {
-    const raw = localStorage.getItem(LEAD_STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as LeadRequest[]) : []
-  } catch {
-    return []
-  }
-}
-
-function buildMailto(request: LeadRequest): string {
-  const subject = encodeURIComponent(`Big Shift Energy walkthrough: ${request.facilityName}`)
-  const body = encodeURIComponent(
-    [
-      `Name: ${request.name}`,
-      `Role: ${request.role}`,
-      `Facility: ${request.facilityName}`,
-      `Bed count: ${request.bedCount}`,
-      `Contact: ${request.contact}`,
-    ].join('\n'),
-  )
-  return `mailto:?subject=${subject}&body=${body}`
 }
