@@ -1,5 +1,7 @@
 export const LEAD_INBOX = 'shannon.gray1776@icloud.com'
-export const FORMSUBMIT_ENDPOINT = `https://formsubmit.co/ajax/${LEAD_INBOX}`
+export const WEB3FORMS_ENDPOINT = 'https://api.web3forms.com/submit'
+export const WEB3FORMS_ACCESS_KEY = '25df09f9-2f98-4793-9a03-4c00f5631603'
+export const LEAD_SUBMIT_TIMEOUT_MS = 8000
 
 export const LEAD_ROLES = [
   'DON',
@@ -27,6 +29,11 @@ export const EARLY_ADOPTER_LEAD_INTEREST: LeadInterest =
   'Early Adopter ($105/mo × 3 mo → $199/mo)'
 export const MULTI_FACILITY_LEAD_INTEREST: LeadInterest =
   'Multi-Facility Lifetime Discount (2+ buildings)'
+
+export const LEAD_TIMEOUT_MESSAGE =
+  'The request took too long and was stopped after 8 seconds. You can try again, or email us directly and we will still follow up.'
+export const LEAD_FAILURE_MESSAGE =
+  'The request could not be sent just now. You can email us directly and we will still follow up.'
 
 export interface LeadFormValues {
   fullName: string
@@ -82,21 +89,54 @@ export function leadSubject(values: LeadFormValues): string {
   return `Big Shift Energy Lead: ${values.facilityName.trim()} (${values.interest.trim()})`
 }
 
-export function buildLeadPayload(values: LeadFormValues): Record<string, string> {
+function leadField(value: string, fallback: string): string {
+  return value.trim() || fallback
+}
+
+export function buildLeadSummary(values: LeadFormValues, source: string): string {
+  return [
+    `Name: ${values.fullName.trim()}`,
+    `Role: ${values.role.trim()}`,
+    `Facility: ${values.facilityName.trim()}`,
+    `Beds: ${leadField(values.bedCount, 'Not provided')}`,
+    `Email: ${values.workEmail.trim()}`,
+    `Phone: ${leadField(values.phone, 'Not provided')}`,
+    `Interest: ${values.interest.trim()}`,
+    `Notes: ${leadField(values.note, 'No note provided')}`,
+    `Source: ${source}`,
+  ].join('\n')
+}
+
+export function buildLeadPayload(
+  values: LeadFormValues,
+  source = 'Website',
+): Record<string, string> {
+  const name = values.fullName.trim()
+  const role = values.role.trim()
+  const facility = values.facilityName.trim()
+  const beds = leadField(values.bedCount, 'Not provided')
+  const email = values.workEmail.trim()
+  const phone = leadField(values.phone, 'Not provided')
+  const interest = values.interest.trim()
+  const notes = leadField(values.note, 'No note provided')
+  const sourceLabel = source.trim() || 'Website'
+
   return {
-    name: values.fullName.trim(),
-    role: values.role.trim(),
-    facility: values.facilityName.trim(),
-    bedCount: values.bedCount.trim() || 'Not provided',
-    email: values.workEmail.trim(),
-    phone: values.phone.trim() || 'Not provided',
-    interest: values.interest.trim(),
-    message: values.note.trim() || 'No note provided',
-    _subject: leadSubject(values),
-    _template: 'table',
-    _captcha: 'false',
-    _honey: values.honey,
-    _replyto: values.workEmail.trim(),
+    access_key: WEB3FORMS_ACCESS_KEY,
+    subject: leadSubject(values),
+    from_name: 'Big Shift Energy Website',
+    botcheck: '',
+    name,
+    role,
+    facility,
+    beds,
+    email,
+    phone,
+    interest,
+    notes,
+    source: sourceLabel,
+    replyto: email,
+    message: buildLeadSummary(values, sourceLabel),
   }
 }
 
@@ -117,26 +157,47 @@ export function buildLeadMailto(values: LeadFormValues): string {
   return `mailto:${LEAD_INBOX}?subject=${subject}&body=${body}`
 }
 
-export async function submitLead(values: LeadFormValues): Promise<void> {
-  const response = await fetch(FORMSUBMIT_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify(buildLeadPayload(values)),
-  })
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === 'AbortError'
+}
 
-  if (!response.ok) {
-    throw new Error('Lead submission failed')
-  }
+export function leadSubmitErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message.trim()) return error.message
+  return LEAD_FAILURE_MESSAGE
+}
 
-  const data = (await response.json().catch(() => null)) as
-    | { success?: boolean | string; message?: string }
-    | null
+export async function submitLead(values: LeadFormValues, source = 'Website'): Promise<void> {
+  const controller = new AbortController()
+  const timeoutId = globalThis.setTimeout(() => controller.abort(), LEAD_SUBMIT_TIMEOUT_MS)
 
-  if (data && (data.success === false || data.success === 'false')) {
-    throw new Error(data.message || 'Lead submission failed')
+  try {
+    const response = await fetch(WEB3FORMS_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(buildLeadPayload(values, source)),
+      signal: controller.signal,
+    })
+
+    const data = (await response.json().catch(() => null)) as
+      | { success?: boolean; message?: string; body?: { message?: string } }
+      | null
+
+    if (!(response.ok && data?.success === true)) {
+      throw new Error(LEAD_FAILURE_MESSAGE)
+    }
+  } catch (error) {
+    if (isAbortError(error)) {
+      throw new Error(LEAD_TIMEOUT_MESSAGE)
+    }
+    if (error instanceof Error && error.message === LEAD_FAILURE_MESSAGE) {
+      throw error
+    }
+    throw new Error(LEAD_FAILURE_MESSAGE)
+  } finally {
+    globalThis.clearTimeout(timeoutId)
   }
 }
 

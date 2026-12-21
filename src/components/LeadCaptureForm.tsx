@@ -2,8 +2,10 @@ import { useId, useState, type FormEvent } from 'react'
 import {
   LEAD_INTERESTS,
   LEAD_ROLES,
+  LEAD_FAILURE_MESSAGE,
   buildLeadMailto,
   emptyLeadForm,
+  leadSubmitErrorMessage,
   submitLead,
   validateLeadForm,
   type LeadFieldErrors,
@@ -30,6 +32,8 @@ export default function LeadCaptureForm({
   const [errors, setErrors] = useState<LeadFieldErrors>({})
   const [status, setStatus] = useState<SubmitState>('idle')
   const [mailto, setMailto] = useState('')
+  const [errorMessage, setErrorMessage] = useState(LEAD_FAILURE_MESSAGE)
+  const source = variant === 'page' ? 'Landing page contact form' : 'Walkthrough modal'
 
   function update<K extends keyof LeadFormValues>(field: K, value: LeadFormValues[K]) {
     setForm((current) => ({ ...current, [field]: value }))
@@ -51,10 +55,11 @@ export default function LeadCaptureForm({
 
     setStatus('sending')
     try {
-      await submitLead(form)
+      await submitLead(form, source)
       setStatus('success')
-    } catch {
+    } catch (error) {
       setMailto(buildLeadMailto(form))
+      setErrorMessage(leadSubmitErrorMessage(error))
       setStatus('error')
     }
   }
@@ -82,7 +87,7 @@ export default function LeadCaptureForm({
         <label htmlFor={`${prefix}-company`}>Company</label>
         <input
           id={`${prefix}-company`}
-          name="_honey"
+          name="botcheck"
           tabIndex={-1}
           autoComplete="off"
           value={form.honey}
@@ -231,8 +236,8 @@ export default function LeadCaptureForm({
 
       {status === 'error' ? (
         <div className="form-error" data-testid="lead-error" role="alert">
-          <p>The request could not be sent just now. You can email us directly and we will still follow up.</p>
-          <a className="btn btn-navy" href={mailto}>
+          <p>{errorMessage}</p>
+          <a className="btn btn-navy" href={mailto} data-testid="lead-mailto">
             Open email fallback
           </a>
         </div>
