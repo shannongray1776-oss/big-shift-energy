@@ -4,7 +4,7 @@ Sales website and interactive white-label demo for Big Shift Energy, a floor-sta
 
 ## What is included
 
-- `/` — sales landing page with an executive problem-first hero, live V2 schedule preview, features, pricing, founder story, FAQ, and a walkthrough / founding-spot lead form
+- `/` — sales landing page with a short hero, square section tiles, tabbed Live Board / Features / Agency Savings / Pricing / FAQ, and a walkthrough / founding-spot lead form
 - `/demo` — standalone clickable demo with a compact 3-shift enterprise grid, House RN rules, live census/PPD math, Add Hours, Update Census, daily Zones staffing sheets, call-off / NCNS tracking, master schedule upload, and Admin Team Chat
 - CTA buttons open a lead-capture modal. Submissions go to the founding inbox through Web3Forms, which works on a static host with no backend. If the request fails or takes longer than 8 seconds, the form shows an email fallback instead of hanging.
 

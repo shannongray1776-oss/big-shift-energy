@@ -131,6 +131,7 @@ p {
   font-weight: 650;
   letter-spacing: -0.02em;
   color: var(--ink);
+  white-space: nowrap;
 }
 
 .brand-mark {
@@ -181,8 +182,13 @@ p {
   font-size: 14px;
 }
 
-.nav-links a:not(.btn):hover {
+.nav-links a:not(.btn):hover,
+.nav-links a:not(.btn).is-active {
   color: var(--ink);
+}
+
+.nav-links a:not(.btn).is-active {
+  color: var(--plum-2);
 }
 
 .btn {
@@ -254,7 +260,7 @@ textarea:focus-visible,
 }
 
 .hero {
-  padding: 48px 0 32px;
+  padding: 28px 0 8px;
 }
 
 .eyebrow {
@@ -267,20 +273,108 @@ textarea:focus-visible,
 }
 
 .hero h1 {
-  font-size: clamp(2rem, 4vw, 3.15rem);
-  max-width: 18ch;
+  font-size: clamp(1.7rem, 3.4vw, 2.55rem);
+  max-width: 22ch;
   letter-spacing: -0.04em;
 }
 
 .hero-copy {
-  margin-top: 14px;
+  margin-top: 12px;
   color: var(--muted);
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   max-width: 62ch;
 }
 
 .hero-actions {
-  margin-top: 22px;
+  margin-top: 18px;
+}
+
+.tile-nav-section {
+  position: sticky;
+  top: 52px;
+  z-index: 11;
+  padding: 10px 0;
+  background: var(--canvas);
+  border-bottom: 1px solid var(--line);
+}
+
+.nav-tiles {
+  display: grid;
+  grid-template-columns: repeat(5, 136px);
+  justify-content: start;
+  gap: 10px;
+}
+
+.nav-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  width: 136px;
+  height: 136px;
+  padding: 12px;
+  text-align: left;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.nav-tile-icon {
+  color: var(--plum);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.nav-tile strong {
+  display: block;
+  font-size: 14px;
+  letter-spacing: -0.02em;
+}
+
+.nav-tile-short {
+  display: none;
+}
+
+.nav-tile-hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.nav-tile:hover,
+.nav-tile.is-active {
+  border-color: var(--plum);
+  background: var(--plum-soft);
+}
+
+.nav-tile.is-active strong {
+  color: var(--plum-2);
+}
+
+.nav-tile:focus-visible {
+  outline: 2px solid rgba(109, 40, 217, 0.35);
+  outline-offset: 2px;
+}
+
+.landing-panel .product-preview {
+  margin-top: 16px;
+}
+
+.landing-panel .grid-row td {
+  height: 32px;
+}
+
+.landing-panel .shift-column-head {
+  padding: 8px 10px;
+}
+
+.contact-compact {
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
 }
 
 .proof-strip {
@@ -362,27 +456,27 @@ textarea:focus-visible,
 }
 
 .section {
-  padding: 64px 0;
-  scroll-margin-top: 72px;
+  padding: 28px 0 36px;
+  scroll-margin-top: 220px;
 }
 
 #pricing,
 #features,
 #faq,
 #contact,
-#problem,
-#calculator,
-#compare {
-  scroll-margin-top: 72px;
+#board,
+#calculator {
+  scroll-margin-top: 220px;
 }
 
-.section h2 {
-  font-size: clamp(1.6rem, 3vw, 2.2rem);
-  max-width: 20ch;
+.section h2,
+.calculator-section h2 {
+  font-size: clamp(1.4rem, 2.6vw, 1.9rem);
+  max-width: 28ch;
 }
 
 .section-lead {
-  margin-top: 12px;
+  margin-top: 10px;
   color: var(--muted);
   max-width: 64ch;
 }
@@ -393,7 +487,7 @@ textarea:focus-visible,
 .strategy-grid {
   display: grid;
   gap: 12px;
-  margin-top: 28px;
+  margin-top: 18px;
 }
 
 .card-grid,
@@ -479,11 +573,13 @@ textarea:focus-visible,
   font-weight: 600;
 }
 
-.price {
+.price,
+.price-card .price {
   font-size: 1.8rem;
   margin: 8px 0 10px;
   font-weight: 700;
   letter-spacing: -0.03em;
+  color: var(--ink);
 }
 
 .price-card ul,
@@ -516,6 +612,7 @@ textarea:focus-visible,
 .calculator-card {
   grid-template-columns: 1.05fr 0.95fr;
   padding: 20px;
+  margin-top: 16px;
 }
 
 .founder-points {
@@ -1478,11 +1575,11 @@ textarea:focus-visible,
 }
 
 .calculator-section {
-  padding-top: 8px;
+  padding-top: 20px;
 }
 
 .strategy-strip {
-  margin-top: 28px;
+  margin-top: 16px;
 }
 
 @media (max-width: 1100px) {
@@ -1495,6 +1592,16 @@ textarea:focus-visible,
   .zones-metrics,
   .team-chat {
     grid-template-columns: 1fr;
+  }
+
+  .nav-tiles {
+    grid-template-columns: repeat(5, 120px);
+  }
+
+  .nav-tile {
+    width: 120px;
+    height: 120px;
+    padding: 10px;
   }
 
   .shift-switch {
@@ -1567,6 +1674,61 @@ textarea:focus-visible,
   }
 
   .hero {
+    padding-bottom: 12px;
+  }
+
+  .site-header .nav-links .btn-primary {
+    display: none;
+  }
+
+  .nav-tiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .nav-tile {
+    width: auto;
+    height: auto;
+    aspect-ratio: 1;
+    min-height: 0;
+    padding: 8px 6px;
+    gap: 4px;
+  }
+
+  .tile-nav-section {
+    top: 52px;
+    padding: 8px 0;
+  }
+
+  .section,
+  #pricing,
+  #features,
+  #faq,
+  #contact,
+  #board,
+  #calculator {
+    scroll-margin-top: 160px;
+  }
+
+  .nav-tile-title,
+  .nav-tile-hint {
+    display: none;
+  }
+
+  .nav-tile-short {
+    display: inline;
+  }
+
+  .nav-tile strong {
+    font-size: 11px;
+  }
+
+  .nav-tile-icon {
+    font-size: 14px;
+  }
+
+  .landing-panel,
+  .contact-compact {
     padding-bottom: 96px;
   }
 
