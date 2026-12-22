@@ -25,11 +25,11 @@ export interface Assignment {
   length: ShiftLength
   kind: StaffKind
   calledOff: boolean
-  /** No-call / no-show. Distinct from a call-off; still logged in the tracker. */
+  /** No-call / no-show. Distinct from a call-off; still logged in the call-off log. */
   ncns?: boolean
   /** Which part of the shift this person is covering. Full shifts omit it. */
   window?: ShiftWindow
-  /** DON canceled the shift. Distinct from a call-off: still visible, not in the tracker. */
+  /** DON canceled the shift. Distinct from a call-off: still visible, not in the call-off log. */
   canceled?: boolean
   tag?: CoverageTag
 }

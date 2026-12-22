@@ -238,7 +238,7 @@ export default function DemoPage() {
         item.id === assignment.id ? { ...item, canceled: true } : item,
       ),
     }))
-    showToast(`${assignment.name} canceled. Hours and PPD updated. Call-off tracker was not changed.`)
+    showToast(`${assignment.name} canceled. Hours and PPD updated. Call-off log was not changed.`)
   }
 
   function restoreStaff(assignment: Assignment) {
@@ -533,7 +533,7 @@ export default function DemoPage() {
 
         {tab === 'calloffs' ? (
           <section className="panel">
-            <h3>Call-off tracker</h3>
+            <h3>Call-off log</h3>
             <p className="muted">Repeat and misspelled names are grouped automatically. A call-off or NCNS creates a NEED only when minimums drop.</p>
             <div className="calloff-list">
               {groupedCallOffs.map((group) => (
