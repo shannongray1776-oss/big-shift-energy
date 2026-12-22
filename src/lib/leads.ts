@@ -1,6 +1,6 @@
-export const LEAD_INBOX = 'shannon.gray1776@icloud.com'
+export const LEAD_INBOX = 'shannon@bigshiftenergy.app'
 export const WEB3FORMS_ENDPOINT = 'https://api.web3forms.com/submit'
-export const WEB3FORMS_ACCESS_KEY = '25df09f9-2f98-4793-9a03-4c00f5631603'
+export const WEB3FORMS_ACCESS_KEY = '2998d54c-cef5-46d9-b0c3-732409265041'
 export const LEAD_SUBMIT_TIMEOUT_MS = 8000
 
 export const LEAD_ROLES = [
