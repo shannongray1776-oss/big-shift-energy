@@ -18,7 +18,7 @@ const STRATEGY_CARDS = [
   },
   {
     title: 'Spot the "every other Friday" pattern.',
-    body: 'The Call-Off Tracker groups duplicate names so you plug chronic holes with PRN staff ahead of time instead of scrambling at dawn.',
+    body: 'The Call-Off Log groups duplicate names so you plug chronic holes with PRN staff ahead of time instead of scrambling at dawn.',
   },
   {
     title: 'Catch agency creep before the invoice does.',

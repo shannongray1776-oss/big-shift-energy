@@ -27,7 +27,7 @@ const FEATURES = [
     body: 'Update today’s census or log extra regular, agency, or facility hours. PPD recalculates immediately without rewriting historical days.',
   },
   {
-    title: 'Built-in call-off tracker',
+    title: 'Built-in call-off log',
     body: 'Repeat call-offs and NCNS events group automatically, even when the name is misspelled. Patterns jump out before the same hole shows up three weekends in a row.',
   },
   {
@@ -59,7 +59,7 @@ const FAQS = [
   },
   {
     q: 'What is the Early Adopter Offer?',
-    a: 'The first 25 buyers pay $105/month per facility for the first 3 months, then $199/month per facility. That includes unlimited Admin and Floor Supervisor logins, live PPD and state ratios, regular vs. agency hours, the call-off tracker, and one-click daily zone sheet and master schedule PDFs.',
+    a: 'The first 25 buyers pay $105/month per facility for the first 3 months, then $199/month per facility. That includes unlimited Admin and Floor Supervisor logins, live PPD and state ratios, regular vs. agency hours, the call-off log, and one-click daily zone sheet and master schedule PDFs.',
   },
   {
     q: 'Do you discount multi-building groups?',
@@ -260,7 +260,7 @@ export default function LandingPage() {
                   <li>Unlimited Admin and Floor Supervisor logins</li>
                   <li>Live PPD and state ratios</li>
                   <li>Regular vs. agency hours breakdown</li>
-                  <li>Call-off tracker and one-click daily zone sheet &amp; master schedule PDFs</li>
+                  <li>Call-off log and one-click daily zone sheet &amp; master schedule PDFs</li>
                 </ul>
                 <button className="btn btn-navy" type="button" onClick={() => openLead(EARLY_ADOPTER_LEAD_INTEREST)}>
                   Talk through a building
