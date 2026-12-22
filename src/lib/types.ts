@@ -6,9 +6,13 @@ export type StaffKind = 'regular' | 'agency'
 export type ShiftLength = 1 | 0.5
 export type ShiftWindow = 'full' | 'early' | 'late'
 export type CoverageTag = 'Regular' | 'Float' | 'PRN' | 'Agency'
-export type DemoTab = 'board' | 'calendar' | 'dashboard' | 'calloffs'
+export type DemoTab = 'board' | 'calendar' | 'dashboard' | 'calloffs' | 'chat'
 export type FloorFilter = 'all' | Floor
 export type CensusScope = 'day' | 'following'
+export type AbsenceKind = 'calloff' | 'ncns'
+export type ExtraHourKind = 'regular' | 'agency' | 'facility'
+export type ChatChannel = 'all-staffing' | 'shift-handoff' | 'call-offs-coverage'
+export type ChatPersona = 'adon' | 'scheduler' | 'regional' | 'supervisor'
 
 export interface Assignment {
   id: string
@@ -21,6 +25,8 @@ export interface Assignment {
   length: ShiftLength
   kind: StaffKind
   calledOff: boolean
+  /** No-call / no-show. Distinct from a call-off; still logged in the tracker. */
+  ncns?: boolean
   /** Which part of the shift this person is covering. Full shifts omit it. */
   window?: ShiftWindow
   /** DON canceled the shift. Distinct from a call-off: still visible, not in the tracker. */
@@ -36,12 +42,31 @@ export interface CallOffRecord {
   shift: ShiftId
   zone: Zone
   source: 'history' | 'live'
+  kind?: AbsenceKind
+}
+
+export interface ExtraHoursEntry {
+  id: string
+  date: string
+  kind: ExtraHourKind
+  hours: number
+  note?: string
+}
+
+export interface ChatMessage {
+  id: string
+  channel: ChatChannel
+  persona: ChatPersona
+  body: string
+  createdAt: string
+  shiftTag?: string
 }
 
 export interface DemoState {
   assignments: Assignment[]
   callOffs: CallOffRecord[]
   censusByDate: Record<string, number>
+  extraHours: ExtraHoursEntry[]
   /** When set, the demo date control is this month's calendar (YYYY-MM). */
   calendarMonth?: string
   scheduleLabel?: string
@@ -151,6 +176,7 @@ export interface DayMetrics {
   licensedPpd: number
   regularHours: number
   agencyHours: number
+  extraHours: number
   hoursTable: ShiftHoursRow[]
   meetsPpd: boolean
   meetsRnPpd: boolean

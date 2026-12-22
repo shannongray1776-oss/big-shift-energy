@@ -2,6 +2,7 @@ import { kindForTag, STARTING_CENSUS, zoneForRole } from '../lib/staffing'
 import type {
   Assignment,
   CallOffRecord,
+  ChatMessage,
   CoverageTag,
   DemoState,
   Floor,
@@ -24,7 +25,8 @@ export const SAMPLE_DATES: SampleDate[] = [
   { iso: '2026-12-27', label: 'Sun Dec 27', weekday: 'Sunday', short: 'Sun 27' },
 ]
 
-export const DEMO_STORAGE_KEY = 'bse-demo-state-v3'
+export const DEMO_STORAGE_KEY = 'bse-demo-state-v4'
+export const CHAT_STORAGE_KEY = 'bse-demo-chat-v1'
 
 export interface FloatCandidate {
   name: string
@@ -91,6 +93,7 @@ function assignment(
     length,
     kind,
     calledOff: false,
+    ncns: false,
     canceled: false,
     window: length === 1 ? 'full' : window,
     tag: kind === 'agency' ? 'Agency' : undefined,
@@ -243,8 +246,59 @@ export function createSeedState(): DemoState {
     assignments,
     callOffs,
     censusByDate,
+    extraHours: [],
   }
 }
+
+export const SEEDED_CHAT: ChatMessage[] = [
+  {
+    id: 'chat-1',
+    channel: 'call-offs-coverage',
+    persona: 'supervisor',
+    body: '2nd shift 2nd Floor: Irene Cho is the only LPN on the unit. We still need a second LPN for 3P–11P.',
+    createdAt: '2026-12-21T14:42:00.000Z',
+    shiftTag: '2nd Shift · 3P–11P',
+  },
+  {
+    id: 'chat-2',
+    channel: 'call-offs-coverage',
+    persona: 'scheduler',
+    body: 'Working the 2nd Floor LPN hole now. Maren Vogel from agency can take 3P–11P if we confirm by 2:15.',
+    createdAt: '2026-12-21T14:51:00.000Z',
+    shiftTag: '2nd Shift · 3P–11P',
+  },
+  {
+    id: 'chat-3',
+    channel: 'shift-handoff',
+    persona: 'adon',
+    body: 'House RN Maya Chen is covering days. Please keep night LPN hours on the radar — Monday night is sitting at 16h, one hour short of 17.',
+    createdAt: '2026-12-21T15:08:00.000Z',
+    shiftTag: 'Night Shift · 11P–7A',
+  },
+  {
+    id: 'chat-4',
+    channel: 'all-staffing',
+    persona: 'regional',
+    body: 'Checking live PPD before dinner pass. Census is 84. If agency fills the evening LPN, confirm the hours land on today only.',
+    createdAt: '2026-12-21T16:20:00.000Z',
+  },
+  {
+    id: 'chat-5',
+    channel: 'shift-handoff',
+    persona: 'supervisor',
+    body: 'Theo Marsh is unpaired on 3P–7P for 2nd Floor aides. If we cannot fill 7P–11P, that half stays a NEED.',
+    createdAt: '2026-12-21T16:36:00.000Z',
+    shiftTag: '2nd Shift · 3P–11P',
+  },
+  {
+    id: 'chat-6',
+    channel: 'all-staffing',
+    persona: 'scheduler',
+    body: 'Casey Bloom is already on 1st Floor 7P–11P as agency. I will not double-book her for the LPN hole.',
+    createdAt: '2026-12-21T16:44:00.000Z',
+    shiftTag: '2nd Shift · 3P–11P',
+  },
+]
 
 export function ensureDateRoster(state: DemoState, date: string): DemoState {
   if (state.assignments.some((assignment) => assignment.date === date)) {
@@ -276,7 +330,10 @@ export function loadDemoState(): DemoState {
     if (parsed.assignments.some((assignment) => !assignment.zone)) {
       return createSeedState()
     }
-    return parsed
+    return {
+      ...parsed,
+      extraHours: parsed.extraHours ?? [],
+    }
   } catch {
     return createSeedState()
   }
@@ -288,4 +345,21 @@ export function saveDemoState(state: DemoState): void {
 
 export function clearDemoState(): void {
   localStorage.removeItem(DEMO_STORAGE_KEY)
+  localStorage.removeItem(CHAT_STORAGE_KEY)
+}
+
+export function loadChatMessages(): ChatMessage[] {
+  try {
+    const raw = localStorage.getItem(CHAT_STORAGE_KEY)
+    if (!raw) return SEEDED_CHAT
+    const parsed = JSON.parse(raw) as ChatMessage[]
+    if (!Array.isArray(parsed) || parsed.length === 0) return SEEDED_CHAT
+    return parsed
+  } catch {
+    return SEEDED_CHAT
+  }
+}
+
+export function saveChatMessages(messages: ChatMessage[]): void {
+  localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages))
 }

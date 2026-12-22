@@ -4,6 +4,7 @@ import type {
   BoardRow,
   CallOffRecord,
   DayMetrics,
+  ExtraHoursEntry,
   Floor,
   FloorFilter,
   GroupedCallOff,
@@ -141,6 +142,10 @@ export function emptyCounts(): RoleCounts {
   return { RN: 0, LPN: 0, CNA: 0 }
 }
 
+export function isOffDuty(assignment: Assignment): boolean {
+  return Boolean(assignment.calledOff || assignment.canceled || assignment.ncns)
+}
+
 export function activeAssignments(
   assignments: Assignment[],
   date: string,
@@ -148,7 +153,7 @@ export function activeAssignments(
   zone?: Zone,
 ): Assignment[] {
   return assignments.filter((assignment) => {
-    if (assignment.calledOff || assignment.canceled) return false
+    if (isOffDuty(assignment)) return false
     if (assignment.date !== date) return false
     if (shift && assignment.shift !== shift) return false
     if (zone && assignment.zone !== zone) return false
@@ -163,12 +168,24 @@ export function visibleAssignments(
   zone?: Zone,
 ): Assignment[] {
   return assignments.filter((assignment) => {
-    if (assignment.calledOff) return false
     if (assignment.date !== date) return false
     if (shift && assignment.shift !== shift) return false
     if (zone && assignment.zone !== zone) return false
     return true
   })
+}
+
+export function extraHoursForDate(entries: ExtraHoursEntry[] | undefined, date: string): ExtraHoursEntry[] {
+  return (entries ?? []).filter((entry) => entry.date === date)
+}
+
+export function sumExtraHours(entries: ExtraHoursEntry[]): { regular: number; agency: number; facility: number; total: number } {
+  const totals = { regular: 0, agency: 0, facility: 0, total: 0 }
+  for (const entry of entries) {
+    totals[entry.kind] += entry.hours
+    totals.total += entry.hours
+  }
+  return totals
 }
 
 export function countStaff(assignments: Assignment[]): RoleCounts {
@@ -209,14 +226,20 @@ export function hoursTable(assignments: Assignment[], date: string): ShiftHoursR
   })
 }
 
-export function dayMetrics(assignments: Assignment[], date: string, census: number): DayMetrics {
+export function dayMetrics(
+  assignments: Assignment[],
+  date: string,
+  census: number,
+  extraHours: ExtraHoursEntry[] = [],
+): DayMetrics {
   const dayStaff = activeAssignments(assignments, date)
   const table = hoursTable(assignments, date)
-  let totalHours = 0
+  const extras = sumExtraHours(extraHoursForDate(extraHours, date))
+  let totalHours = extras.total
   let rnHours = 0
   let licensedHours = 0
-  let regularHours = 0
-  let agencyHours = 0
+  let regularHours = extras.regular + extras.facility
+  let agencyHours = extras.agency
 
   for (const assignment of dayStaff) {
     const hours = hoursForLength(assignment.length)
@@ -242,6 +265,7 @@ export function dayMetrics(assignments: Assignment[], date: string, census: numb
     licensedPpd,
     regularHours,
     agencyHours,
+    extraHours: extras.total,
     hoursTable: table,
     meetsPpd: ppd + 1e-9 >= SAMPLE_PPD_MINIMUM,
     meetsRnPpd: rnPpd + 1e-9 >= SAMPLE_RN_PPD_MINIMUM,
@@ -301,7 +325,7 @@ function buildRoleBlock(
   date: string,
 ): RoleBlock {
   const windows = windowsFor(staff)
-  const active = staff.filter((person) => !person.canceled)
+  const active = staff.filter((person) => !isOffDuty(person))
   const scheduled = countStaff(active)[role]
   const hours = hoursForRole(active, role)
   const shortageHalves = Math.max(0, Math.round((required - scheduled) * 2))
@@ -355,12 +379,10 @@ function buildRoleBlock(
     })
   }
 
-  const fullStaff = staff.filter((person) => windows.get(person.id) === 'full').sort(byName)
+  const fullStaff = active.filter((person) => windows.get(person.id) === 'full').sort(byName)
   const pairedEarly = early.slice(0, paired)
   const pairedLate = late.slice(0, paired)
-  const canceledHalves = staff
-    .filter((person) => person.canceled && windows.get(person.id) !== 'full')
-    .sort(byName)
+  const inactive = staff.filter((person) => isOffDuty(person)).sort(byName)
 
   for (const person of fullStaff) pushStaff(person)
   for (let index = 0; index < paired; index += 1) {
@@ -369,7 +391,7 @@ function buildRoleBlock(
     pushStaff(pairedLate[index], groupId)
   }
   for (const person of unpaired) pushStaff(person, `unpaired-${person.id}`)
-  for (const person of canceledHalves) pushStaff(person)
+  for (const person of inactive) pushStaff(person)
 
   if (orphanHalf) {
     const orphanWindow: ShiftWindow = unpaired.length > 0 ? complement : 'early'
@@ -673,8 +695,8 @@ export function lastName(name: string): string {
   return (parts[parts.length - 1] ?? name).toUpperCase()
 }
 
-export function zoneSheetCsv(assignments: Assignment[], date: string, census: number): string {
-  const metrics = dayMetrics(assignments, date, census)
+export function zoneSheetCsv(assignments: Assignment[], date: string, census: number, extraHours: ExtraHoursEntry[] = []): string {
+  const metrics = dayMetrics(assignments, date, census, extraHours)
   const rows: string[][] = [
     ['Facility', FACILITY_NAME],
     ['Date', date],

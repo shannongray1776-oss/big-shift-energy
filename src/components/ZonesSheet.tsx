@@ -9,7 +9,7 @@ import {
   formatPpd,
   lastName,
 } from '../lib/staffing'
-import type { Assignment, BoardRow, ShiftId, Zone } from '../lib/types'
+import type { Assignment, BoardRow, ExtraHoursEntry, ShiftId, Zone } from '../lib/types'
 
 function sheetName(row: BoardRow): string {
   if (row.kind === 'need' && row.need) return row.need.detail ?? `NEED ${row.need.role} ${row.need.timeLabel}`
@@ -75,14 +75,16 @@ export default function ZonesSheet({
   dateLabel,
   weekday,
   census,
+  extraHours = [],
 }: {
   assignments: Assignment[]
   date: string
   dateLabel: string
   weekday: string
   census: number
+  extraHours?: ExtraHoursEntry[]
 }) {
-  const metrics = dayMetrics(assignments, date, census)
+  const metrics = dayMetrics(assignments, date, census, extraHours)
 
   return (
     <div className="print-root zones-sheet">

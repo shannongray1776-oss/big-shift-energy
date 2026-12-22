@@ -398,6 +398,7 @@ export function projectRotation(staff: RotationPerson[], month = DEMO_MONTH): As
         kind,
         tag: person.tag,
         calledOff: false,
+        ncns: false,
         canceled: false,
       })
     }

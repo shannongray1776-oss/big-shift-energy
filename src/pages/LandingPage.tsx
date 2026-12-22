@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import AgencyCalculator from '../components/AgencyCalculator'
 import BrandMark from '../components/BrandMark'
 import LeadCaptureForm from '../components/LeadCaptureForm'
+import ProductPreview from '../components/ProductPreview'
 import WalkthroughModal from '../components/WalkthroughModal'
-import { createSeedState, SAMPLE_DATES } from '../data/sample'
 import {
   DEFAULT_LEAD_INTEREST,
   EARLY_ADOPTER_LEAD_INTEREST,
@@ -12,13 +12,6 @@ import {
   MULTI_FACILITY_LEAD_INTEREST,
   type LeadInterest,
 } from '../lib/leads'
-import {
-  FACILITY_BEDS,
-  FACILITY_NAME,
-  dayMetrics,
-  formatHours,
-  formatPpd,
-} from '../lib/staffing'
 
 const FEATURES = [
   {
@@ -26,24 +19,24 @@ const FEATURES = [
     body: 'See House RN, 1st Floor, and 2nd Floor coverage for 1st, 2nd, and Night Shift. Half-shifts count as 0.5, and a NEED appears only when minimums are missed.',
   },
   {
-    title: 'Instant Move Staff and Add Staff',
-    body: 'Pull a CNA from 2nd Floor to cover a call-off without hunting through a broken workbook. Counts, NEED badges, and hours update the second you save.',
+    title: 'Call Off, NCNS, and Cancel without losing the row',
+    body: 'Mark the absence, keep the name on the sheet, and let minimums decide whether a NEED opens. Restore puts the nurse back on the floor.',
   },
   {
-    title: 'Admin dashboard for census, PPD, and ratios',
-    body: 'Census, paid hours, sample state ratios, and per-shift Regular vs Agency hours for RN, LPN, and CNA — live, not after payroll.',
+    title: 'Census, extra hours, and live PPD',
+    body: 'Update today’s census or log extra regular, agency, or facility hours. PPD recalculates immediately without rewriting historical days.',
   },
   {
     title: 'Built-in call-off tracker',
-    body: 'Repeat call-offs group automatically, even when the name is misspelled. Patterns jump out before the same hole shows up three weekends in a row.',
+    body: 'Repeat call-offs and NCNS events group automatically, even when the name is misspelled. Patterns jump out before the same hole shows up three weekends in a row.',
   },
   {
-    title: 'One-click zone sheet & master schedule PDF and Excel',
-    body: 'Print a daily sheet that looks like the zone sheet or master monthly schedule nurses already use, with stacked half-shifts and shortage highlights.',
+    title: 'One-click Zones PDF and sheet export',
+    body: 'Print a daily sheet that looks like the Zones workbook nurses already use, with House RN, paired half-shifts, and shortages marked only when minimums fail.',
   },
   {
-    title: 'Next-month rollover and live census updates',
-    body: 'Roll the schedule forward, then change census for one day or every day after. PPD and floor ratios recalculate immediately.',
+    title: 'Admin team chat beside the live schedule',
+    body: 'ADONs, schedulers, regional directors, and RN supervisors can hand off call-offs and agency fills in the same workspace as the board.',
   },
 ]
 
@@ -54,7 +47,7 @@ const FAQS = [
   },
   {
     q: 'Can a floor supervisor use it on a phone?',
-    a: 'Yes. Supervisors can move staff, add coverage, and log call-offs from the floor. Admins keep census controls, agency hours, PPD, and call-off analytics.',
+    a: 'Yes. Supervisors can move staff, add coverage, and log call-offs from the floor. Admins keep census controls, agency hours, PPD, call-off analytics, and team chat.',
   },
   {
     q: 'Do we have to throw out payroll?',
@@ -80,44 +73,32 @@ const FAQS = [
 
 export default function LandingPage() {
   const [leadInterest, setLeadInterest] = useState<LeadInterest | null>(null)
-  const preview = useMemo(() => {
-    const seed = createSeedState()
-    const date = SAMPLE_DATES[0].iso
-    return dayMetrics(seed.assignments, date, seed.censusByDate[date])
-  }, [])
 
   function openLead(interest: LeadInterest) {
     setLeadInterest(interest)
   }
 
   return (
-    <div>
+    <div className="site-shell">
       <a className="skip-link" href="#main">
         Skip to content
       </a>
       <header className="site-header">
         <div className="wrap site-header-inner">
           <Link className="brand" to="/">
-            <BrandMark size={40} />
-            <span>
-              Big Shift Energy
-              <small>Built on the floor. Ready for state survey.</small>
-            </span>
+            <BrandMark size={27} />
+            <span>Big Shift Energy</span>
           </Link>
           <nav className="nav-links" aria-label="Primary">
-            <a href="#calculator">Savings</a>
             <a href="#features">Features</a>
+            <a href="#calculator">Savings</a>
             <a href="#pricing">Pricing</a>
             <a href="#faq">FAQ</a>
             <Link className="btn btn-ghost btn-small" to="/demo">
-              Live demo
+              Live Demo
             </Link>
-            <button
-              className="btn btn-primary btn-small"
-              type="button"
-              onClick={() => openLead(DEFAULT_LEAD_INTEREST)}
-            >
-              Book a walkthrough
+            <button className="btn btn-primary btn-small" type="button" onClick={() => openLead(DEFAULT_LEAD_INTEREST)}>
+              Book a Walkthrough
             </button>
           </nav>
         </div>
@@ -125,80 +106,37 @@ export default function LandingPage() {
 
       <main id="main">
         <section className="hero">
-          <div className="wrap hero-grid">
-            <div>
-              <img className="hero-lockup" src="/brand/obsidian-neon-lockup.png" alt="Big Shift Energy Obsidian Neon logo" />
-              <p className="eyebrow">For NHAs, DONs, ADONs, and schedulers</p>
-              <h1>
-                Ditch the Excel zone sheets{' '}
-                <br className="hero-break" />
-                &amp; master schedules.
-                <br />
-                Run every shift with <span className="nowrap">Big Shift Energy.</span>
-              </h1>
-              <p className="hero-copy">
-                Live 3-shift House RN / LPN / CNA staffing, instant PPD & state ratio math, agency-hour tracking,
-                call-off logs, and one-click daily zone sheets or master monthly schedules — built by a real
-                long-term care nurse leader.
-              </p>
-              <div className="hero-actions">
-                <Link className="btn btn-primary" to="/demo">
-                  Try Live Interactive Demo
-                </Link>
-                <button className="btn btn-navy" type="button" onClick={() => openLead(DEFAULT_LEAD_INTEREST)}>
-                  Book a 15-Min Walkthrough
-                </button>
-              </div>
-              <p className="hero-note">
-                Founding facilities: free for 90 days, then $150/month for life. No login gate on the demo — open it,
-                click around, and reset whenever you want.
-              </p>
+          <div className="wrap">
+            <p className="eyebrow">For SNF Administrators, DONs, ADONs, and Schedulers</p>
+            <h1>Stop running the building from a crossed-out paper schedule.</h1>
+            <p className="hero-copy">
+              Missed call-offs, unpaired half-shifts, and blind PPD math should not decide whether the floor holds.
+              Big Shift Energy gives nursing leadership a live House RN board, state-ratio math, and a printable Zones
+              sheet before survey walks in.
+            </p>
+            <div className="hero-actions">
+              <Link className="btn btn-primary" to="/demo">
+                Try Interactive Demo
+              </Link>
+              <button className="btn btn-ghost" type="button" onClick={() => openLead(DEFAULT_LEAD_INTEREST)}>
+                Book a 15-Min Walkthrough
+              </button>
             </div>
-
-            <aside className="preview-card" aria-label="Sample daily staffing snapshot">
-              <div className="preview-top">
-                <div>
-                  <p className="preview-kicker">Sample building</p>
-                  <strong>{FACILITY_NAME}</strong>
-                  <p className="muted">
-                    {FACILITY_BEDS} beds · House RN · 1st & 2nd Floor · Mon Dec 21
-                  </p>
-                </div>
-                <span className="tag">White-label demo</span>
+            <div className="proof-strip" aria-label="Product proof">
+              <div>
+                <strong>Live PPD & State Ratios</strong>
+                <span>Census, hours, and coverage recalculate as the day changes.</span>
               </div>
-              <div className="preview-stats">
-                <div className="stat-tile">
-                  <span>Census</span>
-                  <strong>{preview.census}</strong>
-                </div>
-                <div className="stat-tile">
-                  <span>Live PPD</span>
-                  <strong>{formatPpd(preview.ppd)}</strong>
-                </div>
-                <div className="stat-tile">
-                  <span>Agency hours</span>
-                  <strong>{formatHours(preview.agencyHours)}</strong>
-                </div>
+              <div>
+                <strong>Zero Missed Call-Offs</strong>
+                <span>Call-offs and NCNS stay visible, grouped, and tied to minimums.</span>
               </div>
-              <div className="preview-rows">
-                <div className="preview-row">
-                  <span>Regular hours today</span>
-                  <strong>{formatHours(preview.regularHours)}</strong>
-                </div>
-                <div className="preview-row">
-                  <span>Agency hours today</span>
-                  <strong>{formatHours(preview.agencyHours)}</strong>
-                </div>
-                {preview.boards.map((board) => (
-                  <div className="preview-row" key={board.shift}>
-                    <span>{board.header.summary}</span>
-                    <strong className={board.header.short ? 'status-short' : 'status-ok'}>
-                      {board.header.short ? 'NEED' : 'Covered'}
-                    </strong>
-                  </div>
-                ))}
+              <div>
+                <strong>One-Click Zones PDF & Sheet</strong>
+                <span>House RN, both floors, and three shifts on the sheet nurses already trust.</span>
               </div>
-            </aside>
+            </div>
+            <ProductPreview />
           </div>
         </section>
 
@@ -206,28 +144,30 @@ export default function LandingPage() {
 
         <section className="section" id="problem">
           <div className="wrap">
-            <p className="eyebrow">The real-world problem</p>
+            <p className="eyebrow">Paper to live</p>
             <h2>The binder is full. The floor is still short.</h2>
             <p className="section-lead">
-              DONs and NHAs do not need another dashboard that looks pretty in a sales deck. They need the shift
-              to hold, the agency bill to stop surprising payroll, and the numbers to be ready before survey walks in.
+              Administrators and DONs do not need another dashboard that looks pretty in a sales deck. They need the
+              shift to hold, the agency bill to stop surprising payroll, and the numbers to be ready before survey
+              walks in.
             </p>
             <div className="card-grid">
               <article className="problem-card">
-                <h3>Excel and paper binder chaos</h3>
+                <h3>Crossed-out paper schedules</h3>
                 <p>
-                  Zone sheets and master monthly schedules live in a workbook nobody trusts, a printed binder, and
-                  three text threads. One moved CNA and the formulas are already wrong.
+                  Zone sheets live in a workbook nobody trusts, a printed binder, and three text threads. One moved
+                  CNA and the formulas are already wrong.
                 </p>
               </article>
               <article className="problem-card">
-                <h3>Runaway agency spend you only see after payroll</h3>
+                <h3>Missed call-offs and NCNS</h3>
                 <p>
-                  Agency hours hide in the daily scramble. By the time the invoice lands, the month is already gone.
+                  The hole shows up after the shift starts. By then the DON is covering the floor and nobody can say
+                  whether minimums still hold.
                 </p>
               </article>
               <article className="problem-card">
-                <h3>State PPD and ratio stress on every shift</h3>
+                <h3>Blind PPD and ratio math</h3>
                 <p>
                   Census moved, a half-shift called off, and now nobody can say whether the building is actually
                   covered. That is a bad feeling at 6:40 AM.
@@ -243,7 +183,7 @@ export default function LandingPage() {
             <h2>Six things the floor actually uses.</h2>
             <p className="section-lead">
               Every feature maps to a real task: covering a hole, counting a half-shift, printing tomorrow’s zone
-              sheet or master schedule, or answering “what is our PPD right now?”
+              sheet, or answering “what is our PPD right now?”
             </p>
             <div className="feature-grid">
               {FEATURES.map((feature, index) => (
@@ -266,7 +206,7 @@ export default function LandingPage() {
                 <p className="compare-kicker">Before</p>
                 <h3>Excel, binders, and guesswork</h3>
                 <ul>
-                  <li>Excel zone sheets or master monthly schedules with formulas that break after one move</li>
+                  <li>Excel zone sheets with formulas that break after one move</li>
                   <li>Call-off binders and text threads nobody can audit</li>
                   <li>Manual PPD math after the shift is already short</li>
                   <li>Surprise agency bills that show up after payroll</li>
@@ -277,9 +217,9 @@ export default function LandingPage() {
                 <h3>Big Shift Energy on the floor</h3>
                 <ul>
                   <li>Live census and PPD, recalculated as the day changes</li>
-                  <li>Instant call-off tracking with repeat names grouped</li>
+                  <li>Call-off and NCNS tracking with repeat names grouped</li>
                   <li>Agency hours visible by role and by shift</li>
-                  <li>1-click daily PDF and Excel zone sheets or master schedules</li>
+                  <li>One-click daily PDF and Excel zone sheets</li>
                 </ul>
               </article>
             </div>
@@ -348,9 +288,7 @@ export default function LandingPage() {
         <section className="section founder">
           <div className="wrap founder-grid">
             <div>
-              <p className="eyebrow" style={{ color: '#3ec6b8' }}>
-                Built on the floor by an LTC nurse leader
-              </p>
+              <p className="eyebrow">Built on the floor by an LTC nurse leader</p>
               <h2>Built for 6 AM call-off chaos and state survey readiness.</h2>
               <p className="section-lead">
                 Big Shift Energy was built by a long-term care nurse leader who has stood on a skilled nursing floor
@@ -362,7 +300,7 @@ export default function LandingPage() {
             <div className="founder-points">
               <div>Half-shifts count as 0.5 because that is how the floor actually staffs.</div>
               <div>Agency hours sit next to regular hours, by role and by shift, while the day is still happening.</div>
-              <div>The zone sheet or master schedule prints like the paper nurses already trust, with shortages marked in plain sight.</div>
+              <div>The zone sheet prints like the paper nurses already trust, with shortages marked in plain sight.</div>
             </div>
           </div>
         </section>
@@ -402,11 +340,8 @@ export default function LandingPage() {
       <footer className="site-footer">
         <div className="wrap footer-inner">
           <div className="brand">
-            <BrandMark size={32} />
-            <span>
-              Big Shift Energy
-              <small>Built on the floor. Ready for state survey.</small>
-            </span>
+            <BrandMark size={27} />
+            <span>Big Shift Energy</span>
           </div>
           <p>Sample demo data only. Oakridge Meadows is a fictional facility.</p>
         </div>
@@ -416,7 +351,7 @@ export default function LandingPage() {
         <Link className="btn btn-primary" to="/demo">
           Try demo
         </Link>
-        <button className="btn btn-navy" type="button" onClick={() => openLead(DEFAULT_LEAD_INTEREST)}>
+        <button className="btn btn-ghost" type="button" onClick={() => openLead(DEFAULT_LEAD_INTEREST)}>
           Book walkthrough
         </button>
       </div>
