@@ -4,14 +4,16 @@ import FillShiftModal from '../components/FillShiftModal'
 import MasterScheduleModal, { type LoadedSchedule } from '../components/MasterScheduleModal'
 import Modal from '../components/Modal'
 import MonthCalendar from '../components/MonthCalendar'
-import FloorStaffingBoard, { RoleTable } from '../components/UnitStaffing'
+import ThreeShiftBoard from '../components/ShiftBoard'
 import WalkthroughModal from '../components/WalkthroughModal'
+import ZonesSheet from '../components/ZonesSheet'
 import { DEFAULT_LEAD_INTEREST } from '../lib/leads'
 import {
   SAMPLE_DATES,
   clearDemoState,
   createSeedState,
   describeDate,
+  ensureDateRoster,
   loadDemoState,
   saveDemoState,
 } from '../data/sample'
@@ -24,19 +26,20 @@ import {
   ROLES,
   SHIFTS,
   STARTING_CENSUS,
-  activeAssignments,
-  buildUnitSheets,
+  buildDayBoards,
   dayMetrics,
   downloadTextFile,
+  fillZoneForNeed,
   formatHours,
   formatPpd,
   groupCallOffs,
-  hoursForLength,
   kindForTag,
   nextSampleDate,
   ppdGaugeTone,
+  previousSampleDate,
   shiftLabel,
   windowLabel,
+  zoneForRole,
   zoneSheetCsv,
 } from '../lib/staffing'
 import type {
@@ -47,52 +50,54 @@ import type {
   DemoState,
   DemoTab,
   Floor,
+  FloorFilter,
   NeedSlot,
   Role,
   ShiftId,
   ShiftLength,
   ShiftWindow,
   StaffKind,
-  ViewerRole,
 } from '../lib/types'
 
 type ModalKind = 'add' | 'move' | 'calloff' | 'census' | 'zone' | 'schedule' | null
 
 const DATE_IDS = SAMPLE_DATES.map((item) => item.iso)
+const TABS: { id: DemoTab; label: string }[] = [
+  { id: 'board', label: 'Daily Board' },
+  { id: 'calendar', label: 'Monthly Calendar' },
+  { id: 'dashboard', label: 'Dashboard' },
+  { id: 'calloffs', label: 'Call-Offs' },
+]
 
 export default function DemoPage() {
   const [state, setState] = useState<DemoState>(() => loadDemoState())
-  const [viewer, setViewer] = useState<ViewerRole>('admin')
   const [date, setDate] = useState(SAMPLE_DATES[0].iso)
-  const [shift, setShift] = useState<ShiftId>('2')
   const [tab, setTab] = useState<DemoTab>('board')
+  const [floorFilter, setFloorFilter] = useState<FloorFilter>('all')
+  const [mobileShift, setMobileShift] = useState<ShiftId>('1')
   const [modal, setModal] = useState<ModalKind>(null)
   const [selected, setSelected] = useState<Assignment | null>(null)
   const [fillSlot, setFillSlot] = useState<NeedSlot | null>(null)
-  const [addFloor, setAddFloor] = useState<Floor>('2nd Floor')
+  const [addFloor, setAddFloor] = useState<Floor>('1st Floor')
   const [toast, setToast] = useState('')
   const [walkthroughOpen, setWalkthroughOpen] = useState(false)
 
-  const census = state.censusByDate[date] ?? 84
-  const metrics = useMemo(
-    () => dayMetrics(state.assignments, date, census, shift),
-    [state.assignments, date, census, shift],
+  const census = state.censusByDate[date] ?? STARTING_CENSUS
+  const metrics = useMemo(() => dayMetrics(state.assignments, date, census), [state.assignments, date, census])
+  const boards = useMemo(
+    () => buildDayBoards(state.assignments, date, floorFilter),
+    [state.assignments, date, floorFilter],
   )
   const groupedCallOffs = useMemo(() => groupCallOffs(state.callOffs), [state.callOffs])
-  const sheets = useMemo(
-    () => buildUnitSheets(state.assignments, date, shift, census),
-    [state.assignments, date, shift, census],
+  const calendarMonth = state.calendarMonth ?? DEMO_MONTH
+  const monthNeeds = useMemo(
+    () => countMonthNeeds(state.assignments, datesInMonth(calendarMonth), state.censusByDate),
+    [state.assignments, calendarMonth, state.censusByDate],
   )
-  const monthNeeds = useMemo(() => {
-    if (!state.calendarMonth) return null
-    return countMonthNeeds(state.assignments, datesInMonth(state.calendarMonth), state.censusByDate)
-  }, [state.assignments, state.calendarMonth, state.censusByDate])
   const selectedDate = describeDate(date)
-  const selectedShift = SHIFTS.find((item) => item.id === shift) ?? SHIFTS[0]
+  const weekDates = useMemo(() => weekStrip(date, state.calendarMonth ? datesInMonth(state.calendarMonth) : DATE_IDS), [date, state.calendarMonth])
   const staffingActions = {
-    onFill: (slot: NeedSlot) => {
-      setFillSlot(slot)
-    },
+    onFill: (slot: NeedSlot) => setFillSlot(slot),
     onMove: (person: Assignment) => {
       setSelected(person)
       openModal('move')
@@ -104,7 +109,6 @@ export default function DemoPage() {
     onCancel: (person: Assignment) => cancelStaff(person),
     onRestore: (person: Assignment) => restoreStaff(person),
   }
-  const visibleTab: DemoTab = viewer === 'supervisor' ? 'board' : tab
 
   useEffect(() => {
     saveDemoState(state)
@@ -125,15 +129,20 @@ export default function DemoPage() {
     setModal(next)
   }
 
+  function selectDate(next: string) {
+    setDate(next)
+    setState((current) => ensureDateRoster(current, next))
+  }
+
   function resetDemo() {
     clearDemoState()
     setState(createSeedState())
     setDate(SAMPLE_DATES[0].iso)
-    setShift('2')
     setTab('board')
-    setViewer('admin')
+    setFloorFilter('all')
+    setMobileShift('1')
     setFillSlot(null)
-    setAddFloor('2nd Floor')
+    setAddFloor('1st Floor')
     setModal(null)
     showToast('Demo data reset to the Oakridge Meadows sample.')
   }
@@ -149,11 +158,12 @@ export default function DemoPage() {
     tag?: CoverageTag
   }) {
     const tag = input.tag
+    const zone = zoneForRole(input.role, input.floor)
     const assignment: Assignment = {
       id: `asg-live-${Date.now()}`,
       name: input.name.trim(),
       role: input.role,
-      floor: input.floor,
+      zone,
       shift: input.shift,
       date,
       length: input.length,
@@ -165,15 +175,16 @@ export default function DemoPage() {
     }
     setState((current) => ({ ...current, assignments: [...current.assignments, assignment] }))
     setModal(null)
-    showToast(`${assignment.name} added to ${assignment.floor}.`)
+    showToast(`${assignment.name} added to ${assignment.zone}.`)
   }
 
   function fillNeed(slot: NeedSlot, person: { name: string; tag: CoverageTag }) {
+    const zone = fillZoneForNeed(slot, state.assignments)
     const assignment: Assignment = {
       id: `asg-fill-${Date.now()}`,
       name: person.name.trim(),
       role: slot.role,
-      floor: slot.floor,
+      zone: slot.role === 'RN' ? 'House' : zone,
       shift: slot.shift,
       date: slot.date,
       length: slot.window === 'full' ? 1 : 0.5,
@@ -185,7 +196,7 @@ export default function DemoPage() {
     }
     setState((current) => ({ ...current, assignments: [...current.assignments, assignment] }))
     setFillSlot(null)
-    showToast(`${assignment.name} filled ${slot.timeLabel} on ${slot.floor}.`)
+    showToast(`${assignment.name} filled ${slot.timeLabel} on ${assignment.zone}.`)
   }
 
   function cancelStaff(assignment: Assignment) {
@@ -223,21 +234,20 @@ export default function DemoPage() {
       }
     })
     setDate('2026-12-21')
-    setShift('2')
     setTab('board')
-    showToast('December calendar loaded. 2nd shift on the 21st shows the open LPN and unpaired CNA half.')
+    showToast('December calendar loaded from the master rotation.')
   }
 
   function moveStaff(assignmentId: string, floor: Floor) {
     setState((current) => ({
       ...current,
       assignments: current.assignments.map((assignment) =>
-        assignment.id === assignmentId ? { ...assignment, floor } : assignment,
+        assignment.id === assignmentId ? { ...assignment, zone: floor } : assignment,
       ),
     }))
     setModal(null)
     setSelected(null)
-    showToast(`Moved to ${floor}. Floor counts updated.`)
+    showToast(`Moved to ${floor}. Counts updated.`)
   }
 
   function markCallOff(assignment: Assignment) {
@@ -247,7 +257,7 @@ export default function DemoPage() {
       role: assignment.role,
       date: assignment.date,
       shift: assignment.shift,
-      floor: assignment.floor,
+      zone: assignment.zone,
       source: 'live',
     }
     setState((current) => ({
@@ -259,7 +269,7 @@ export default function DemoPage() {
     }))
     setModal(null)
     setSelected(null)
-    showToast(`${assignment.name} marked called off.`)
+    showToast(`${assignment.name} marked called off. NEED appears only if minimums are no longer met.`)
   }
 
   function updateCensus(nextCensus: number, scope: CensusScope) {
@@ -281,54 +291,41 @@ export default function DemoPage() {
     )
   }
 
-  function rolloverSchedule() {
-    const dateIds = state.calendarMonth ? datesInMonth(state.calendarMonth) : DATE_IDS
-    const nextDate = nextSampleDate(date, dateIds)
-    if (!nextDate) {
-      showToast(
-        state.calendarMonth
-          ? 'This is the last day of the loaded month.'
-          : 'This sample week ends on Dec 23. Reset the demo to roll again.',
-      )
-      return
-    }
-    setState((current) => {
-      const kept = current.assignments.filter((assignment) => assignment.date !== nextDate)
-      const copied = current.assignments
-        .filter((assignment) => assignment.date === date)
-        .map((assignment, index) => ({
-          ...assignment,
-          id: `asg-roll-${nextDate}-${index}-${Date.now()}`,
-          date: nextDate,
-        }))
-      return { ...current, assignments: [...kept, ...copied] }
-    })
-    showToast(`Rolled ${selectedDate.label} staffing onto the next sample day.`)
+  function exportSheet() {
+    const csv = zoneSheetCsv(state.assignments, date, census)
+    downloadTextFile(`oakridge-daily-staffing-sheet-${date}.csv`, csv, 'text/csv;charset=utf-8')
+    showToast('Daily staffing sheet downloaded.')
   }
 
-  function exportExcel() {
-    const csv = zoneSheetCsv(state.assignments, date, shift, census)
-    downloadTextFile(`oakridge-zone-sheet-or-schedule-${date}-shift-${shift}.csv`, csv, 'text/csv;charset=utf-8')
-    showToast('Zone sheet / master schedule Excel downloaded.')
-  }
+  const dateIds = state.calendarMonth ? datesInMonth(state.calendarMonth) : DATE_IDS
+  const prevDate = previousSampleDate(date, dateIds.includes(date) ? dateIds : [...dateIds, date].sort())
+  const nextDate = nextSampleDate(date, dateIds.includes(date) ? dateIds : [...dateIds, date].sort())
 
   return (
     <div className="demo-shell">
       <header className="demo-top">
-        <div className="wrap demo-top-inner">
+        <div className="demo-top-inner">
           <div className="brand">
-            <BrandMark />
+            <BrandMark size={40} />
             <span>
               Big Shift Energy
-              <small>Interactive white-label demo</small>
+              <small>Interactive staffing demo</small>
             </span>
           </div>
-          <div className="hero-actions" style={{ marginTop: 0 }}>
-            <button
-              className="btn btn-ghost btn-small"
-              type="button"
-              onClick={() => setWalkthroughOpen(true)}
-            >
+          <nav className="demo-view-tabs" aria-label="Demo views">
+            {TABS.map((item) => (
+              <button
+                key={item.id}
+                className={`view-tab${tab === item.id ? ' active' : ''}`}
+                type="button"
+                onClick={() => setTab(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+          <div className="demo-top-actions">
+            <button className="btn btn-ghost btn-small" type="button" onClick={() => setWalkthroughOpen(true)}>
               Book a walkthrough
             </button>
             <button className="btn btn-primary btn-small" type="button" onClick={resetDemo}>
@@ -338,85 +335,109 @@ export default function DemoPage() {
         </div>
       </header>
 
-      <div className="role-banner">
-        <div className="wrap role-banner-inner">
-          <div>
-            <strong>{viewer === 'admin' ? 'Admin View' : 'Floor Supervisor View'}</strong>
-            <p className="muted">
-              {viewer === 'admin' ? 'Census, PPD, and agency hours' : 'Floor moves, coverage, and call-offs'}
-            </p>
-          </div>
-          <div className="role-toggle" role="group" aria-label="Demo role">
-            <button
-              className={`role-btn${viewer === 'admin' ? ' active' : ''}`}
-              type="button"
-              onClick={() => setViewer('admin')}
-            >
-              Admin View
+      <div className="demo-strip">
+        <div className="demo-strip-inner">
+          <div className="date-switch">
+            <button className="icon-btn" type="button" aria-label="Previous day" disabled={!prevDate} onClick={() => prevDate && selectDate(prevDate)}>
+              ‹
             </button>
-            <button
-              className={`role-btn${viewer === 'supervisor' ? ' active' : ''}`}
-              type="button"
-              onClick={() => setViewer('supervisor')}
-            >
-              Floor Supervisor View
+            <strong>{selectedDate.label}</strong>
+            <button className="icon-btn" type="button" aria-label="Next day" disabled={!nextDate} onClick={() => nextDate && selectDate(nextDate)}>
+              ›
             </button>
           </div>
-        </div>
-      </div>
-
-      <div className="wrap demo-controls">
-        <div>
-          <p className="preview-kicker">{FACILITY_NAME}</p>
-          <strong>
-            {FACILITY_BEDS} beds · Sample census {census} · {selectedDate.weekday}
-          </strong>
-        </div>
-        {state.calendarMonth && monthNeeds ? (
-          <div className="demo-calendar">
-            <p className="muted">
-              {state.scheduleLabel ? `${state.scheduleLabel} · ` : ''}
-              {monthNeeds.total} open NEED shifts this month · RN {monthNeeds.byRole.RN} · LPN {monthNeeds.byRole.LPN} ·
-              CNA {monthNeeds.byRole.CNA}
-            </p>
-            <MonthCalendar
-              month={state.calendarMonth}
-              selected={date}
-              needByDate={monthNeeds.byDate}
-              onSelect={setDate}
-            />
+          <div className="day-strip" aria-label="Seven day strip">
+            {weekDates.map((iso) => {
+              const item = describeDate(iso)
+              return (
+                <button
+                  key={iso}
+                  className={`day-pill${date === iso ? ' active' : ''}`}
+                  type="button"
+                  onClick={() => selectDate(iso)}
+                >
+                  {item.short}
+                </button>
+              )
+            })}
           </div>
-        ) : (
-          <div className="chip-row" aria-label="Sample dates">
-            {SAMPLE_DATES.map((item) => (
+          <div className="chip-row" aria-label="Floor filter">
+            {(['all', ...FLOORS] as FloorFilter[]).map((item) => (
               <button
-                key={item.iso}
-                className={`chip${date === item.iso ? ' active' : ''}`}
+                key={item}
+                className={`chip${floorFilter === item ? ' active' : ''}`}
                 type="button"
-                onClick={() => setDate(item.iso)}
+                onClick={() => setFloorFilter(item)}
               >
-                {item.label}
+                {item === 'all' ? 'All Floors' : item}
               </button>
             ))}
           </div>
-        )}
-        <div className="chip-row" aria-label="Shifts">
-          {SHIFTS.map((item) => (
+          <button className="metric-pill" type="button" onClick={() => openModal('census')}>
+            Census <strong>{census}</strong>
+          </button>
+          <div className="metric-pill static">
+            Live PPD <strong>{formatPpd(metrics.ppd)}</strong>
+          </div>
+          <div className="strip-actions">
             <button
-              key={item.id}
-              className={`chip${shift === item.id ? ' active' : ''}`}
+              className="btn btn-primary btn-small"
               type="button"
-              onClick={() => setShift(item.id)}
+              onClick={() => {
+                setAddFloor(floorFilter === 'all' ? '1st Floor' : floorFilter)
+                openModal('add')
+              }}
             >
-              {item.label}
+              + Add Staff
             </button>
-          ))}
+            <button className="btn btn-ghost btn-small" type="button" onClick={() => openModal('zone')}>
+              Generate PDF
+            </button>
+            <button className="btn btn-ghost btn-small" type="button" onClick={exportSheet}>
+              Export Sheet
+            </button>
+            <button className="btn btn-ghost btn-small" type="button" data-testid="upload-master-schedule" onClick={() => openModal('schedule')}>
+              Upload Schedule
+            </button>
+          </div>
         </div>
       </div>
 
-      <main className="wrap demo-main">
-        {viewer === 'admin' ? (
-          <section className="metric-grid" aria-label="Admin dashboard">
+      <main className="demo-main">
+        <p className="demo-facility">
+          {FACILITY_NAME} · {FACILITY_BEDS} beds · {selectedDate.weekday}
+        </p>
+
+        {tab === 'board' ? (
+          <ThreeShiftBoard boards={boards} mobileShift={mobileShift} onMobileShift={setMobileShift} actions={staffingActions} />
+        ) : null}
+
+        {tab === 'calendar' ? (
+          <section className="panel calendar-panel">
+            <div className="preview-top">
+              <div>
+                <h3>Monthly Calendar</h3>
+                <p className="muted">
+                  {state.scheduleLabel ? `${state.scheduleLabel} · ` : ''}
+                  {monthNeeds.total} open NEED slots this month · RN {monthNeeds.byRole.RN} · LPN {monthNeeds.byRole.LPN} · CNA{' '}
+                  {monthNeeds.byRole.CNA}
+                </p>
+              </div>
+            </div>
+            <MonthCalendar
+              month={calendarMonth}
+              selected={date}
+              needByDate={monthNeeds.byDate}
+              onSelect={(iso) => {
+                selectDate(iso)
+                setTab('board')
+              }}
+            />
+          </section>
+        ) : null}
+
+        {tab === 'dashboard' ? (
+          <section className="metric-grid" aria-label="Dashboard">
             <article className="metric-card">
               <div className="metric-top">
                 <h3>Census</h3>
@@ -426,94 +447,34 @@ export default function DemoPage() {
               </div>
               <div className="big-number">{census}</div>
             </article>
-
             <article className="metric-card">
-              <h3>PPD and state ratio</h3>
+              <h3>Whole House PPD</h3>
               <div className="big-number">{formatPpd(metrics.ppd)}</div>
               <PpdGauge ppd={metrics.ppd} />
               <p className="muted">{formatHours(metrics.totalHours)} nursing hours</p>
             </article>
-
             <article className="metric-card">
               <h3>Regular vs agency hours</h3>
               <HoursBars metrics={metrics} />
             </article>
+            <article className="metric-card span-all">
+              <h3>Shift coverage</h3>
+              <div className="coverage-grid">
+                {metrics.boards.map((board) => (
+                  <div key={board.shift} className={`coverage-card${board.header.short ? ' short' : ''}`}>
+                    <strong>{shiftLabel(board.shift)}</strong>
+                    <p>{board.header.summary}</p>
+                  </div>
+                ))}
+              </div>
+            </article>
           </section>
-        ) : (
-          <section className="panel">
-            <h3>Floor coverage for {selectedShift.label}</h3>
-            <p className="muted">{selectedShift.hours}</p>
-          </section>
-        )}
+        ) : null}
 
-        <div className="demo-tabs">
-          <div className="tab-row">
-            <button className={`tab${visibleTab === 'board' ? ' active' : ''}`} type="button" onClick={() => setTab('board')}>
-              Daily Staffing
-            </button>
-            {viewer === 'admin' ? (
-              <button
-                className={`tab${visibleTab === 'calloffs' ? ' active' : ''}`}
-                type="button"
-                onClick={() => setTab('calloffs')}
-              >
-                Call-Off Tracker
-              </button>
-            ) : null}
-          </div>
-          <div className="hero-actions" style={{ marginTop: 0 }}>
-            <button
-              className="btn btn-ghost btn-small"
-              type="button"
-              onClick={() => {
-                setAddFloor('1st Floor')
-                openModal('add')
-              }}
-            >
-              Add Staff
-            </button>
-            <button className="btn btn-ghost btn-small" type="button" onClick={() => openModal('zone')}>
-              Zone Sheet / Schedule
-            </button>
-            <button
-              className="btn btn-navy btn-small"
-              type="button"
-              data-testid="upload-master-schedule"
-              onClick={() => openModal('schedule')}
-            >
-              Upload Master Schedule
-            </button>
-            <button className="btn btn-ghost btn-small" type="button" onClick={exportExcel}>
-              Export Excel
-            </button>
-            {viewer === 'admin' ? (
-              <button className="btn btn-navy btn-small" type="button" onClick={rolloverSchedule}>
-                Roll schedule forward
-              </button>
-            ) : null}
-          </div>
-        </div>
-
-        {visibleTab === 'board' ? (
-          <section className="board-grid">
-            {sheets.map((sheet) => (
-              <FloorStaffingBoard
-                key={sheet.floor}
-                sheet={sheet}
-                shiftHours={`${selectedShift.label} · ${selectedShift.hours}`}
-                actions={staffingActions}
-                onAdd={(floor) => {
-                  setAddFloor(floor)
-                  setSelected(null)
-                  openModal('add')
-                }}
-              />
-            ))}
-          </section>
-        ) : (
+        {tab === 'calloffs' ? (
           <section className="panel">
             <h3>Call-off tracker</h3>
-            <p className="muted">Repeat and misspelled names are grouped automatically.</p>
+            <p className="muted">Repeat and misspelled names are grouped automatically. A call-off creates a NEED only when minimums drop.</p>
             <div className="calloff-list">
               {groupedCallOffs.map((group) => (
                 <article className="calloff-card" key={group.key}>
@@ -522,7 +483,9 @@ export default function DemoPage() {
                       <strong>
                         {group.displayName} · {group.role}
                       </strong>
-                      <p className="muted">{group.count} call-off{group.count === 1 ? '' : 's'}</p>
+                      <p className="muted">
+                        {group.count} call-off{group.count === 1 ? '' : 's'}
+                      </p>
                     </div>
                     {group.count >= 3 ? <span className="need-badge">Repeat pattern</span> : null}
                   </div>
@@ -532,7 +495,7 @@ export default function DemoPage() {
                   <ul>
                     {group.records.map((record) => (
                       <li key={record.id}>
-                        {record.date} · {shiftLabel(record.shift)} · {record.floor}
+                        {record.date} · {shiftLabel(record.shift)} · {record.zone}
                       </li>
                     ))}
                   </ul>
@@ -540,25 +503,20 @@ export default function DemoPage() {
               ))}
             </div>
           </section>
-        )}
+        ) : null}
       </main>
 
       {modal === 'add' ? (
-        <AddStaffModal
-          defaultFloor={addFloor}
-          defaultShift={shift}
-          onClose={() => setModal(null)}
-          onSave={addStaff}
-        />
+        <AddStaffModal defaultFloor={addFloor} defaultShift={mobileShift} onClose={() => setModal(null)} onSave={addStaff} />
       ) : null}
 
       {modal === 'move' && selected ? (
         <Modal title={`Move ${selected.name}`} onClose={() => setModal(null)}>
           <p className="muted" style={{ margin: '12px 0' }}>
-            Currently on {selected.floor}. Counts update as soon as you move.
+            Currently on {selected.zone}. Counts update as soon as you move.
           </p>
           <div className="form-actions">
-            {FLOORS.filter((floor) => floor !== selected.floor).map((floor) => (
+            {FLOORS.filter((floor) => floor !== selected.zone).map((floor) => (
               <button key={floor} className="btn btn-primary" type="button" onClick={() => moveStaff(selected.id, floor)}>
                 Move to {floor}
               </button>
@@ -570,7 +528,7 @@ export default function DemoPage() {
       {modal === 'calloff' && selected ? (
         <Modal title={`Mark ${selected.name} called off`} onClose={() => setModal(null)}>
           <p className="muted" style={{ margin: '12px 0' }}>
-            This removes the shift from the board, drops the floor count, and adds the call-off to the tracker.
+            This removes the shift from the board and adds the call-off to the tracker. A NEED is flagged only if the shift falls below minimum staffing.
           </p>
           <div className="form-actions">
             <button className="btn btn-coral" type="button" onClick={() => markCallOff(selected)}>
@@ -580,20 +538,27 @@ export default function DemoPage() {
         </Modal>
       ) : null}
 
-      {modal === 'census' ? (
-        <CensusModal current={census} onClose={() => setModal(null)} onSave={updateCensus} />
-      ) : null}
+      {modal === 'census' ? <CensusModal current={census} onClose={() => setModal(null)} onSave={updateCensus} /> : null}
 
       {modal === 'zone' ? (
-        <ZoneSheetModal
-          assignments={state.assignments}
-          date={date}
-          dateLabel={selectedDate.label}
-          shift={shift}
-          census={census}
-          actions={staffingActions}
+        <Modal
+          title="Daily Staffing Sheet"
           onClose={() => setModal(null)}
-        />
+          wide
+          actions={
+            <button className="btn btn-primary btn-small no-print" type="button" onClick={() => window.print()}>
+              Print / Save PDF
+            </button>
+          }
+        >
+          <ZonesSheet
+            assignments={state.assignments}
+            date={date}
+            dateLabel={selectedDate.label}
+            weekday={selectedDate.weekday}
+            census={census}
+          />
+        </Modal>
       ) : null}
 
       {modal === 'schedule' ? (
@@ -603,8 +568,8 @@ export default function DemoPage() {
           onClose={() => setModal(null)}
           onApply={applySchedule}
           onSelectDate={(iso) => {
-            setDate(iso)
-            setShift('2')
+            selectDate(iso)
+            setTab('board')
           }}
         />
       ) : null}
@@ -621,14 +586,17 @@ export default function DemoPage() {
       {toast && !modal ? <div className="toast">{toast}</div> : null}
 
       {walkthroughOpen ? (
-        <WalkthroughModal
-          interest={DEFAULT_LEAD_INTEREST}
-          hidePricing
-          onClose={() => setWalkthroughOpen(false)}
-        />
+        <WalkthroughModal interest={DEFAULT_LEAD_INTEREST} hidePricing onClose={() => setWalkthroughOpen(false)} />
       ) : null}
     </div>
   )
+}
+
+function weekStrip(current: string, dates: string[]): string[] {
+  const pool = dates.includes(current) ? dates : [...dates, current].sort()
+  const index = Math.max(0, pool.indexOf(current))
+  const start = Math.max(0, Math.min(index - 3, pool.length - 7))
+  return pool.slice(start, start + 7)
 }
 
 function AddStaffModal({
@@ -680,20 +648,27 @@ function AddStaffModal({
               ))}
             </select>
           </div>
-          <div className="field">
-            <label htmlFor="staff-floor">Floor</label>
-            <select id="staff-floor" value={floor} onChange={(event) => setFloor(event.target.value as Floor)}>
-              {FLOORS.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </select>
-          </div>
+          {role === 'RN' ? (
+            <div className="field">
+              <label htmlFor="staff-zone">Zone</label>
+              <input id="staff-zone" value="House (Whole Building)" readOnly />
+            </div>
+          ) : (
+            <div className="field">
+              <label htmlFor="staff-floor">Floor</label>
+              <select id="staff-floor" value={floor} onChange={(event) => setFloor(event.target.value as Floor)}>
+                {FLOORS.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="field">
             <label htmlFor="staff-shift">Shift</label>
             <select id="staff-shift" value={shift} onChange={(event) => setShift(event.target.value as ShiftId)}>
               {SHIFTS.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.label}
+                  {item.short}
                 </option>
               ))}
             </select>
@@ -777,7 +752,7 @@ function CensusModal({
           </select>
         </div>
         <p className="muted" style={{ marginTop: 10 }}>
-          PPD, floor census, and CNA ratios recalculate immediately. Sample building capacity is {FACILITY_BEDS}.
+          PPD recalculates immediately. Minimum staffing stays at the House RN, LPN, and aide rules. Sample building capacity is {FACILITY_BEDS}.
         </p>
         <div className="form-actions">
           <button className="btn btn-primary" type="submit">
@@ -785,104 +760,6 @@ function CensusModal({
           </button>
         </div>
       </form>
-    </Modal>
-  )
-}
-
-function ZoneSheetModal({
-  assignments,
-  date,
-  dateLabel,
-  shift,
-  census,
-  actions,
-  onClose,
-}: {
-  assignments: Assignment[]
-  date: string
-  dateLabel: string
-  shift: ShiftId
-  census: number
-  actions: {
-    onFill: (slot: NeedSlot) => void
-    onMove: (assignment: Assignment) => void
-    onCallOff: (assignment: Assignment) => void
-    onCancel: (assignment: Assignment) => void
-    onRestore: (assignment: Assignment) => void
-  }
-  onClose: () => void
-}) {
-  const metrics = dayMetrics(assignments, date, census, shift)
-  const zoneSheets = buildUnitSheets(assignments, date, shift, census)
-  const shiftStaff = activeAssignments(assignments, date, shift)
-  const shiftHours = shiftStaff.reduce((sum, person) => sum + hoursForLength(person.length), 0)
-  const regularHours = shiftStaff
-    .filter((person) => person.kind === 'regular')
-    .reduce((sum, person) => sum + hoursForLength(person.length), 0)
-  const agencyHours = shiftHours - regularHours
-
-  return (
-    <Modal
-      title="Daily Zone Sheet / Schedule"
-      onClose={onClose}
-      wide
-      actions={
-        <button className="btn btn-primary btn-small no-print" type="button" onClick={() => window.print()}>
-          Print / Save PDF
-        </button>
-      }
-    >
-      <div className="print-root zone-sheet">
-        <p className="zone-export-note">Daily zone sheet &amp; master schedule export</p>
-        <header className="zone-brandbar">
-          <div className="zone-brand">
-            <BrandMark size={34} />
-            <div>
-              <strong>Big Shift Energy</strong>
-              <p>{FACILITY_NAME}</p>
-            </div>
-          </div>
-          <div className="zone-chips">
-            <span>Date {dateLabel}</span>
-            <span>{shiftLabel(shift)}</span>
-            <span>Census {census}</span>
-            <span>PPD {formatPpd(metrics.ppd)}</span>
-          </div>
-        </header>
-        {zoneSheets.map((floor) => (
-          <section className="zone-floor" key={floor.floor}>
-            <div className="zone-floorbar">
-              {floor.floor} · {floor.census} Census
-              {floor.summaries.length > 0
-                ? ` · ${floor.summaries.map((summary) => `NEED ${summary.count} ${summary.role} · ${summary.timeLabel}`).join(' · ')}`
-                : ' · Covered'}
-            </div>
-            {floor.roles.map((roleSheet) => (
-              <RoleTable key={roleSheet.role} roleSheet={roleSheet} actions={actions} />
-            ))}
-          </section>
-        ))}
-        <footer className="zone-totals">
-          <div>
-            <span>Total staff</span>
-            <strong>{shiftStaff.length}</strong>
-          </div>
-          <div>
-            <span>Total hours</span>
-            <strong>{formatHours(shiftHours)}</strong>
-          </div>
-          <div>
-            <span>Regular / Agency</span>
-            <strong>
-              {formatHours(regularHours)} / {formatHours(agencyHours)}
-            </strong>
-          </div>
-          <div>
-            <span>PPD</span>
-            <strong>{formatPpd(metrics.ppd)}</strong>
-          </div>
-        </footer>
-      </div>
     </Modal>
   )
 }

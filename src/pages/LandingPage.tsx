@@ -22,8 +22,8 @@ import {
 
 const FEATURES = [
   {
-    title: 'Live floor and unit staffing board',
-    body: 'See 1st and 2nd Floor coverage for 1st, 2nd, and 3rd shift. Half-shifts count as 0.5, so the board matches how the floor actually runs.',
+    title: 'Live 3-shift board with House RN rules',
+    body: 'See House RN, 1st Floor, and 2nd Floor coverage for 1st, 2nd, and Night Shift. Half-shifts count as 0.5, and a NEED appears only when minimums are missed.',
   },
   {
     title: 'Instant Move Staff and Add Staff',
@@ -83,7 +83,7 @@ export default function LandingPage() {
   const preview = useMemo(() => {
     const seed = createSeedState()
     const date = SAMPLE_DATES[0].iso
-    return dayMetrics(seed.assignments, date, seed.censusByDate[date], '1')
+    return dayMetrics(seed.assignments, date, seed.censusByDate[date])
   }, [])
 
   function openLead(interest: LeadInterest) {
@@ -98,7 +98,7 @@ export default function LandingPage() {
       <header className="site-header">
         <div className="wrap site-header-inner">
           <Link className="brand" to="/">
-            <BrandMark />
+            <BrandMark size={40} />
             <span>
               Big Shift Energy
               <small>Built on the floor. Ready for state survey.</small>
@@ -127,6 +127,7 @@ export default function LandingPage() {
         <section className="hero">
           <div className="wrap hero-grid">
             <div>
+              <img className="hero-lockup" src="/brand/obsidian-neon-lockup.png" alt="Big Shift Energy Obsidian Neon logo" />
               <p className="eyebrow">For NHAs, DONs, ADONs, and schedulers</p>
               <h1>
                 Ditch the Excel zone sheets{' '}
@@ -136,7 +137,7 @@ export default function LandingPage() {
                 Run every shift with <span className="nowrap">Big Shift Energy.</span>
               </h1>
               <p className="hero-copy">
-                Live floor-by-floor RN/LPN/CNA staffing, instant PPD & state ratio math, agency-hour tracking,
+                Live 3-shift House RN / LPN / CNA staffing, instant PPD & state ratio math, agency-hour tracking,
                 call-off logs, and one-click daily zone sheets or master monthly schedules — built by a real
                 long-term care nurse leader.
               </p>
@@ -160,7 +161,7 @@ export default function LandingPage() {
                   <p className="preview-kicker">Sample building</p>
                   <strong>{FACILITY_NAME}</strong>
                   <p className="muted">
-                    {FACILITY_BEDS} beds · 1st & 2nd Floor · Mon Dec 21
+                    {FACILITY_BEDS} beds · House RN · 1st & 2nd Floor · Mon Dec 21
                   </p>
                 </div>
                 <span className="tag">White-label demo</span>
@@ -188,13 +189,11 @@ export default function LandingPage() {
                   <span>Agency hours today</span>
                   <strong>{formatHours(preview.agencyHours)}</strong>
                 </div>
-                {preview.floors.map((floor) => (
-                  <div className="preview-row" key={floor.floor}>
-                    <span>
-                      {floor.floor} · 1st shift CNA {floor.scheduled.CNA.toFixed(1)}
-                    </span>
-                    <strong className={floor.need.CNA > 0 ? 'status-short' : 'status-ok'}>
-                      {floor.need.CNA > 0 ? `NEED ${floor.need.CNA.toFixed(1)}` : 'Covered'}
+                {preview.boards.map((board) => (
+                  <div className="preview-row" key={board.shift}>
+                    <span>{board.header.summary}</span>
+                    <strong className={board.header.short ? 'status-short' : 'status-ok'}>
+                      {board.header.short ? 'NEED' : 'Covered'}
                     </strong>
                   </div>
                 ))}

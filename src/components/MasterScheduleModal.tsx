@@ -159,11 +159,11 @@ export default function MasterScheduleModal({
                   .sort((a, b) => halfRank(a.rawDays) - halfRank(b.rawDays))
                   .slice(0, 8)
                   .map((person) => (
-                  <tr key={`${person.week}-${person.name}-${person.floor}-${person.rawDays.join('')}`}>
+                  <tr key={`${person.week}-${person.name}-${person.zone}-${person.rawDays.join('')}`}>
                     <td>{person.week}</td>
                     <td>{person.name}</td>
                     <td>{person.role}</td>
-                    <td>{person.floor}</td>
+                    <td>{person.zone}</td>
                     <td>{person.rawDays.map((day) => day || 'OFF').join(' · ')}</td>
                   </tr>
                 ))}
@@ -186,7 +186,11 @@ export default function MasterScheduleModal({
 }
 
 function halfRank(days: string[]): number {
-  return days.some((day) => day === '2P-6P' || day === '6P-10P' || day === '6A-10A' || day === '10A-2P') ? 0 : 1
+  return days.some((day) =>
+    ['3P-7P', '7P-11P', '7A-11A', '11A-3P', '2P-6P', '6P-10P', '6A-10A', '10A-2P'].includes(day),
+  )
+    ? 0
+    : 1
 }
 
 function censusForMonth(censusByDate: Record<string, number>): Record<string, number> {

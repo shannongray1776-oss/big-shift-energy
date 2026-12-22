@@ -1,0 +1,150 @@
+import BrandMark from './BrandMark'
+import {
+  FACILITY_NAME,
+  FLOORS,
+  SHIFTS,
+  buildShiftBoard,
+  dayMetrics,
+  formatHours,
+  formatPpd,
+  lastName,
+} from '../lib/staffing'
+import type { Assignment, BoardRow, ShiftId, Zone } from '../lib/types'
+
+function sheetName(row: BoardRow): string {
+  if (row.kind === 'need' && row.need) return row.need.detail ?? `NEED ${row.need.role} ${row.need.timeLabel}`
+  const person = row.assignment
+  if (!person) return ''
+  const bits = [lastName(person.name)]
+  if (person.length === 0.5) bits.push(`(${row.timeLabel})`)
+  if (person.kind === 'agency' || person.tag === 'Agency') bits.push('(AGENCY)')
+  if (person.tag && person.tag !== 'Agency' && person.tag !== 'Regular') bits.push(`(${person.tag.toUpperCase()})`)
+  return bits.join(' ')
+}
+
+function ZoneShiftColumn({
+  assignments,
+  date,
+  shift,
+  zone,
+}: {
+  assignments: Assignment[]
+  date: string
+  shift: ShiftId
+  zone: Zone
+}) {
+  const board = buildShiftBoard(assignments, date, shift)
+  const block = zone === 'House' ? board.house : board.floors.find((item) => item.zone === zone)
+  const meta = SHIFTS.find((item) => item.id === shift) ?? SHIFTS[0]
+  const needs = (block?.roles ?? []).flatMap((role) => role.rows.filter((row) => row.need).map((row) => row.need!))
+  const short = needs.length > 0
+
+  return (
+    <section className={`zones-shift${short ? ' short' : ''}`}>
+      <header>
+        <strong>
+          {meta.label} {meta.hours}
+        </strong>
+        {short ? <span className="zones-need-flag">NEED / SHORT</span> : null}
+      </header>
+      {(block?.roles ?? []).map((role) => (
+        <div className="zones-role" key={role.role}>
+          <p className="zones-role-label">{role.role === 'RN' ? 'RN / House Supervisor' : role.role === 'CNA' ? 'CNA / Aide' : 'LPN'}</p>
+          {role.rows
+            .filter((row) => !(row.assignment?.canceled))
+            .map((row) => (
+              <div
+                key={row.key}
+                className={`zones-line${row.kind === 'need' ? ' need' : ''}${row.assignment?.length === 0.5 ? ' half' : ''}${
+                  row.assignment?.kind === 'agency' ? ' agency' : ''
+                }`}
+              >
+                <span>{sheetName(row)}</span>
+                <span>{row.timeLabel}</span>
+              </div>
+            ))}
+        </div>
+      ))}
+    </section>
+  )
+}
+
+export default function ZonesSheet({
+  assignments,
+  date,
+  dateLabel,
+  weekday,
+  census,
+}: {
+  assignments: Assignment[]
+  date: string
+  dateLabel: string
+  weekday: string
+  census: number
+}) {
+  const metrics = dayMetrics(assignments, date, census)
+
+  return (
+    <div className="print-root zones-sheet">
+      <header className="zones-head">
+        <div className="zones-brand">
+          <BrandMark size={52} />
+          <div>
+            <p className="zones-facility">{FACILITY_NAME}</p>
+            <h2>Daily Staffing Sheet</h2>
+            <p>
+              {weekday}, {dateLabel.replace(/^[A-Za-z]+ /, '')}, 2026
+            </p>
+          </div>
+        </div>
+      </header>
+      <div className="zones-metrics">
+        <div>
+          <span>Census</span>
+          <strong>{census}</strong>
+        </div>
+        <div>
+          <span>Nursing Hours</span>
+          <strong>{formatHours(metrics.totalHours)}</strong>
+        </div>
+        <div>
+          <span>Agency Hours</span>
+          <strong>{formatHours(metrics.agencyHours)}</strong>
+        </div>
+        <div>
+          <span>Regular Hours</span>
+          <strong>{formatHours(metrics.regularHours)}</strong>
+        </div>
+        <div>
+          <span>Whole House PPD</span>
+          <strong>{formatPpd(metrics.ppd)}</strong>
+        </div>
+      </div>
+
+      <section className="zones-floor">
+        <h3>HOUSE · WHOLE BUILDING</h3>
+        <div className="zones-shift-grid">
+          {SHIFTS.map((shift) => (
+            <ZoneShiftColumn key={shift.id} assignments={assignments} date={date} shift={shift.id} zone="House" />
+          ))}
+        </div>
+      </section>
+
+      {FLOORS.map((floor) => (
+        <section className="zones-floor" key={floor}>
+          <h3>{floor.toUpperCase()}</h3>
+          <div className="zones-shift-grid">
+            {SHIFTS.map((shift) => (
+              <ZoneShiftColumn key={shift.id} assignments={assignments} date={date} shift={shift.id} zone={floor} />
+            ))}
+          </div>
+        </section>
+      ))}
+
+      <section className="zones-notes">
+        <h3>Staffing Communication Notes</h3>
+        <p>No staffing notes for this day.</p>
+      </section>
+    </div>
+  )
+}

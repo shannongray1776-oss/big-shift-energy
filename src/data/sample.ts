@@ -1,4 +1,4 @@
-import { kindForTag, STARTING_CENSUS } from '../lib/staffing'
+import { kindForTag, STARTING_CENSUS, zoneForRole } from '../lib/staffing'
 import type {
   Assignment,
   CallOffRecord,
@@ -11,15 +11,20 @@ import type {
   ShiftLength,
   ShiftWindow,
   StaffKind,
+  Zone,
 } from '../lib/types'
 
 export const SAMPLE_DATES: SampleDate[] = [
-  { iso: '2026-12-21', label: 'Mon Dec 21', weekday: 'Monday' },
-  { iso: '2026-12-22', label: 'Tue Dec 22', weekday: 'Tuesday' },
-  { iso: '2026-12-23', label: 'Wed Dec 23', weekday: 'Wednesday' },
+  { iso: '2026-12-21', label: 'Mon Dec 21', weekday: 'Monday', short: 'Mon 21' },
+  { iso: '2026-12-22', label: 'Tue Dec 22', weekday: 'Tuesday', short: 'Tue 22' },
+  { iso: '2026-12-23', label: 'Wed Dec 23', weekday: 'Wednesday', short: 'Wed 23' },
+  { iso: '2026-12-24', label: 'Thu Dec 24', weekday: 'Thursday', short: 'Thu 24' },
+  { iso: '2026-12-25', label: 'Fri Dec 25', weekday: 'Friday', short: 'Fri 25' },
+  { iso: '2026-12-26', label: 'Sat Dec 26', weekday: 'Saturday', short: 'Sat 26' },
+  { iso: '2026-12-27', label: 'Sun Dec 27', weekday: 'Sunday', short: 'Sun 27' },
 ]
 
-export const DEMO_STORAGE_KEY = 'bse-demo-state-v2'
+export const DEMO_STORAGE_KEY = 'bse-demo-state-v3'
 
 export interface FloatCandidate {
   name: string
@@ -53,7 +58,12 @@ export function describeDate(iso: string): SampleDate {
     day: 'numeric',
     timeZone: 'UTC',
   })
-  return { iso, label, weekday }
+  const short = date.toLocaleDateString('en-US', {
+    weekday: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
+  return { iso, label, weekday, short }
 }
 
 let assignmentSeq = 0
@@ -62,7 +72,7 @@ let callOffSeq = 0
 function assignment(
   date: string,
   shift: ShiftId,
-  floor: Floor,
+  floor: Floor | 'House',
   role: Role,
   name: string,
   length: ShiftLength = 1,
@@ -70,11 +80,12 @@ function assignment(
   window?: ShiftWindow,
 ): Assignment {
   assignmentSeq += 1
+  const zone: Zone = role === 'RN' ? 'House' : zoneForRole(role, floor === 'House' ? '1st Floor' : floor)
   return {
     id: `asg-${assignmentSeq}`,
     name,
     role,
-    floor,
+    zone,
     shift,
     date,
     length,
@@ -82,6 +93,7 @@ function assignment(
     calledOff: false,
     canceled: false,
     window: length === 1 ? 'full' : window,
+    tag: kind === 'agency' ? 'Agency' : undefined,
   }
 }
 
@@ -90,7 +102,7 @@ function historyCallOff(
   role: Role,
   date: string,
   shift: ShiftId,
-  floor: Floor,
+  zone: Zone,
 ): CallOffRecord {
   callOffSeq += 1
   return {
@@ -99,89 +111,98 @@ function historyCallOff(
     role,
     date,
     shift,
-    floor,
+    zone,
     source: 'history',
   }
 }
 
-function dayRoster(date: string, variant: 'mon' | 'tue' | 'wed'): Assignment[] {
+function dayRoster(date: string, variant: 'mon' | 'tue' | 'wed' | 'other'): Assignment[] {
   const rows: Assignment[] = []
 
-  const eveningAgency = variant === 'mon'
-
   rows.push(
-    assignment(date, '1', '1st Floor', 'RN', 'Maya Chen'),
+    assignment(date, '1', 'House', 'RN', 'Maya Chen'),
     assignment(date, '1', '1st Floor', 'LPN', 'Dana Ruiz'),
+    assignment(date, '1', '1st Floor', 'LPN', 'Chris Okonkwo'),
     assignment(date, '1', '1st Floor', 'CNA', 'Tasha Nguyen'),
     assignment(date, '1', '1st Floor', 'CNA', 'Luis Ortega'),
     assignment(date, '1', '1st Floor', 'CNA', variant === 'tue' ? 'Imani Brooks' : 'Keisha Brown'),
     assignment(date, '1', '1st Floor', 'CNA', 'Omar Haddad', 0.5, 'regular', 'early'),
     assignment(date, '1', '1st Floor', 'CNA', 'Sable Quinn', 0.5, 'regular', 'late'),
-    assignment(date, '1', '1st Floor', 'CNA', 'Nina Kowalski', 0.5, 'regular', 'early'),
+    assignment(date, '1', '1st Floor', 'CNA', 'Nina Kowalski'),
     assignment(date, '1', '1st Floor', 'CNA', 'Morgan Ellis', 1, 'agency'),
-    assignment(date, '1', '2nd Floor', 'RN', 'Jordan Hale'),
-    assignment(date, '1', '2nd Floor', 'LPN', 'Chris Okonkwo'),
+    assignment(date, '1', '2nd Floor', 'LPN', 'Samira Patel'),
+    assignment(date, '1', '2nd Floor', 'LPN', 'Avery Brooks'),
     assignment(date, '1', '2nd Floor', 'CNA', 'Devon Price'),
     assignment(date, '1', '2nd Floor', 'CNA', 'Aisha Rahman'),
     assignment(date, '1', '2nd Floor', 'CNA', 'Caleb Foster'),
     assignment(date, '1', '2nd Floor', 'CNA', 'Rosa Delgado'),
-    assignment(date, '1', '2nd Floor', 'CNA', 'Jamal Wright'),
     assignment(date, '1', '2nd Floor', 'CNA', 'Harper Quinn', 0.5, 'regular', 'early'),
-    assignment(date, '2', '1st Floor', 'RN', 'Priya Nandakumar'),
-    assignment(date, '2', '1st Floor', 'LPN', 'Samira Patel'),
+    assignment(date, '1', '2nd Floor', 'CNA', 'Jamal Wright', 0.5, 'regular', 'late'),
+
+    assignment(date, '2', 'House', 'RN', 'Priya Nandakumar'),
+    assignment(date, '2', '1st Floor', 'LPN', 'Jordan Hale'),
+    assignment(date, '2', '1st Floor', 'LPN', 'Noah Feldman'),
     assignment(date, '2', '1st Floor', 'CNA', 'Sofia Alvarez'),
     assignment(date, '2', '1st Floor', 'CNA', 'Malik Johnson'),
     assignment(date, '2', '1st Floor', 'CNA', 'Grace Kim'),
     assignment(date, '2', '1st Floor', 'CNA', 'Andre Baptiste'),
     assignment(date, '2', '1st Floor', 'CNA', 'Lila Moretti', 0.5, 'regular', 'early'),
-    assignment(date, '2', '2nd Floor', 'RN', 'Elena Vasquez'),
-    assignment(date, '2', '2nd Floor', 'LPN', 'Avery Brooks'),
+    assignment(date, '2', '1st Floor', 'CNA', 'Casey Bloom', 0.5, 'agency', 'late'),
+    assignment(date, '2', '2nd Floor', 'LPN', 'Irene Cho'),
     assignment(date, '2', '2nd Floor', 'CNA', 'Benito Cruz'),
     assignment(date, '2', '2nd Floor', 'CNA', 'Paige Ellison'),
     assignment(date, '2', '2nd Floor', 'CNA', 'Yusuf Demir'),
     assignment(date, '2', '2nd Floor', 'CNA', 'Clara Bennett'),
     assignment(date, '2', '2nd Floor', 'CNA', 'Theo Marsh', 0.5, 'regular', 'early'),
-    assignment(date, '3', '1st Floor', 'RN', 'Marcus Webb'),
-    assignment(date, '3', '1st Floor', 'LPN', 'Noah Feldman'),
+
+    assignment(date, '3', 'House', 'RN', 'Marcus Webb'),
+    assignment(date, '3', '1st Floor', 'LPN', 'Helen Okada'),
     assignment(date, '3', '1st Floor', 'CNA', 'Amira Solis'),
     assignment(date, '3', '1st Floor', 'CNA', 'Jonah Pell'),
-    assignment(date, '3', '1st Floor', 'CNA', 'Ruth Calder', 0.5, 'regular', 'early'),
-    assignment(date, '3', '2nd Floor', 'RN', 'Helen Okada'),
-    assignment(date, '3', '2nd Floor', 'LPN', 'Irene Cho'),
+    assignment(date, '3', '2nd Floor', 'LPN', 'Elena Vasquez'),
     assignment(date, '3', '2nd Floor', 'CNA', 'Simon Adeyemi'),
     assignment(date, '3', '2nd Floor', 'CNA', 'Willa Hart'),
-    assignment(date, '3', '2nd Floor', 'CNA', 'Felix Navarro'),
   )
 
-  if (eveningAgency) {
-    // Agency covers 1st Floor. 2nd Floor keeps an open LPN line and Theo's unpaired 2P-6P half.
-    const openLpn = rows.findIndex(
-      (row) => row.name === 'Avery Brooks' && row.shift === '2' && row.floor === '2nd Floor',
-    )
-    if (openLpn >= 0) rows.splice(openLpn, 1)
-    rows.push(assignment(date, '2', '1st Floor', 'CNA', 'Casey Bloom', 1, 'agency', 'full'))
-    const casey = rows[rows.length - 1]
-    casey.tag = 'Agency'
+  if (variant !== 'mon') {
+    rows.push(assignment(date, '2', '2nd Floor', 'LPN', 'Felix Navarro'))
+  }
+
+  if (variant === 'tue') {
+    // Night LPN hours meet the 17-hour ratio with a half-shift.
+    rows.push(assignment(date, '3', '1st Floor', 'LPN', 'Ruth Calder', 0.5, 'regular', 'late'))
   }
 
   if (variant === 'wed') {
-    rows.push(assignment(date, '3', '1st Floor', 'RN', 'Taylor Singh', 1, 'agency'))
+    rows.push(assignment(date, '3', 'House', 'RN', 'Taylor Singh', 1, 'agency'))
     const webb = rows.find((row) => row.name === 'Marcus Webb' && row.shift === '3')
     if (webb) webb.calledOff = true
   }
 
+  if (variant === 'other') {
+    rows.push(assignment(date, '3', '2nd Floor', 'LPN', 'Ruth Calder', 0.5, 'regular', 'early'))
+  }
+
   return rows
+}
+
+function variantFor(iso: string): 'mon' | 'tue' | 'wed' | 'other' {
+  if (iso === '2026-12-21') return 'mon'
+  if (iso === '2026-12-22') return 'tue'
+  if (iso === '2026-12-23') return 'wed'
+  return 'other'
+}
+
+export function rosterForDate(date: string): Assignment[] {
+  return dayRoster(date, variantFor(date))
 }
 
 export function createSeedState(): DemoState {
   assignmentSeq = 0
   callOffSeq = 0
 
-  const assignments = [
-    ...dayRoster('2026-12-21', 'mon'),
-    ...dayRoster('2026-12-22', 'tue'),
-    ...dayRoster('2026-12-23', 'wed'),
-  ]
+  const monthDates = Array.from({ length: 31 }, (_, index) => `2026-12-${String(index + 1).padStart(2, '0')}`)
+  const assignments = monthDates.flatMap((iso) => dayRoster(iso, variantFor(iso)))
 
   const callOffs: CallOffRecord[] = [
     historyCallOff('Keisha Brown', 'CNA', '2026-12-04', '1', '1st Floor'),
@@ -208,19 +229,39 @@ export function createSeedState(): DemoState {
       role: 'RN',
       date: '2026-12-23',
       shift: '3',
-      floor: '1st Floor',
+      zone: 'House',
       source: 'live',
     })
+  }
+
+  const censusByDate: Record<string, number> = {}
+  for (let day = 1; day <= 31; day += 1) {
+    censusByDate[`2026-12-${String(day).padStart(2, '0')}`] = STARTING_CENSUS
   }
 
   return {
     assignments,
     callOffs,
-    censusByDate: {
-      '2026-12-21': STARTING_CENSUS,
-      '2026-12-22': STARTING_CENSUS,
-      '2026-12-23': STARTING_CENSUS,
-    },
+    censusByDate,
+  }
+}
+
+export function ensureDateRoster(state: DemoState, date: string): DemoState {
+  if (state.assignments.some((assignment) => assignment.date === date)) {
+    if (state.censusByDate[date] === undefined) {
+      return { ...state, censusByDate: { ...state.censusByDate, [date]: STARTING_CENSUS } }
+    }
+    return state
+  }
+  assignmentSeq = state.assignments.length + 1000
+  const cloned = rosterForDate(date).map((assignment, index) => ({
+    ...assignment,
+    id: `asg-ensure-${date}-${index}`,
+  }))
+  return {
+    ...state,
+    assignments: [...state.assignments, ...cloned],
+    censusByDate: { ...state.censusByDate, [date]: state.censusByDate[date] ?? STARTING_CENSUS },
   }
 }
 
@@ -230,6 +271,9 @@ export function loadDemoState(): DemoState {
     if (!raw) return createSeedState()
     const parsed = JSON.parse(raw) as DemoState
     if (!parsed?.assignments || !parsed?.callOffs || !parsed?.censusByDate) {
+      return createSeedState()
+    }
+    if (parsed.assignments.some((assignment) => !assignment.zone)) {
       return createSeedState()
     }
     return parsed

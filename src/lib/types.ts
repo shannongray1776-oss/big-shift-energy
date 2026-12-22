@@ -1,19 +1,21 @@
 export type Role = 'RN' | 'LPN' | 'CNA'
 export type Floor = '1st Floor' | '2nd Floor'
+export type Zone = 'House' | Floor
 export type ShiftId = '1' | '2' | '3'
 export type StaffKind = 'regular' | 'agency'
 export type ShiftLength = 1 | 0.5
 export type ShiftWindow = 'full' | 'early' | 'late'
 export type CoverageTag = 'Regular' | 'Float' | 'PRN' | 'Agency'
-export type ViewerRole = 'admin' | 'supervisor'
-export type DemoTab = 'board' | 'calloffs'
+export type DemoTab = 'board' | 'calendar' | 'dashboard' | 'calloffs'
+export type FloorFilter = 'all' | Floor
 export type CensusScope = 'day' | 'following'
 
 export interface Assignment {
   id: string
   name: string
   role: Role
-  floor: Floor
+  /** House for RNs; 1st Floor or 2nd Floor for LPNs and CNAs. */
+  zone: Zone
   shift: ShiftId
   date: string
   length: ShiftLength
@@ -32,7 +34,7 @@ export interface CallOffRecord {
   role: Role
   date: string
   shift: ShiftId
-  floor: Floor
+  zone: Zone
   source: 'history' | 'live'
 }
 
@@ -47,7 +49,7 @@ export interface DemoState {
 
 export interface NeedSlot {
   id: string
-  floor: Floor
+  zone: Zone
   role: Role
   shift: ShiftId
   date: string
@@ -56,6 +58,9 @@ export interface NeedSlot {
   timeLabel: string
   /** Set when this hole is the open half directly under an unpaired teammate. */
   pairedAssignmentId?: string
+  /** Night-shift building LPN hour ratio, distinct from a per-unit LPN hole. */
+  reason?: 'minimum' | 'night-lpn-hours'
+  detail?: string
 }
 
 export interface NeedSummary {
@@ -63,9 +68,10 @@ export interface NeedSummary {
   window: ShiftWindow
   timeLabel: string
   count: number
+  detail?: string
 }
 
-export interface UnitSheetRow {
+export interface BoardRow {
   key: string
   kind: 'staff' | 'need'
   assignment?: Assignment
@@ -73,27 +79,49 @@ export interface UnitSheetRow {
   timeLabel: string
   hours: number
   paired: boolean
+  groupId?: string
 }
 
-export interface UnitRoleSheet {
+export interface RoleBlock {
   role: Role
   scheduled: number
   required: number
-  rows: UnitSheetRow[]
+  hours: number
+  rows: BoardRow[]
   summaries: NeedSummary[]
 }
 
-export interface UnitSheet {
-  floor: Floor
-  census: number
-  roles: UnitRoleSheet[]
-  summaries: NeedSummary[]
+export interface ZoneBlock {
+  zone: Zone
+  roles: RoleBlock[]
+}
+
+export interface ShiftHeaderCounts {
+  rnScheduled: number
+  rnRequired: number
+  lpnScheduled: number
+  lpnRequired: number
+  lpnHours: number
+  lpnRequiredHours: number | null
+  cnaScheduled: number
+  cnaRequired: number
+  short: boolean
+  summary: string
+}
+
+export interface ShiftBoard {
+  shift: ShiftId
+  house: ZoneBlock
+  floors: ZoneBlock[]
+  header: ShiftHeaderCounts
+  needs: NeedSlot[]
 }
 
 export interface SampleDate {
   iso: string
   label: string
   weekday: string
+  short: string
 }
 
 export interface RoleCounts {
@@ -113,14 +141,6 @@ export interface ShiftHoursRow {
   total: HoursSplit
 }
 
-export interface FloorCoverage {
-  floor: Floor
-  census: number
-  scheduled: RoleCounts
-  required: RoleCounts
-  need: RoleCounts
-}
-
 export interface DayMetrics {
   census: number
   totalHours: number
@@ -131,10 +151,10 @@ export interface DayMetrics {
   licensedPpd: number
   regularHours: number
   agencyHours: number
-  floors: FloorCoverage[]
   hoursTable: ShiftHoursRow[]
   meetsPpd: boolean
   meetsRnPpd: boolean
+  boards: ShiftBoard[]
 }
 
 export interface GroupedCallOff {

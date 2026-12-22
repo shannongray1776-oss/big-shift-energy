@@ -1,4 +1,4 @@
-import { kindForTag, STARTING_CENSUS, buildUnitSheets } from './staffing'
+import { kindForTag, STARTING_CENSUS, countDayNeeds, countDayNeedsByRole, zoneForRole } from './staffing'
 import type {
   Assignment,
   CoverageTag,
@@ -7,6 +7,7 @@ import type {
   ShiftId,
   ShiftWindow,
   StaffKind,
+  Zone,
 } from './types'
 import { xlsxToRows } from './xlsxLite'
 
@@ -24,7 +25,7 @@ export interface RotationPerson {
   week: WeekId
   name: string
   role: Role
-  floor: Floor
+  zone: Zone
   tag: CoverageTag
   days: Array<RotationShift | null>
   rawDays: string[]
@@ -315,6 +316,7 @@ export function parseScheduleRows(grid: string[][]): ScheduleParseResult {
         assumedFloor = true
       }
     }
+    const zone = role === 'RN' || /house/i.test(floorText) ? 'House' : zoneForRole(role, floor)
     const tag = parseTag(header.type === undefined ? '' : (row[header.type] ?? ''))
     const days = rawDays.map((value, index) => {
       if (!value.trim() || parseShiftCode(value)) return parseShiftCode(value)
@@ -323,7 +325,7 @@ export function parseScheduleRows(grid: string[][]): ScheduleParseResult {
       if (warnings.length < 6) warnings.push(`Did not recognize "${value}" for ${name} (${dayName(index)}). That day was left off.`)
       return null
     })
-    staff.push({ week, name, role, floor, tag, days, rawDays })
+    staff.push({ week, name, role, zone, tag, days, rawDays })
   }
 
   if (!header) {
@@ -388,7 +390,7 @@ export function projectRotation(staff: RotationPerson[], month = DEMO_MONTH): As
         id: `asg-ms-${iso}-${assignments.length}`,
         name: person.name,
         role: person.role,
-        floor: person.floor,
+        zone: person.zone,
         shift: worked.shift,
         date: iso,
         length: worked.window === 'full' ? 1 : 0.5,
@@ -409,21 +411,18 @@ export function countMonthNeeds(
   censusByDate: Record<string, number>,
   fallbackCensus = STARTING_CENSUS,
 ): { total: number; byDate: Record<string, number>; byRole: Record<Role, number> } {
+  void censusByDate
+  void fallbackCensus
   const byDate: Record<string, number> = {}
   const byRole: Record<Role, number> = { RN: 0, LPN: 0, CNA: 0 }
   let total = 0
   for (const iso of dates) {
-    const census = censusByDate[iso] ?? fallbackCensus
-    let dayTotal = 0
-    for (const shift of ['1', '2', '3'] as ShiftId[]) {
-      for (const unit of buildUnitSheets(assignments, iso, shift, census)) {
-        for (const summary of unit.summaries) {
-          dayTotal += summary.count
-          byRole[summary.role] += summary.count
-        }
-      }
-    }
+    const dayTotal = countDayNeeds(assignments, iso)
+    const roles = countDayNeedsByRole(assignments, iso)
     byDate[iso] = dayTotal
+    byRole.RN += roles.RN
+    byRole.LPN += roles.LPN
+    byRole.CNA += roles.CNA
     total += dayTotal
   }
   return { total, byDate, byRole }
@@ -444,73 +443,70 @@ const weekend = (code: string): Array<string | null> => [code, off, off, off, of
 const everyDay = (code: string): Array<string | null> => [code, code, code, code, code, code, code]
 
 const SAMPLE_ROWS: SampleRow[] = [
-  { week: 'BOTH', name: 'Maya Chen', role: 'RN', floor: '1st Floor', days: weekdays('6A-2P') },
-  { week: 'BOTH', name: 'Priya Nandakumar', role: 'RN', floor: '1st Floor', days: weekend('6A-2P') },
-  { week: 'BOTH', name: 'Dana Ruiz', role: 'LPN', floor: '1st Floor', days: weekdays('6A-2P') },
-  { week: 'BOTH', name: 'Samira Patel', role: 'LPN', floor: '1st Floor', days: weekend('6A-2P') },
-  { week: 'BOTH', name: 'Tasha Nguyen', role: 'CNA', floor: '1st Floor', days: weekdays('6A-2P') },
-  { week: 'BOTH', name: 'Luis Ortega', role: 'CNA', floor: '1st Floor', days: weekdays('6A-2P') },
-  { week: 'BOTH', name: 'Keisha Brown', role: 'CNA', floor: '1st Floor', days: weekdays('6A-2P') },
-  { week: 'BOTH', name: 'Imani Brooks', role: 'CNA', floor: '1st Floor', days: weekdays('6A-2P') },
-  { week: 'BOTH', name: 'Morgan Ellis', role: 'CNA', floor: '1st Floor', type: 'Agency', days: weekdays('6A-2P') },
-  { week: 'BOTH', name: 'Omar Haddad', role: 'CNA', floor: '1st Floor', days: weekdays('6A-10A') },
-  { week: 'BOTH', name: 'Sable Quinn', role: 'CNA', floor: '1st Floor', days: weekdays('10A-2P') },
-  { week: 'BOTH', name: 'Nina Kowalski', role: 'CNA', floor: '1st Floor', days: weekend('6A-2P') },
-  { week: 'BOTH', name: 'Jamal Wright', role: 'CNA', floor: '1st Floor', days: weekend('6A-2P') },
-  { week: 'BOTH', name: 'Caleb Foster', role: 'CNA', floor: '1st Floor', days: weekend('6A-2P') },
-  { week: 'BOTH', name: 'Rosa Delgado', role: 'CNA', floor: '1st Floor', days: weekend('6A-2P') },
+  { week: 'BOTH', name: 'Maya Chen', role: 'RN', floor: 'House', days: weekdays('7A-3P') },
+  { week: 'BOTH', name: 'Priya Nandakumar', role: 'RN', floor: 'House', days: weekend('7A-3P') },
+  { week: 'BOTH', name: 'Dana Ruiz', role: 'LPN', floor: '1st Floor', days: weekdays('7A-3P') },
+  { week: 'BOTH', name: 'Chris Okonkwo', role: 'LPN', floor: '1st Floor', days: weekdays('7A-3P') },
+  { week: 'BOTH', name: 'Samira Patel', role: 'LPN', floor: '1st Floor', days: weekend('7A-3P') },
+  { week: 'BOTH', name: 'Noah Feldman', role: 'LPN', floor: '1st Floor', days: weekend('7A-3P') },
+  { week: 'BOTH', name: 'Tasha Nguyen', role: 'CNA', floor: '1st Floor', days: weekdays('7A-3P') },
+  { week: 'BOTH', name: 'Luis Ortega', role: 'CNA', floor: '1st Floor', days: weekdays('7A-3P') },
+  { week: 'BOTH', name: 'Keisha Brown', role: 'CNA', floor: '1st Floor', days: weekdays('7A-3P') },
+  { week: 'BOTH', name: 'Nina Kowalski', role: 'CNA', floor: '1st Floor', days: weekdays('7A-3P') },
+  { week: 'BOTH', name: 'Morgan Ellis', role: 'CNA', floor: '1st Floor', type: 'Agency', days: weekdays('7A-3P') },
+  { week: 'BOTH', name: 'Omar Haddad', role: 'CNA', floor: '1st Floor', days: weekdays('7A-11A') },
+  { week: 'BOTH', name: 'Sable Quinn', role: 'CNA', floor: '1st Floor', days: weekdays('11A-3P') },
+  { week: 'BOTH', name: 'Imani Brooks', role: 'CNA', floor: '1st Floor', days: weekend('7A-3P') },
+  { week: 'BOTH', name: 'Jamal Wright', role: 'CNA', floor: '1st Floor', days: weekend('7A-3P') },
+  { week: 'BOTH', name: 'Caleb Foster', role: 'CNA', floor: '1st Floor', days: weekend('7A-3P') },
+  { week: 'BOTH', name: 'Rosa Delgado', role: 'CNA', floor: '1st Floor', days: weekend('7A-3P') },
 
-  { week: 'BOTH', name: 'Jordan Hale', role: 'RN', floor: '2nd Floor', days: weekdays('6A-2P') },
-  { week: 'BOTH', name: 'Helen Okada', role: 'RN', floor: '2nd Floor', days: weekend('6A-2P') },
-  { week: 'BOTH', name: 'Chris Okonkwo', role: 'LPN', floor: '2nd Floor', days: weekdays('6A-2P') },
-  { week: 'BOTH', name: 'Noah Feldman', role: 'LPN', floor: '2nd Floor', days: weekend('6A-2P') },
-  { week: 'BOTH', name: 'Devon Price', role: 'CNA', floor: '2nd Floor', days: weekdays('6A-2P') },
-  { week: 'BOTH', name: 'Aisha Rahman', role: 'CNA', floor: '2nd Floor', days: weekdays('6A-2P') },
-  { week: 'BOTH', name: 'Harper Quinn', role: 'CNA', floor: '2nd Floor', days: weekdays('6A-2P') },
-  { week: 'BOTH', name: 'Amira Solis', role: 'CNA', floor: '2nd Floor', days: weekdays('6A-2P') },
-  { week: 'BOTH', name: 'Simon Adeyemi', role: 'CNA', floor: '2nd Floor', days: weekdays('6A-2P') },
-  { week: 'BOTH', name: 'Jonah Pell', role: 'CNA', floor: '2nd Floor', days: weekdays('6A-10A') },
-  { week: 'BOTH', name: 'Ruth Calder', role: 'CNA', floor: '2nd Floor', days: weekdays('10A-2P') },
-  { week: 'BOTH', name: 'Sofia Alvarez', role: 'CNA', floor: '2nd Floor', days: weekend('6A-2P') },
-  { week: 'BOTH', name: 'Malik Johnson', role: 'CNA', floor: '2nd Floor', days: weekend('6A-2P') },
-  { week: 'BOTH', name: 'Grace Kim', role: 'CNA', floor: '2nd Floor', days: weekend('6A-2P') },
-  { week: 'BOTH', name: 'Andre Baptiste', role: 'CNA', floor: '2nd Floor', days: weekend('6A-2P') },
+  { week: 'BOTH', name: 'Avery Brooks', role: 'LPN', floor: '2nd Floor', days: weekdays('7A-3P') },
+  { week: 'BOTH', name: 'Irene Cho', role: 'LPN', floor: '2nd Floor', days: weekdays('7A-3P') },
+  { week: 'BOTH', name: 'Devon Price', role: 'CNA', floor: '2nd Floor', days: weekdays('7A-3P') },
+  { week: 'BOTH', name: 'Aisha Rahman', role: 'CNA', floor: '2nd Floor', days: weekdays('7A-3P') },
+  { week: 'BOTH', name: 'Harper Quinn', role: 'CNA', floor: '2nd Floor', days: weekdays('7A-3P') },
+  { week: 'BOTH', name: 'Amira Solis', role: 'CNA', floor: '2nd Floor', days: weekdays('7A-3P') },
+  { week: 'BOTH', name: 'Jonah Pell', role: 'CNA', floor: '2nd Floor', days: weekdays('7A-11A') },
+  { week: 'BOTH', name: 'Ruth Calder', role: 'CNA', floor: '2nd Floor', days: weekdays('11A-3P') },
+  { week: 'BOTH', name: 'Sofia Alvarez', role: 'CNA', floor: '2nd Floor', days: weekend('7A-3P') },
+  { week: 'BOTH', name: 'Malik Johnson', role: 'CNA', floor: '2nd Floor', days: weekend('7A-3P') },
+  { week: 'BOTH', name: 'Grace Kim', role: 'CNA', floor: '2nd Floor', days: weekend('7A-3P') },
+  { week: 'BOTH', name: 'Andre Baptiste', role: 'CNA', floor: '2nd Floor', days: weekend('7A-3P') },
 
-  { week: 'BOTH', name: 'Elena Vasquez', role: 'RN', floor: '1st Floor', days: weekdays('2P-10P') },
-  { week: 'BOTH', name: 'Marcus Webb', role: 'RN', floor: '1st Floor', days: weekend('2P-10P') },
-  { week: 'BOTH', name: 'Avery Brooks', role: 'LPN', floor: '1st Floor', days: weekdays('2P-10P') },
-  { week: 'BOTH', name: 'Irene Cho', role: 'LPN', floor: '1st Floor', days: weekend('2P-10P') },
-  { week: 'BOTH', name: 'Benito Cruz', role: 'CNA', floor: '1st Floor', days: weekdays('2P-10P') },
-  { week: 'BOTH', name: 'Paige Ellison', role: 'CNA', floor: '1st Floor', days: weekdays('2P-10P') },
-  { week: 'BOTH', name: 'Yusuf Demir', role: 'CNA', floor: '1st Floor', days: weekdays('2P-10P') },
-  { week: 'BOTH', name: 'Willa Hart', role: 'CNA', floor: '1st Floor', days: weekdays('2P-10P') },
-  { week: 'BOTH', name: 'Lila Moretti', role: 'CNA', floor: '1st Floor', days: weekdays('2P-6P') },
-  { week: 'BOTH', name: 'Casey Bloom', role: 'CNA', floor: '1st Floor', type: 'Agency', days: weekdays('6P-10P') },
-  { week: 'BOTH', name: 'Felix Navarro', role: 'CNA', floor: '1st Floor', days: weekend('2P-10P') },
-  { week: 'BOTH', name: 'Clara Bennett', role: 'CNA', floor: '1st Floor', days: weekend('2P-10P') },
-  { week: 'BOTH', name: 'Theo Marsh', role: 'CNA', floor: '1st Floor', days: weekend('2P-10P') },
+  { week: 'BOTH', name: 'Elena Vasquez', role: 'RN', floor: 'House', days: weekdays('3P-11P') },
+  { week: 'BOTH', name: 'Marcus Webb', role: 'RN', floor: 'House', days: weekend('3P-11P') },
+  { week: 'BOTH', name: 'Jordan Hale', role: 'LPN', floor: '1st Floor', days: weekdays('3P-11P') },
+  { week: 'BOTH', name: 'Helen Okada', role: 'LPN', floor: '1st Floor', days: weekdays('3P-11P') },
+  { week: 'BOTH', name: 'Benito Cruz', role: 'CNA', floor: '1st Floor', days: weekdays('3P-11P') },
+  { week: 'BOTH', name: 'Paige Ellison', role: 'CNA', floor: '1st Floor', days: weekdays('3P-11P') },
+  { week: 'BOTH', name: 'Yusuf Demir', role: 'CNA', floor: '1st Floor', days: weekdays('3P-11P') },
+  { week: 'BOTH', name: 'Willa Hart', role: 'CNA', floor: '1st Floor', days: weekdays('3P-11P') },
+  { week: 'BOTH', name: 'Lila Moretti', role: 'CNA', floor: '1st Floor', days: weekdays('3P-7P') },
+  { week: 'BOTH', name: 'Casey Bloom', role: 'CNA', floor: '1st Floor', type: 'Agency', days: weekdays('7P-11P') },
+  { week: 'BOTH', name: 'Felix Navarro', role: 'CNA', floor: '1st Floor', days: weekend('3P-11P') },
+  { week: 'BOTH', name: 'Clara Bennett', role: 'CNA', floor: '1st Floor', days: weekend('3P-11P') },
+  { week: 'BOTH', name: 'Theo Marsh', role: 'CNA', floor: '1st Floor', days: weekend('3P-11P') },
 
-  { week: 'BOTH', name: 'Taylor Singh', role: 'RN', floor: '2nd Floor', type: 'Agency', days: weekdays('2P-10P') },
-  { week: 'BOTH', name: 'Camille Berger', role: 'RN', floor: '2nd Floor', days: weekend('2P-10P') },
-  { week: 'WEEK TWO', name: 'Leona Gallagher', role: 'LPN', floor: '2nd Floor', days: everyDay('2P-10P') },
-  { week: 'WEEK ONE', name: 'OPEN', role: 'LPN', floor: '2nd Floor', days: weekdays('2P-10P') },
-  { week: 'BOTH', name: 'Ruby Santana', role: 'CNA', floor: '2nd Floor', days: weekdays('2P-10P') },
-  { week: 'BOTH', name: 'Nico Vargas', role: 'CNA', floor: '2nd Floor', days: weekdays('2P-10P') },
-  { week: 'BOTH', name: 'Esther Holm', role: 'CNA', floor: '2nd Floor', days: weekdays('2P-10P') },
-  { week: 'BOTH', name: 'Idris Cole', role: 'CNA', floor: '2nd Floor', days: weekdays('2P-10P') },
-  { week: 'BOTH', name: 'Theo Marsh', role: 'CNA', floor: '2nd Floor', days: weekdays('2P-6P') },
-  { week: 'WEEK TWO', name: 'Adaeze Nwosu', role: 'CNA', floor: '2nd Floor', days: weekdays('6P-10P') },
+  { week: 'WEEK TWO', name: 'Leona Gallagher', role: 'LPN', floor: '2nd Floor', days: everyDay('3P-11P') },
+  { week: 'BOTH', name: 'Simon Adeyemi', role: 'LPN', floor: '2nd Floor', days: weekdays('3P-11P') },
+  { week: 'WEEK ONE', name: 'OPEN', role: 'LPN', floor: '2nd Floor', days: weekdays('3P-11P') },
+  { week: 'BOTH', name: 'Ruby Santana', role: 'CNA', floor: '2nd Floor', days: weekdays('3P-11P') },
+  { week: 'BOTH', name: 'Nico Vargas', role: 'CNA', floor: '2nd Floor', days: weekdays('3P-11P') },
+  { week: 'BOTH', name: 'Esther Holm', role: 'CNA', floor: '2nd Floor', days: weekdays('3P-11P') },
+  { week: 'BOTH', name: 'Idris Cole', role: 'CNA', floor: '2nd Floor', days: weekdays('3P-11P') },
+  { week: 'BOTH', name: 'Theo Marsh', role: 'CNA', floor: '2nd Floor', days: weekdays('3P-7P') },
+  { week: 'WEEK TWO', name: 'Adaeze Nwosu', role: 'CNA', floor: '2nd Floor', days: weekdays('7P-11P') },
 
-  { week: 'BOTH', name: 'Owen Briggs', role: 'RN', floor: '1st Floor', days: weekdays('10P-6A') },
-  { week: 'BOTH', name: 'Mina Doyle', role: 'LPN', floor: '1st Floor', days: weekdays('10P-6A') },
-  { week: 'BOTH', name: 'Harvey Pettit', role: 'CNA', floor: '1st Floor', days: weekdays('10P-6A') },
-  { week: 'BOTH', name: 'Carmen Pettit', role: 'CNA', floor: '1st Floor', days: weekdays('10P-6A') },
-  { week: 'BOTH', name: 'June Navarro', role: 'CNA', floor: '1st Floor', days: weekdays('10P-6A') },
-  { week: 'BOTH', name: 'Patrick Ibarra', role: 'RN', floor: '2nd Floor', days: weekdays('10P-6A') },
-  { week: 'BOTH', name: 'Paulina Cho', role: 'LPN', floor: '2nd Floor', days: weekdays('10P-6A') },
-  { week: 'BOTH', name: 'Bea Solano', role: 'CNA', floor: '2nd Floor', days: weekdays('10P-6A') },
-  { week: 'BOTH', name: 'Lena Ortiz', role: 'CNA', floor: '2nd Floor', days: weekdays('10P-6A') },
-  { week: 'BOTH', name: 'Kara Ott', role: 'CNA', floor: '2nd Floor', days: weekdays('10P-6A') },
+  { week: 'BOTH', name: 'Owen Briggs', role: 'RN', floor: 'House', days: weekdays('11P-7A') },
+  { week: 'BOTH', name: 'Mina Doyle', role: 'LPN', floor: '1st Floor', days: weekdays('11P-7A') },
+  { week: 'BOTH', name: 'Harvey Pettit', role: 'CNA', floor: '1st Floor', days: weekdays('11P-7A') },
+  { week: 'BOTH', name: 'Carmen Pettit', role: 'CNA', floor: '1st Floor', days: weekdays('11P-7A') },
+  { week: 'BOTH', name: 'Patrick Ibarra', role: 'RN', floor: 'House', days: weekend('11P-7A') },
+  { week: 'BOTH', name: 'Paulina Cho', role: 'LPN', floor: '2nd Floor', days: weekdays('11P-7A') },
+  { week: 'BOTH', name: 'June Navarro', role: 'LPN', floor: '1st Floor', days: weekdays('11P-3A') },
+  { week: 'BOTH', name: 'Bea Solano', role: 'CNA', floor: '2nd Floor', days: weekdays('11P-7A') },
+  { week: 'BOTH', name: 'Lena Ortiz', role: 'CNA', floor: '2nd Floor', days: weekdays('11P-7A') },
 
   { week: 'WEEK ONE', name: 'PTO', role: 'CNA', floor: '1st Floor', days: everyDay('PTO') },
   { week: 'WEEK ONE', name: 'PRN', role: 'CNA', floor: '2nd Floor', days: everyDay('PRN') },
