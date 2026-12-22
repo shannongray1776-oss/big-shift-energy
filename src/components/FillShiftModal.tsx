@@ -46,7 +46,7 @@ export default function FillShiftModal({
     <Modal title={`Fill ${slot.role} · ${slot.timeLabel}`} onClose={onClose}>
       <form onSubmit={handleSubmit}>
         <div className="fill-summary" aria-label="Shift to fill">
-          <span>{slot.floor}</span>
+          <span>{slot.zone}</span>
           <span>{slot.role}</span>
           <span>{shiftLabel(slot.shift)}</span>
           <span>
