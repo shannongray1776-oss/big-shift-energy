@@ -4,8 +4,8 @@ Sales website and interactive white-label demo for Big Shift Energy, a floor-sta
 
 ## What is included
 
-- `/` — sales landing page with hero, problem, features, pricing, founder story, FAQ, and a walkthrough / founding-spot lead form
-- `/demo` — standalone clickable demo with a 3-shift board, House RN rules, live census/PPD math, daily Zones staffing sheets, call-off tracking, and master schedule upload
+- `/` — sales landing page with an executive problem-first hero, live V2 schedule preview, features, pricing, founder story, FAQ, and a walkthrough / founding-spot lead form
+- `/demo` — standalone clickable demo with a compact 3-shift enterprise grid, House RN rules, live census/PPD math, Add Hours, Update Census, daily Zones staffing sheets, call-off / NCNS tracking, master schedule upload, and Admin Team Chat
 - CTA buttons open a lead-capture modal. Submissions go to the founding inbox through Web3Forms, which works on a static host with no backend. If the request fails or takes longer than 8 seconds, the form shows an email fallback instead of hanging.
 
 All demo data is fictional. The sample building is **Oakridge Meadows Skilled Nursing & Rehab** (96 beds). No real facility, staff, or resident data is used.
@@ -31,12 +31,14 @@ The production build is a static SPA in `dist/`. Configure the host to serve `in
 ## Demo notes
 
 - No login is required for `/demo`
-- Use **Reset Demo Data** to restore the sample schedule
-- Census starts at 84 and can be updated for one day or for that day and following sample days
+- Use **Reset Demo** to restore the sample schedule and chat
+- Census starts at 84. **Update Census** changes today only and recalculates PPD immediately
+- **Add Hours** logs extra regular, agency, or facility hours for the selected day
 - Shifts run **7A–3P**, **3P–11P**, and **11P–7A**. Half-shifts count as `0.5` and show as 4-hour windows
 - RNs are categorized as **House** for the whole building. LPNs and aides stay on 1st Floor or 2nd Floor
 - Minimums: 1 House RN every shift; 2 LPNs and at least 4 aides per unit on 1st and 2nd shift; Night Shift needs at least 1 LPN per unit, at least 17 building LPN hours, and 2 aides per unit
-- A call-off does **not** automatically create a NEED. NEED cards appear only when a minimum is missed
-- `+ Fill` places a demo float, PRN, or agency nurse into that exact hole. Cancel marks a shift without adding a call-off, and Restore puts it back
+- A call-off or NCNS does **not** automatically create a NEED. NEED rows appear only when a minimum is missed
+- Row **Actions** include Call Off, NCNS, Cancel, Move Unit / Shift, Edit, and Restore
 - **Generate PDF** prints the Zones Daily Staffing Sheet. **Export Sheet** downloads the same day as a spreadsheet
+- **Team Chat** lets demo testers post as ADON, Scheduler, Regional, or RN Supervisor. Messages persist in `localStorage`
 - Upload Master Schedule accepts a `.xlsx` or `.csv` 2-week rotation, or **Try Sample 2-Week Rotation**

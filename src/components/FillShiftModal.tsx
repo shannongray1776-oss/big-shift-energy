@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import Modal from './Modal'
 import { DEMO_FLOAT_POOL } from '../data/sample'
-import { shiftLabel } from '../lib/staffing'
+import { isOffDuty, shiftLabel } from '../lib/staffing'
 import type { Assignment, CoverageTag, NeedSlot } from '../lib/types'
 
 const TAGS: CoverageTag[] = ['Regular', 'Float', 'PRN', 'Agency']
@@ -25,7 +25,7 @@ export default function FillShiftModal({
     const names = new Set<string>()
     for (const assignment of assignments) {
       if (assignment.date !== slot.date || assignment.shift !== slot.shift) continue
-      if (assignment.calledOff || assignment.canceled) continue
+      if (isOffDuty(assignment)) continue
       names.add(assignment.name.trim().toLowerCase())
     }
     return names

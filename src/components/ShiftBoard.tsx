@@ -1,40 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
-import { formatCount, SHIFTS } from '../lib/staffing'
+import { isOffDuty, SHIFTS } from '../lib/staffing'
 import type { Assignment, BoardRow, NeedSlot, RoleBlock, ShiftBoard, ShiftId, ZoneBlock } from '../lib/types'
 
 export interface StaffingActions {
   onFill: (slot: NeedSlot) => void
   onMove: (assignment: Assignment) => void
   onCallOff: (assignment: Assignment) => void
+  onNcns: (assignment: Assignment) => void
   onCancel: (assignment: Assignment) => void
   onRestore: (assignment: Assignment) => void
+  onEdit: (assignment: Assignment) => void
 }
 
-function NeedCard({ slot, onFill }: { slot: NeedSlot; onFill: (slot: NeedSlot) => void }) {
-  return (
-    <article className="need-card" data-testid="need-row">
-      <div>
-        <strong>{slot.detail ?? `NEED · ${slot.role}`}</strong>
-        <p>
-          {slot.zone} · {slot.timeLabel} · {slot.hours.toFixed(1)}h
-        </p>
-      </div>
-      <button className="btn btn-fill btn-small" type="button" data-testid="fill-shift" onClick={() => onFill(slot)}>
-        + Fill
-      </button>
-    </article>
-  )
+function statusTag(person: Assignment): string | null {
+  if (person.canceled) return 'Canceled'
+  if (person.ncns) return 'NCNS'
+  if (person.calledOff) return 'Call-Off'
+  if (person.kind === 'agency' || person.tag === 'Agency') return 'Agency'
+  if (person.length === 0.5) return 'Half'
+  return null
 }
 
-function StaffMenu({
-  person,
-  actions,
-}: {
-  person: Assignment
-  actions: StaffingActions
-}) {
+function StaffMenu({ person, actions }: { person: Assignment; actions: StaffingActions }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const inactive = isOffDuty(person)
 
   useEffect(() => {
     if (!open) return
@@ -45,14 +35,6 @@ function StaffMenu({
     return () => document.removeEventListener('mousedown', onDoc)
   }, [open])
 
-  if (person.canceled) {
-    return (
-      <button className="btn btn-primary btn-small" type="button" data-testid="restore-staff" onClick={() => actions.onRestore(person)}>
-        Restore
-      </button>
-    )
-  }
-
   return (
     <div className="row-menu" ref={ref}>
       <button
@@ -62,92 +44,159 @@ function StaffMenu({
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        •••
+        Actions ▾
       </button>
       {open ? (
         <div className="menu-pop" role="menu">
-          {person.role !== 'RN' ? (
-            <button type="button" role="menuitem" onClick={() => { setOpen(false); actions.onMove(person) }}>
-              Move
+          {inactive ? (
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="restore-staff"
+              onClick={() => {
+                setOpen(false)
+                actions.onRestore(person)
+              }}
+            >
+              Restore
             </button>
-          ) : null}
-          <button type="button" role="menuitem" onClick={() => { setOpen(false); actions.onCallOff(person) }}>
-            Call Off
-          </button>
-          <button type="button" role="menuitem" data-testid="cancel-staff" onClick={() => { setOpen(false); actions.onCancel(person) }}>
-            Cancel
-          </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false)
+                  actions.onCallOff(person)
+                }}
+              >
+                Call Off
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false)
+                  actions.onNcns(person)
+                }}
+              >
+                NCNS
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="cancel-staff"
+                onClick={() => {
+                  setOpen(false)
+                  actions.onCancel(person)
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false)
+                  actions.onMove(person)
+                }}
+              >
+                Move Unit / Shift
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false)
+                  actions.onEdit(person)
+                }}
+              >
+                Edit
+              </button>
+            </>
+          )}
         </div>
       ) : null}
     </div>
   )
 }
 
-function StaffCard({ row, actions }: { row: BoardRow; actions: StaffingActions }) {
+function StaffTableRow({ row, actions }: { row: BoardRow; actions: StaffingActions }) {
   const person = row.assignment
   if (!person) return null
-  const half = person.length === 0.5
-  const agency = person.kind === 'agency' || person.tag === 'Agency'
+  const tag = statusTag(person)
+  const inactive = isOffDuty(person)
   return (
-    <article className={`staff-row${half ? ' half' : ''}${person.canceled ? ' is-canceled' : ''}${agency ? ' agency' : ''}`}>
-      <div className="staff-row-main">
-        <strong className="staff-name">{person.name}</strong>
-        <div className="staff-row-meta">
-          <span className={`pill pill-${person.role.toLowerCase()}`}>{person.role}</span>
-          <span className="time-token">{row.timeLabel}</span>
-          {agency ? <span className="pill pill-agency">Agency</span> : null}
-          {person.canceled ? <span className="pill badge-canceled">Canceled</span> : null}
-        </div>
-      </div>
-      <StaffMenu person={person} actions={actions} />
-    </article>
+    <tr className={`grid-row${person.length === 0.5 ? ' half' : ''}${inactive ? ' is-inactive' : ''}${person.kind === 'agency' ? ' agency' : ''}`}>
+      <td className="col-name">
+        <span className="staff-name">{person.name}</span>
+      </td>
+      <td className="col-role">
+        <span className={`role-badge role-${person.role.toLowerCase()}`}>{person.role}</span>
+      </td>
+      <td className="col-hours tabular">{row.timeLabel}</td>
+      <td className="col-tag">
+        {tag ? <span className={`status-tag tag-${tag.toLowerCase().replace(/[^a-z]/g, '')}`}>{tag}</span> : null}
+      </td>
+      <td className="col-actions">
+        <StaffMenu person={person} actions={actions} />
+      </td>
+    </tr>
   )
 }
 
-function RoleSection({ block, actions }: { block: RoleBlock; actions: StaffingActions }) {
-  const groups: BoardRow[][] = []
-  for (const row of block.rows) {
-    const last = groups[groups.length - 1]
-    if (row.groupId && last?.[0]?.groupId === row.groupId) last.push(row)
-    else groups.push([row])
-  }
-
+function NeedTableRow({ slot, onFill }: { slot: NeedSlot; onFill: (slot: NeedSlot) => void }) {
   return (
-    <div className="role-section">
-      <div className="role-section-head">
-        <span className={`pill pill-${block.role.toLowerCase()}`}>{block.role === 'CNA' ? 'CNA / Aide' : block.role}</span>
-        {block.required > 0 ? (
-          <span className={block.scheduled + 1e-9 >= block.required ? 'status-ok' : 'status-short'}>
-            {formatCount(block.scheduled)} / {formatCount(block.required)}
-          </span>
+    <tr className="grid-row need-row" data-testid="need-row">
+      <td className="col-name" colSpan={3}>
+        <span className="need-copy">{slot.detail ?? `NEED ${slot.role} · ${slot.timeLabel}`}</span>
+      </td>
+      <td className="col-tag">
+        <span className="status-tag tag-need">NEED</span>
+      </td>
+      <td className="col-actions">
+        <button className="btn btn-fill btn-tiny" type="button" data-testid="fill-shift" onClick={() => onFill(slot)}>
+          + Fill
+        </button>
+      </td>
+    </tr>
+  )
+}
+
+function RoleRows({ block, actions }: { block: RoleBlock; actions: StaffingActions }) {
+  return (
+    <>
+      {block.rows.map((row) =>
+        row.kind === 'need' && row.need ? (
+          <NeedTableRow key={row.key} slot={row.need} onFill={actions.onFill} />
         ) : (
-          <span className="status-short">{formatCount(block.hours)}h</span>
-        )}
-      </div>
-      <div className="staff-stack">
-        {groups.map((group) => (
-          <div className={group.length > 1 || group[0]?.paired ? 'half-group' : undefined} key={group.map((row) => row.key).join('-')}>
-            {group.map((row) =>
-              row.kind === 'need' && row.need ? (
-                <NeedCard key={row.key} slot={row.need} onFill={actions.onFill} />
-              ) : (
-                <StaffCard key={row.key} row={row} actions={actions} />
-              ),
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
+          <StaffTableRow key={row.key} row={row} actions={actions} />
+        ),
+      )}
+    </>
   )
 }
 
-function ZoneSection({ block, actions }: { block: ZoneBlock; actions: StaffingActions }) {
+function ZoneTable({ block, actions }: { block: ZoneBlock; actions: StaffingActions }) {
   return (
-    <section className="zone-section">
-      <h4>{block.zone === 'House' ? 'House (Whole Building)' : block.zone}</h4>
-      {block.roles.map((role) => (
-        <RoleSection key={`${block.zone}-${role.role}-${role.required}`} block={role} actions={actions} />
-      ))}
+    <section className="zone-block">
+      <h4>{block.zone === 'House' ? 'HOUSE (WHOLE BUILDING)' : block.zone.toUpperCase()}</h4>
+      <table className="enterprise-grid">
+        <thead>
+          <tr>
+            <th>Staff</th>
+            <th>Role</th>
+            <th>Hours</th>
+            <th>Tag</th>
+            <th> </th>
+          </tr>
+        </thead>
+        <tbody>
+          {block.roles.map((role) => (
+            <RoleRows key={`${block.zone}-${role.role}-${role.required}-${role.hours}`} block={role} actions={actions} />
+          ))}
+        </tbody>
+      </table>
     </section>
   )
 }
@@ -157,26 +206,30 @@ export default function ThreeShiftBoard({
   mobileShift,
   onMobileShift,
   actions,
+  compact = false,
 }: {
   boards: ShiftBoard[]
   mobileShift: ShiftId
   onMobileShift: (shift: ShiftId) => void
   actions: StaffingActions
+  compact?: boolean
 }) {
   return (
-    <div className="shift-board">
-      <div className="shift-switch" role="tablist" aria-label="Shift">
-        {SHIFTS.map((item) => (
-          <button
-            key={item.id}
-            className={`chip${mobileShift === item.id ? ' active' : ''}`}
-            type="button"
-            onClick={() => onMobileShift(item.id)}
-          >
-            {item.short}
-          </button>
-        ))}
-      </div>
+    <div className={`shift-board${compact ? ' is-compact' : ''}`}>
+      {compact ? null : (
+        <div className="shift-switch" role="tablist" aria-label="Shift">
+          {SHIFTS.map((item) => (
+            <button
+              key={item.id}
+              className={`text-tab${mobileShift === item.id ? ' active' : ''}`}
+              type="button"
+              onClick={() => onMobileShift(item.id)}
+            >
+              {item.short}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="shift-columns">
         {boards.map((board) => {
           const meta = SHIFTS.find((item) => item.id === board.shift) ?? SHIFTS[0]
@@ -188,13 +241,13 @@ export default function ThreeShiftBoard({
               <header className="shift-column-head">
                 <div>
                   <h3>{meta.short}</h3>
-                  <p>{board.header.summary}</p>
+                  <p className="tabular">{board.header.summary}</p>
                 </div>
                 <span className={`status-dot${board.header.short ? ' short' : ' ok'}`} title={board.header.short ? 'Short' : 'Covered'} />
               </header>
-              <ZoneSection block={board.house} actions={actions} />
+              <ZoneTable block={board.house} actions={actions} />
               {board.floors.map((floor) => (
-                <ZoneSection key={floor.zone} block={floor} actions={actions} />
+                <ZoneTable key={floor.zone} block={floor} actions={actions} />
               ))}
             </article>
           )

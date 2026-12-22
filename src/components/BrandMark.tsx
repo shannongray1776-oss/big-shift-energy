@@ -3,7 +3,7 @@ interface BrandMarkProps {
   title?: string
 }
 
-export default function BrandMark({ size = 36, title = 'Big Shift Energy' }: BrandMarkProps) {
+export default function BrandMark({ size = 27, title = 'Big Shift Energy' }: BrandMarkProps) {
   return (
     <img
       className="brand-mark"
