@@ -21,7 +21,9 @@ import {
   DEFAULT_FLOOR_MINIMUMS,
   PA_STATE_LABEL,
   US_STATES,
+  agencyJoinUrlForCode,
   emptyOnboardingDraft,
+  generateAgencyCode,
   generateJoinCode,
   joinUrlForCode,
   summarizeScheduleUpload,
@@ -37,7 +39,7 @@ const STEPS = [
   { id: 1, label: 'Facility & Plan' },
   { id: 2, label: 'Ratios & Minimums' },
   { id: 3, label: 'Master Schedule' },
-  { id: 4, label: 'Staff Join Code' },
+  { id: 4, label: 'Invite & QR Flyer' },
 ] as const
 
 export default function OnboardingPage() {
@@ -52,6 +54,10 @@ export default function OnboardingPage() {
   const [mailto, setMailto] = useState('')
 
   const joinUrl = useMemo(() => joinUrlForCode(draft.joinCode || 'BSE-0000'), [draft.joinCode])
+  const agencyJoinUrl = useMemo(
+    () => agencyJoinUrlForCode(draft.agencyJoinCode || 'BSE-A000'),
+    [draft.agencyJoinCode],
+  )
   const stripeUrl = stripeUrlForPlan(draft.plan)
 
   function update<K extends keyof OnboardingDraft>(field: K, value: OnboardingDraft[K]) {
@@ -73,8 +79,12 @@ export default function OnboardingPage() {
       return
     }
     setErrors([])
-    if (step === 3 && !draft.joinCode) {
-      update('joinCode', generateJoinCode())
+    if (step === 3) {
+      setDraft((current) => ({
+        ...current,
+        joinCode: current.joinCode || generateJoinCode(),
+        agencyJoinCode: current.agencyJoinCode || generateAgencyCode(),
+      }))
     }
     setStep((current) => Math.min(4, current + 1))
   }
@@ -111,7 +121,14 @@ export default function OnboardingPage() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     const joinCode = draft.joinCode || generateJoinCode()
-    if (!draft.joinCode) update('joinCode', joinCode)
+    const agencyJoinCode = draft.agencyJoinCode || generateAgencyCode()
+    if (!draft.joinCode || !draft.agencyJoinCode) {
+      setDraft((current) => ({
+        ...current,
+        joinCode: current.joinCode || joinCode,
+        agencyJoinCode: current.agencyJoinCode || agencyJoinCode,
+      }))
+    }
     const payload = {
       facilityName: draft.facilityName,
       state: draft.state,
@@ -131,6 +148,8 @@ export default function OnboardingPage() {
       schedule: `${draft.scheduleLabel} — ${draft.scheduleSummary}`,
       joinCode,
       joinUrl: joinUrlForCode(joinCode),
+      agencyJoinCode,
+      agencyJoinUrl: agencyJoinUrlForCode(agencyJoinCode),
     }
     setStatus('sending')
     try {
@@ -167,8 +186,8 @@ export default function OnboardingPage() {
         <p className="eyebrow">Self-serve setup</p>
         <h1>Stand up the building in four short steps.</h1>
         <p className="hero-copy">
-          Facility details, PA ratios, the master schedule, then a staff join code and printable QR flyer. No sales call
-          required to start.
+          Facility details, PA ratios, the master schedule, then in-house and agency join codes plus a printable QR flyer.
+          No sales call required to start.
         </p>
 
         <ol className="onboard-steps" aria-label="Onboarding steps">
@@ -380,8 +399,22 @@ export default function OnboardingPage() {
 
         {step === 4 ? (
           <section className="panel onboard-panel">
-            <h2>Instant Staff Join Code + Printable QR Flyer</h2>
-            <p className="muted">Print the flyer for the breakroom. Staff scan the code to reach the join page.</p>
+            <h2>Invite &amp; QR Flyer</h2>
+            <p className="muted">
+              Print the breakroom flyer for in-house staff. Agency staff use a separate join link and AGENCY_JOIN_CODE.
+            </p>
+            <div className="join-code-pair no-print">
+              <article className="invite-card" data-testid="onboarding-staff-code">
+                <p className="request-kicker">In-House Staff Join Code</p>
+                <p className="staff-flyer-code tabular">{draft.joinCode}</p>
+                <p className="invite-url">{joinUrl}</p>
+              </article>
+              <article className="invite-card" data-testid="onboarding-agency-code">
+                <p className="request-kicker">Agency Join Code</p>
+                <p className="staff-flyer-code tabular">{draft.agencyJoinCode}</p>
+                <p className="invite-url">{agencyJoinUrl}</p>
+              </article>
+            </div>
             <StaffJoinFlyer facilityName={draft.facilityName} joinCode={draft.joinCode} joinUrl={joinUrl} />
             <div className="form-actions no-print">
               <button className="btn btn-navy" type="button" data-testid="print-flyer" onClick={() => window.print()}>

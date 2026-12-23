@@ -12,14 +12,18 @@ export interface StaffingActions {
   onCancel: (assignment: Assignment) => void
   onRestore: (assignment: Assignment) => void
   onEdit: (assignment: Assignment) => void
+  onSwitchRole?: (assignment: Assignment) => void
   onUrgentNeed?: (slot: NeedSlot) => void
   onPostAgency?: (slot: NeedSlot, agencies: AgencyName[]) => void
+  hidePto?: boolean
+  readOnly?: boolean
 }
 
-function statusTag(person: Assignment): string | null {
+function statusTag(person: Assignment, hidePto = false): string | null {
   if (person.canceled) return 'Canceled'
   if (person.ncns) return 'NCNS'
   if (person.calledOff) return 'Call-Off'
+  if (person.pto) return hidePto ? 'Off' : person.ptoKind === 'Unpaid Time Off' ? 'Unpaid' : 'PTO'
   if (person.kind === 'agency' || person.tag === 'Agency') return 'Agency'
   if (person.length === 0.5) return 'Half'
   return null
@@ -107,6 +111,19 @@ function StaffMenu({ person, actions }: { person: Assignment; actions: StaffingA
               >
                 Move Unit / Shift
               </button>
+              {actions.onSwitchRole && person.kind !== 'agency' && person.tag !== 'Agency' ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="switch-role"
+                  onClick={() => {
+                    setOpen(false)
+                    actions.onSwitchRole?.(person)
+                  }}
+                >
+                  Switch Role
+                </button>
+              ) : null}
               <button
                 type="button"
                 role="menuitem"
@@ -128,7 +145,7 @@ function StaffMenu({ person, actions }: { person: Assignment; actions: StaffingA
 function StaffTableRow({ row, actions }: { row: BoardRow; actions: StaffingActions }) {
   const person = row.assignment
   if (!person) return null
-  const tag = statusTag(person)
+  const tag = statusTag(person, actions.hidePto)
   const inactive = isOffDuty(person)
   return (
     <tr className={`grid-row${person.length === 0.5 ? ' half' : ''}${inactive ? ' is-inactive' : ''}${person.kind === 'agency' ? ' agency' : ''}`}>
@@ -143,7 +160,7 @@ function StaffTableRow({ row, actions }: { row: BoardRow; actions: StaffingActio
         {tag ? <span className={`status-tag tag-${tag.toLowerCase().replace(/[^a-z]/g, '')}`}>{tag}</span> : null}
       </td>
       <td className="col-actions">
-        <StaffMenu person={person} actions={actions} />
+        {actions.readOnly ? null : <StaffMenu person={person} actions={actions} />}
       </td>
     </tr>
   )
@@ -161,6 +178,10 @@ function NeedMenu({ slot, actions }: { slot: NeedSlot; actions: StaffingActions 
     document.addEventListener('mousedown', onDoc)
     return () => document.removeEventListener('mousedown', onDoc)
   }, [open])
+
+  if (actions.readOnly) {
+    return null
+  }
 
   if (!actions.onUrgentNeed && !actions.onPostAgency) {
     return (

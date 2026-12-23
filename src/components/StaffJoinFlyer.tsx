@@ -21,7 +21,7 @@ export default function StaffJoinFlyer({
       </header>
       <p className="staff-flyer-facility">{facilityName || 'Your facility'}</p>
       <p className="staff-flyer-copy">
-        Scan the code or enter the join code to see the live schedule and pick up open shifts from your phone.
+        In-house staff: scan the code or enter the STAFF_JOIN_CODE to open /join and sign up from your phone.
       </p>
       <div className="staff-flyer-qr">
         <QrCodeSvg value={joinUrl} size={220} />

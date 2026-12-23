@@ -5,8 +5,10 @@ Sales website and interactive white-label demo for Big Shift Energy, a floor-sta
 ## What is included
 
 - `/` — sales landing page with a short hero, square section tiles, tabbed Live Board / Features / Agency Savings / Pricing / FAQ, live PA ratio / open-shift / request-approval proof, and a walkthrough lead form
-- `/onboarding` — self-serve facility setup: plan, PA ratios and floor minimums, master schedule upload or ready-made template, staff join code, and a printable QR flyer
-- `/demo` — standalone clickable demo with a compact 3-shift enterprise grid, House RN rules, live census/PPD math, PA §211.12 ratio badges, monthly open-shift overview, rapid-fire shift request approvals, Urgent Need pickup, AllShifts + Eshyft sync, Add Hours, Update Census, daily Zones staffing sheets, call-off / NCNS log, master schedule upload, and Admin Team Chat
+- `/onboarding` — self-serve facility setup: plan, PA ratios and floor minimums, master schedule upload or ready-made template, in-house and agency join codes, and a printable in-house QR flyer
+- `/join` — in-house staff sign-up with `STAFF_JOIN_CODE`
+- `/join/agency` — agency staff sign-up with a distinct `AGENCY_JOIN_CODE`
+- `/demo` — standalone clickable demo with a compact 3-shift enterprise grid, House RN rules, live census/PPD math, PA §211.12 ratio badges, monthly open-shift overview, rapid-fire shift request approvals, in-house PTO / Unpaid Time Off approvals, Switch Role, Urgent Need pickup, AllShifts + Eshyft sync, Add Hours, Update Census, daily Zones staffing sheets, call-off / NCNS log, master schedule upload, Accounts invite links, and Admin Team Chat
 - CTA buttons open a lead-capture modal or `/onboarding`. Submissions go to the founding inbox through Web3Forms, which works on a static host with no backend. If the request fails or takes longer than 8 seconds, the form shows an email fallback instead of hanging.
 - Pricing buttons open a Stripe Payment Link when `STRIPE_PAYMENT_LINKS` in `src/lib/checkout.ts` contains a `buy.stripe.com` URL. While those URLs are empty, the buttons route to `/onboarding?plan=founding` or `/onboarding?plan=launch`.
 
@@ -44,7 +46,10 @@ The production build is a static SPA in `dist/`. Configure the host to serve `in
 - Monthly Calendar shows full-month open shifts by RN / LPN / CNA, with a compact breakdown on each day
 - **Requests** opens the rapid-fire approval queue for pending pickup, swap, and extra-shift requests. Approve places that staff member on the live board and updates PA ratios, minimums, open-shift counts, and PPD
 - **Urgent Need** pins an internal pickup announcement. **Agency Sync** posts open shifts to AllShifts and Eshyft, keeps standing +1 LPN / +2 CNA buffers, and cancels duplicate requests after a fill
-- Row **Actions** include Call Off, NCNS, Cancel, Move Unit / Shift, Edit, and Restore
+- Row **Actions** include Call Off, NCNS, Cancel, Move Unit / Shift, Switch Role, Edit, and Restore
+- **+ Add Staff** includes direct Shift, Role, and Unit / Floor pickers
+- **PTO** is visible to Admin, Supervisor, and In-House views and stays hidden from Agency views. Request types are only PTO and Unpaid Time Off. Approving a request updates the live board. Approved requests include a printable HR approval form
+- **Accounts** holds the expandable Invite Links for in-house `/join` + `STAFF_JOIN_CODE` and agency `/join/agency` + `AGENCY_JOIN_CODE`
 - **Generate PDF** prints the Zones Daily Staffing Sheet. **Export Sheet** downloads the same day as a spreadsheet
 - **Team Chat** lets demo testers post as ADON, Scheduler, Regional, or RN Supervisor. Messages persist in `localStorage`
 - Upload Master Schedule accepts a `.xlsx` or `.csv` 2-week rotation, or **Try Sample 2-Week Rotation**

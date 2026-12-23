@@ -223,6 +223,8 @@ export interface OnboardingSubmission {
   schedule: string
   joinCode: string
   joinUrl: string
+  agencyJoinCode: string
+  agencyJoinUrl: string
 }
 
 export function buildOnboardingSummary(values: OnboardingSubmission): string {
@@ -236,8 +238,10 @@ export function buildOnboardingSummary(values: OnboardingSubmission): string {
     `Plan: ${values.plan.trim()}`,
     `Floor minimums: ${values.minimums.trim()}`,
     `Master schedule: ${values.schedule.trim()}`,
-    `Staff join code: ${values.joinCode.trim()}`,
-    `Join URL: ${values.joinUrl.trim()}`,
+    `In-house staff join code: ${values.joinCode.trim()}`,
+    `In-house join URL: ${values.joinUrl.trim()}`,
+    `Agency join code: ${values.agencyJoinCode.trim()}`,
+    `Agency join URL: ${values.agencyJoinUrl.trim()}`,
     `Inbox: ${LEAD_INBOX}`,
     'Source: Self-serve onboarding',
   ].join('\n')
