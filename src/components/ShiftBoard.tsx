@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { PaShiftBadge } from './PaRatioBadge'
 import { isOffDuty, SHIFTS } from '../lib/staffing'
-import type { Assignment, BoardRow, NeedSlot, RoleBlock, ShiftBoard, ShiftId, ZoneBlock } from '../lib/types'
+import type { PaShiftCompliance } from '../lib/paRatios'
+import type { AgencyName, Assignment, BoardRow, NeedSlot, RoleBlock, ShiftBoard, ShiftId, ZoneBlock } from '../lib/types'
 
 export interface StaffingActions {
   onFill: (slot: NeedSlot) => void
@@ -10,6 +12,8 @@ export interface StaffingActions {
   onCancel: (assignment: Assignment) => void
   onRestore: (assignment: Assignment) => void
   onEdit: (assignment: Assignment) => void
+  onUrgentNeed?: (slot: NeedSlot) => void
+  onPostAgency?: (slot: NeedSlot, agencies: AgencyName[]) => void
 }
 
 function statusTag(person: Assignment): string | null {
@@ -145,7 +149,102 @@ function StaffTableRow({ row, actions }: { row: BoardRow; actions: StaffingActio
   )
 }
 
-function NeedTableRow({ slot, onFill }: { slot: NeedSlot; onFill: (slot: NeedSlot) => void }) {
+function NeedMenu({ slot, actions }: { slot: NeedSlot; actions: StaffingActions }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDoc = (event: MouseEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDoc)
+    return () => document.removeEventListener('mousedown', onDoc)
+  }, [open])
+
+  if (!actions.onUrgentNeed && !actions.onPostAgency) {
+    return (
+      <button className="btn btn-fill btn-tiny" type="button" data-testid="fill-shift" onClick={() => actions.onFill(slot)}>
+        + Fill
+      </button>
+    )
+  }
+
+  return (
+    <div className="need-actions">
+      <button className="btn btn-fill btn-tiny" type="button" data-testid="fill-shift" onClick={() => actions.onFill(slot)}>
+        + Fill
+      </button>
+      <div className="row-menu" ref={ref}>
+        <button
+          className="menu-btn"
+          type="button"
+          aria-label={`Need actions for ${slot.role} ${slot.timeLabel}`}
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          Need ▾
+        </button>
+        {open ? (
+          <div className="menu-pop" role="menu">
+            {actions.onUrgentNeed ? (
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="post-urgent-need"
+                onClick={() => {
+                  setOpen(false)
+                  actions.onUrgentNeed?.(slot)
+                }}
+              >
+                Post Urgent Need
+              </button>
+            ) : null}
+            {actions.onPostAgency ? (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="post-allshifts"
+                  onClick={() => {
+                    setOpen(false)
+                    actions.onPostAgency?.(slot, ['AllShifts'])
+                  }}
+                >
+                  Post to AllShifts
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="post-eshyft"
+                  onClick={() => {
+                    setOpen(false)
+                    actions.onPostAgency?.(slot, ['Eshyft'])
+                  }}
+                >
+                  Post to Eshyft
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="post-both-agencies"
+                  onClick={() => {
+                    setOpen(false)
+                    actions.onPostAgency?.(slot, ['AllShifts', 'Eshyft'])
+                  }}
+                >
+                  Post to both agencies
+                </button>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+function NeedTableRow({ slot, actions }: { slot: NeedSlot; actions: StaffingActions }) {
   return (
     <tr className="grid-row need-row" data-testid="need-row">
       <td className="col-name" colSpan={3}>
@@ -155,9 +254,7 @@ function NeedTableRow({ slot, onFill }: { slot: NeedSlot; onFill: (slot: NeedSlo
         <span className="status-tag tag-need">NEED</span>
       </td>
       <td className="col-actions">
-        <button className="btn btn-fill btn-tiny" type="button" data-testid="fill-shift" onClick={() => onFill(slot)}>
-          + Fill
-        </button>
+        <NeedMenu slot={slot} actions={actions} />
       </td>
     </tr>
   )
@@ -168,7 +265,7 @@ function RoleRows({ block, actions }: { block: RoleBlock; actions: StaffingActio
     <>
       {block.rows.map((row) =>
         row.kind === 'need' && row.need ? (
-          <NeedTableRow key={row.key} slot={row.need} onFill={actions.onFill} />
+          <NeedTableRow key={row.key} slot={row.need} actions={actions} />
         ) : (
           <StaffTableRow key={row.key} row={row} actions={actions} />
         ),
@@ -207,12 +304,14 @@ export default function ThreeShiftBoard({
   onMobileShift,
   actions,
   compact = false,
+  paByShift,
 }: {
   boards: ShiftBoard[]
   mobileShift: ShiftId
   onMobileShift: (shift: ShiftId) => void
   actions: StaffingActions
   compact?: boolean
+  paByShift?: Record<ShiftId, PaShiftCompliance>
 }) {
   return (
     <div className={`shift-board${compact ? ' is-compact' : ''}`}>
@@ -233,6 +332,7 @@ export default function ThreeShiftBoard({
       <div className="shift-columns">
         {boards.map((board) => {
           const meta = SHIFTS.find((item) => item.id === board.shift) ?? SHIFTS[0]
+          const pa = paByShift?.[board.shift]
           return (
             <article
               key={board.shift}
@@ -242,6 +342,7 @@ export default function ThreeShiftBoard({
                 <div>
                   <h3>{meta.short}</h3>
                   <p className="tabular">{board.header.summary}</p>
+                  {pa ? <PaShiftBadge compliance={pa} /> : null}
                 </div>
                 <span className={`status-dot${board.header.short ? ' short' : ' ok'}`} title={board.header.short ? 'Short' : 'Covered'} />
               </header>

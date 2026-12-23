@@ -1,3 +1,4 @@
+import { defaultCoverageState } from '../lib/coverage'
 import { kindForTag, STARTING_CENSUS, zoneForRole } from '../lib/staffing'
 import type {
   Assignment,
@@ -25,7 +26,7 @@ export const SAMPLE_DATES: SampleDate[] = [
   { iso: '2026-12-27', label: 'Sun Dec 27', weekday: 'Sunday', short: 'Sun 27' },
 ]
 
-export const DEMO_STORAGE_KEY = 'bse-demo-state-v4'
+export const DEMO_STORAGE_KEY = 'bse-demo-state-v5'
 export const CHAT_STORAGE_KEY = 'bse-demo-chat-v1'
 
 export interface FloatCandidate {
@@ -247,6 +248,7 @@ export function createSeedState(): DemoState {
     callOffs,
     censusByDate,
     extraHours: [],
+    ...defaultCoverageState(),
   }
 }
 
@@ -330,9 +332,14 @@ export function loadDemoState(): DemoState {
     if (parsed.assignments.some((assignment) => !assignment.zone)) {
       return createSeedState()
     }
+    const coverage = defaultCoverageState()
     return {
       ...parsed,
       extraHours: parsed.extraHours ?? [],
+      urgentNeeds: parsed.urgentNeeds ?? coverage.urgentNeeds,
+      agencyPosts: parsed.agencyPosts ?? coverage.agencyPosts,
+      buffersByShift: parsed.buffersByShift ?? coverage.buffersByShift,
+      syncLog: parsed.syncLog ?? coverage.syncLog,
     }
   } catch {
     return createSeedState()

@@ -11,13 +11,14 @@ import {
   type ScheduleParseResult,
 } from '../lib/masterSchedule'
 import { STARTING_CENSUS } from '../lib/staffing'
-import type { Assignment } from '../lib/types'
+import type { Assignment, Role } from '../lib/types'
 
 export interface LoadedSchedule {
   label: string
   assignments: Assignment[]
   parsed: ScheduleParseResult
   needByDate: Record<string, number>
+  needByDateRole: Record<string, Record<Role, number>>
   totalNeeds: number
 }
 
@@ -177,6 +178,7 @@ export default function MasterScheduleModal({
             month={DEMO_MONTH}
             selected={selectedDate}
             needByDate={preview.needByDate}
+            needByDateRole={preview.needByDateRole}
             onSelect={onSelectDate}
           />
         </div>
@@ -214,6 +216,7 @@ function buildLoaded(
     assignments,
     parsed,
     needByDate: needs.byDate,
+    needByDateRole: needs.byDateRole,
     totalNeeds: needs.total,
   }
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { loadChatMessages, saveChatMessages } from '../data/sample'
-import type { ChatChannel, ChatMessage, ChatPersona } from '../lib/types'
+import type { ChatChannel, ChatMessage, ChatPersona, UrgentNeed } from '../lib/types'
+import UrgentNeedBanner from './UrgentNeedBanner'
 
 const CHANNELS: { id: ChatChannel; label: string }[] = [
   { id: 'all-staffing', label: '#all-staffing' },
@@ -32,9 +33,13 @@ function formatStamp(iso: string): string {
 export default function TeamChat({
   persona,
   onPersona,
+  urgentNeeds,
+  onPickup,
 }: {
   persona: ChatPersona
   onPersona: (persona: ChatPersona) => void
+  urgentNeeds: UrgentNeed[]
+  onPickup: (alert: UrgentNeed, name: string) => void
 }) {
   const [channel, setChannel] = useState<ChatChannel>('all-staffing')
   const [messages, setMessages] = useState<ChatMessage[]>(() => loadChatMessages())
@@ -104,6 +109,7 @@ export default function TeamChat({
           </label>
         </header>
         <div className="chat-stream">
+          <UrgentNeedBanner alerts={urgentNeeds} onPickup={onPickup} />
           {visible.map((message) => {
             const sender = personaMeta(message.persona)
             return (

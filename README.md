@@ -5,7 +5,7 @@ Sales website and interactive white-label demo for Big Shift Energy, a floor-sta
 ## What is included
 
 - `/` — sales landing page with a short hero, square section tiles, tabbed Live Board / Features / Agency Savings / Pricing / FAQ, and a walkthrough / founding-spot lead form
-- `/demo` — standalone clickable demo with a compact 3-shift enterprise grid, House RN rules, live census/PPD math, Add Hours, Update Census, daily Zones staffing sheets, call-off / NCNS tracking, master schedule upload, and Admin Team Chat
+- `/demo` — standalone clickable demo with a compact 3-shift enterprise grid, House RN rules, live census/PPD math, PA §211.12 ratio badges, monthly open-shift overview, Urgent Need pickup, AllShifts + Eshyft sync, Add Hours, Update Census, daily Zones staffing sheets, call-off / NCNS log, master schedule upload, and Admin Team Chat
 - CTA buttons open a lead-capture modal. Submissions go to the founding inbox through Web3Forms, which works on a static host with no backend. If the request fails or takes longer than 8 seconds, the form shows an email fallback instead of hanging.
 
 All demo data is fictional. The sample building is **Oakridge Meadows Skilled Nursing & Rehab** (96 beds). No real facility, staff, or resident data is used.
@@ -36,8 +36,11 @@ The production build is a static SPA in `dist/`. Configure the host to serve `in
 - **Add Hours** logs extra regular, agency, or facility hours for the selected day
 - Shifts run **7A–3P**, **3P–11P**, and **11P–7A**. Half-shifts count as `0.5` and show as 4-hour windows
 - RNs are categorized as **House** for the whole building. LPNs and aides stay on 1st Floor or 2nd Floor
-- Minimums: 1 House RN every shift; 2 LPNs and at least 4 aides per unit on 1st and 2nd shift; Night Shift needs at least 1 LPN per unit, at least 17 building LPN hours, and 2 aides per unit
+- Building minimums stay in force: 1 House RN every shift; 2 LPNs and at least 4 aides per unit on 1st and 2nd shift; Night Shift needs at least 1 LPN per unit, at least 17 building LPN hours, and 2 aides per unit
+- Live PA 28 Pa. Code § 211.12 badges sit on each shift header. Surplus RNs can cover LPN or CNA gaps, and surplus LPNs can cover CNA gaps. Half-shifts count as 0.5 FTE. The 3.20 PPD badge sits with census and live PPD
 - A call-off or NCNS does **not** automatically create a NEED. NEED rows appear only when a minimum is missed
+- Monthly Calendar shows full-month open shifts by RN / LPN / CNA, with a compact breakdown on each day
+- **Urgent Need** pins an internal pickup announcement. **Agency Sync** posts open shifts to AllShifts and Eshyft, keeps standing +1 LPN / +2 CNA buffers, and cancels duplicate requests after a fill
 - Row **Actions** include Call Off, NCNS, Cancel, Move Unit / Shift, Edit, and Restore
 - **Generate PDF** prints the Zones Daily Staffing Sheet. **Export Sheet** downloads the same day as a spreadsheet
 - **Team Chat** lets demo testers post as ADON, Scheduler, Regional, or RN Supervisor. Messages persist in `localStorage`
