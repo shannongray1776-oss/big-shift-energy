@@ -151,6 +151,7 @@ function StaffTableRow({ row, actions }: { row: BoardRow; actions: StaffingActio
     <tr className={`grid-row${person.length === 0.5 ? ' half' : ''}${inactive ? ' is-inactive' : ''}${person.kind === 'agency' ? ' agency' : ''}`}>
       <td className="col-name">
         <span className="staff-name">{person.name}</span>
+        {tag ? <span className={`status-tag staff-inline-tag tag-${tag.toLowerCase().replace(/[^a-z]/g, '')}`}>{tag}</span> : null}
       </td>
       <td className="col-role">
         <span className={`role-badge role-${person.role.toLowerCase()}`}>{person.role}</span>

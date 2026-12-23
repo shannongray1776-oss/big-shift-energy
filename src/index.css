@@ -767,10 +767,30 @@ textarea:focus-visible,
   margin: 0 auto;
 }
 
+.demo-top-inner {
+  flex-wrap: wrap;
+}
+
 .demo-view-tabs {
   gap: 2px;
-  overflow-x: auto;
-  flex-wrap: nowrap;
+  overflow: visible;
+  flex-wrap: wrap;
+  flex: 1 1 100%;
+  order: 3;
+}
+
+.demo-top-actions {
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.staff-inline-tag {
+  display: none;
+  margin-top: 3px;
+}
+
+.col-name .staff-name {
+  display: inline;
 }
 
 .text-tab {
@@ -811,7 +831,7 @@ textarea:focus-visible,
 
 .demo-strip {
   position: sticky;
-  top: 52px;
+  top: 96px;
   z-index: 11;
   background: rgba(250, 249, 247, 0.96);
   border-bottom: 1px solid var(--line);
@@ -2001,6 +2021,16 @@ textarea:focus-visible,
     display: none;
   }
 
+  .staff-inline-tag {
+    display: inline-flex;
+  }
+
+  .col-name .staff-name,
+  .col-name .staff-inline-tag {
+    display: block;
+    width: fit-content;
+  }
+
   .col-name {
     width: 40%;
   }
@@ -2039,6 +2069,16 @@ textarea:focus-visible,
   .enterprise-grid th:nth-child(4),
   .enterprise-grid td.col-tag {
     display: none;
+  }
+
+  .staff-inline-tag {
+    display: inline-flex;
+  }
+
+  .col-name .staff-name,
+  .col-name .staff-inline-tag {
+    display: block;
+    width: fit-content;
   }
 
   .col-name {
@@ -2088,6 +2128,12 @@ textarea:focus-visible,
   .demo-view-tabs {
     order: 3;
     width: 100%;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .demo-strip {
+    top: 96px;
   }
 
   .strip-actions {
@@ -2506,6 +2552,10 @@ textarea:focus-visible,
   gap: 8px;
 }
 
+.invite-actions .btn {
+  min-height: 40px;
+}
+
 .picker-block {
   margin-top: 12px;
 }
@@ -2672,7 +2722,12 @@ textarea:focus-visible,
   }
 
   .demo-strip {
-    top: 48px;
+    top: 148px;
+  }
+
+  .demo-top-actions {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .demo-top-inner {
