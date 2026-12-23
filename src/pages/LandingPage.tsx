@@ -26,7 +26,7 @@ type LandingTab = (typeof TABS)[number]['id']
 const FEATURES = [
   {
     title: 'Live 3-shift board',
-    body: 'House RN covers the whole building. 1st and 2nd need 2 LPNs and at least 4 aides per unit. Night needs 1 LPN per unit, 17 building LPN hours, and 2 aides per unit.',
+    body: 'House RN covers the whole building. Building minimums stay in force, and each shift header shows a live PA §211.12 ratio badge from census and scheduled staff.',
   },
   {
     title: 'Call-offs stay on the sheet',
@@ -34,19 +34,19 @@ const FEATURES = [
   },
   {
     title: 'Half-shifts count as 0.5',
-    body: 'Paired halves fill a full window. The board does that math so you are not adding 4-hour scraps in your head at 6:10 AM.',
+    body: 'Paired halves fill a full window and count as 0.5 FTE toward PA ratios. The board does that math so you are not adding 4-hour scraps at 6:10 AM.',
   },
   {
     title: 'Census, hours, live PPD',
-    body: 'Update today’s census or log extra regular, agency, or facility hours. PPD recalculates now. Yesterday stays yesterday.',
+    body: 'Update today’s census or log extra hours. Live PPD and the 3.20 PPD state badge recalculate now. Yesterday stays yesterday.',
   },
   {
-    title: 'Call-Off Log',
-    body: 'Repeat call-offs and NCNS group automatically, even when the name is misspelled. You see the pattern before the same hole hits a third weekend.',
+    title: 'Monthly open shifts',
+    body: 'The Monthly Calendar shows the full-month open-shift total by RN, LPN, and CNA, plus a compact breakdown on every day cell.',
   },
   {
-    title: 'Zones PDF and team chat',
-    body: 'Print the daily sheet nurses already trust, with shortages marked only when minimums fail. ADONs and schedulers can hand off fills in the same workspace.',
+    title: 'Urgent Need and agency sync',
+    body: 'Pin an Urgent Need for internal pickup, then post leftover holes to AllShifts and Eshyft. Hourly sync cancels the duplicate once the shift is covered.',
   },
 ]
 
@@ -207,8 +207,8 @@ export default function LandingPage() {
               <p className="eyebrow">Live Board</p>
               <h2>One look. Three shifts. No guessing.</h2>
               <p className="section-lead">
-                Sample day at Oakridge Meadows. House RN, both floors, paired halves. A NEED shows only when a minimum
-                is actually missed.
+                Sample day at Oakridge Meadows. House RN, both floors, paired halves, live PA ratio badges, and the 3.20
+                PPD check. A NEED shows only when a building minimum is actually missed.
               </p>
               <ProductPreview />
             </div>
@@ -220,7 +220,10 @@ export default function LandingPage() {
             <div className="wrap">
               <p className="eyebrow">What it does</p>
               <h2>The jobs the floor actually runs.</h2>
-              <p className="section-lead">Cover a hole. Count a half-shift. Print tomorrow’s zone sheet. Answer the PPD question before lunch.</p>
+              <p className="section-lead">
+                Cover a hole. Check PA ratios. Scan the month for open shifts. Pin an Urgent Need or sync AllShifts and
+                Eshyft before lunch.
+              </p>
               <div className="feature-grid">
                 {FEATURES.map((feature, index) => (
                   <article className="feature-card" key={feature.title}>

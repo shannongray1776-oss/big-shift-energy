@@ -13,6 +13,11 @@ export type AbsenceKind = 'calloff' | 'ncns'
 export type ExtraHourKind = 'regular' | 'agency' | 'facility'
 export type ChatChannel = 'all-staffing' | 'shift-handoff' | 'call-offs-coverage'
 export type ChatPersona = 'adon' | 'scheduler' | 'regional' | 'supervisor'
+export type DemoView = 'admin' | 'supervisor'
+export type AgencyName = 'AllShifts' | 'Eshyft'
+export type AgencyPostStatus = 'open' | 'filled' | 'canceled'
+export type UrgentNeedStatus = 'open' | 'filled' | 'closed'
+export type SyncEventKind = 'post' | 'pickup' | 'cancel' | 'sync' | 'buffer'
 
 export interface Assignment {
   id: string
@@ -62,6 +67,54 @@ export interface ChatMessage {
   shiftTag?: string
 }
 
+export interface UrgentNeed {
+  id: string
+  date: string
+  shift: ShiftId
+  role: Role
+  zone: Zone
+  window: ShiftWindow
+  timeLabel: string
+  hours: number
+  needId?: string
+  message: string
+  createdAt: string
+  status: UrgentNeedStatus
+  filledBy?: string
+}
+
+export interface AgencyPost {
+  id: string
+  agency: AgencyName
+  date: string
+  shift: ShiftId
+  role: Role
+  zone: Zone
+  window: ShiftWindow
+  timeLabel: string
+  hours: number
+  needId?: string
+  buffer: boolean
+  status: AgencyPostStatus
+  postedAt: string
+  filledBy?: string
+  canceledReason?: string
+}
+
+export interface ShiftBufferConfig {
+  enabled: boolean
+  lpn: number
+  cna: number
+}
+
+export interface AgencySyncEvent {
+  id: string
+  at: string
+  kind: SyncEventKind
+  agency?: AgencyName
+  message: string
+}
+
 export interface DemoState {
   assignments: Assignment[]
   callOffs: CallOffRecord[]
@@ -70,6 +123,10 @@ export interface DemoState {
   /** When set, the demo date control is this month's calendar (YYYY-MM). */
   calendarMonth?: string
   scheduleLabel?: string
+  urgentNeeds: UrgentNeed[]
+  agencyPosts: AgencyPost[]
+  buffersByShift: Record<ShiftId, ShiftBufferConfig>
+  syncLog: AgencySyncEvent[]
 }
 
 export interface NeedSlot {

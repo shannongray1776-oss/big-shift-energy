@@ -411,22 +411,29 @@ export function countMonthNeeds(
   dates: string[],
   censusByDate: Record<string, number>,
   fallbackCensus = STARTING_CENSUS,
-): { total: number; byDate: Record<string, number>; byRole: Record<Role, number> } {
+): {
+  total: number
+  byDate: Record<string, number>
+  byRole: Record<Role, number>
+  byDateRole: Record<string, Record<Role, number>>
+} {
   void censusByDate
   void fallbackCensus
   const byDate: Record<string, number> = {}
   const byRole: Record<Role, number> = { RN: 0, LPN: 0, CNA: 0 }
+  const byDateRole: Record<string, Record<Role, number>> = {}
   let total = 0
   for (const iso of dates) {
     const dayTotal = countDayNeeds(assignments, iso)
     const roles = countDayNeedsByRole(assignments, iso)
     byDate[iso] = dayTotal
+    byDateRole[iso] = roles
     byRole.RN += roles.RN
     byRole.LPN += roles.LPN
     byRole.CNA += roles.CNA
     total += dayTotal
   }
-  return { total, byDate, byRole }
+  return { total, byDate, byRole, byDateRole }
 }
 
 type SampleRow = {

@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import ThreeShiftBoard from './ShiftBoard'
+import { PaPpdBadge } from './PaRatioBadge'
 import { createSeedState, SAMPLE_DATES } from '../data/sample'
+import { evaluatePaDay, evaluatePaPpd } from '../lib/paRatios'
 import { buildDayBoards, dayMetrics, formatHours, formatPpd } from '../lib/staffing'
 
 const noop = () => undefined
@@ -9,9 +11,12 @@ export default function ProductPreview() {
   const preview = useMemo(() => {
     const seed = createSeedState()
     const date = SAMPLE_DATES[0].iso
+    const metrics = dayMetrics(seed.assignments, date, seed.censusByDate[date], seed.extraHours)
     return {
-      metrics: dayMetrics(seed.assignments, date, seed.censusByDate[date], seed.extraHours),
+      metrics,
       boards: buildDayBoards(seed.assignments, date),
+      paByShift: evaluatePaDay(seed.assignments, date, seed.censusByDate[date]),
+      paPpd: evaluatePaPpd(metrics.ppd, seed.censusByDate[date], metrics.totalHours),
     }
   }, [])
 
@@ -27,6 +32,7 @@ export default function ProductPreview() {
         <strong>Mon, Dec 21</strong>
         <span className="tabular">Census {preview.metrics.census}</span>
         <span className="tabular">Live PPD {formatPpd(preview.metrics.ppd)}</span>
+        <PaPpdBadge compliance={preview.paPpd} />
         <span className="tabular">Agency {formatHours(preview.metrics.agencyHours)}h</span>
         {preview.metrics.boards.some((board) => board.header.short) ? (
           <span className="status-tag tag-need">NEED</span>
@@ -39,6 +45,7 @@ export default function ProductPreview() {
         mobileShift="1"
         onMobileShift={noop}
         compact
+        paByShift={preview.paByShift}
         actions={{
           onFill: noop,
           onMove: noop,

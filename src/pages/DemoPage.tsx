@@ -1,12 +1,30 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import AgencySyncPanel from '../components/AgencySyncPanel'
 import BrandMark from '../components/BrandMark'
 import FillShiftModal from '../components/FillShiftModal'
 import MasterScheduleModal, { type LoadedSchedule } from '../components/MasterScheduleModal'
 import Modal from '../components/Modal'
 import MonthCalendar from '../components/MonthCalendar'
+import { PaPpdBadge } from '../components/PaRatioBadge'
 import ThreeShiftBoard from '../components/ShiftBoard'
 import TeamChat from '../components/TeamChat'
+import UrgentNeedBanner from '../components/UrgentNeedBanner'
 import ZonesSheet from '../components/ZonesSheet'
+import {
+  AGENCY_PICKUP_POOL,
+  INTERNAL_PICKUP_POOL,
+  assignmentFromNeed,
+  assignmentFromPost,
+  bufferPostsForShift,
+  cancelDuplicatePosts,
+  closeUrgentForSlot,
+  makeSyncEvent,
+  openNeedStillPresent,
+  postsFromNeed,
+  stampForDate,
+  urgentFromNeed,
+} from '../lib/coverage'
+import { evaluatePaDay, evaluatePaPpd } from '../lib/paRatios'
 import {
   SAMPLE_DATES,
   clearDemoState,
@@ -28,7 +46,6 @@ import {
   buildDayBoards,
   dayMetrics,
   downloadTextFile,
-  fillZoneForNeed,
   formatHours,
   formatPpd,
   groupCallOffs,
@@ -43,12 +60,14 @@ import {
 } from '../lib/staffing'
 import type {
   AbsenceKind,
+  AgencyName,
   Assignment,
   CallOffRecord,
   ChatPersona,
   CoverageTag,
   DemoState,
   DemoTab,
+  DemoView,
   ExtraHourKind,
   Floor,
   FloorFilter,
@@ -58,18 +77,19 @@ import type {
   ShiftLength,
   ShiftWindow,
   StaffKind,
+  UrgentNeed,
   Zone,
 } from '../lib/types'
 
-type ModalKind = 'add' | 'hours' | 'move' | 'edit' | 'absence' | 'census' | 'zone' | 'schedule' | null
+type ModalKind = 'add' | 'hours' | 'move' | 'edit' | 'absence' | 'census' | 'zone' | 'schedule' | 'agency' | 'urgent' | null
 
 const DATE_IDS = SAMPLE_DATES.map((item) => item.iso)
-const TABS: { id: DemoTab; label: string }[] = [
-  { id: 'board', label: 'Daily Schedule' },
-  { id: 'calendar', label: 'Monthly Calendar' },
-  { id: 'dashboard', label: 'Dashboard' },
-  { id: 'calloffs', label: 'Call-Offs' },
-  { id: 'chat', label: 'Team Chat' },
+const TABS: { id: DemoTab; label: string; views: DemoView[] }[] = [
+  { id: 'board', label: 'Daily Schedule', views: ['admin', 'supervisor'] },
+  { id: 'calendar', label: 'Monthly Calendar', views: ['admin', 'supervisor'] },
+  { id: 'dashboard', label: 'Dashboard', views: ['admin'] },
+  { id: 'calloffs', label: 'Call-Offs', views: ['admin'] },
+  { id: 'chat', label: 'Team Chat', views: ['admin', 'supervisor'] },
 ]
 
 export default function DemoPage() {
@@ -84,8 +104,10 @@ export default function DemoPage() {
   const [fillSlot, setFillSlot] = useState<NeedSlot | null>(null)
   const [addFloor, setAddFloor] = useState<Floor>('1st Floor')
   const [persona, setPersona] = useState<ChatPersona>('adon')
+  const [view, setView] = useState<DemoView>('admin')
   const [toast, setToast] = useState('')
   const [chatSeen, setChatSeen] = useState(false)
+  const [urgentDraft, setUrgentDraft] = useState<NeedSlot | null>(null)
 
   const census = state.censusByDate[date] ?? STARTING_CENSUS
   const metrics = useMemo(
@@ -102,6 +124,16 @@ export default function DemoPage() {
     () => countMonthNeeds(state.assignments, datesInMonth(calendarMonth), state.censusByDate),
     [state.assignments, calendarMonth, state.censusByDate],
   )
+  const paByShift = useMemo(
+    () => evaluatePaDay(state.assignments, date, census),
+    [state.assignments, date, census],
+  )
+  const paPpd = useMemo(
+    () => evaluatePaPpd(metrics.ppd, census, metrics.totalHours),
+    [metrics.ppd, census, metrics.totalHours],
+  )
+  const dayNeeds = useMemo(() => boards.flatMap((board) => board.needs), [boards])
+  const visibleTabs = TABS.filter((item) => item.views.includes(view))
   const selectedDate = describeDate(date)
   const staffingActions = {
     onFill: (slot: NeedSlot) => setFillSlot(slot),
@@ -125,6 +157,11 @@ export default function DemoPage() {
       setSelected(person)
       openModal('edit')
     },
+    onUrgentNeed: (slot: NeedSlot) => {
+      setUrgentDraft(slot)
+      openModal('urgent')
+    },
+    onPostAgency: (slot: NeedSlot, agencies: AgencyName[]) => postNeedToAgencies(slot, agencies),
   }
 
   useEffect(() => {
@@ -162,7 +199,14 @@ export default function DemoPage() {
     setAddFloor('1st Floor')
     setModal(null)
     setChatSeen(false)
+    setView('admin')
+    setUrgentDraft(null)
     showToast('Demo data reset to the Oakridge Meadows sample.')
+  }
+
+  function switchView(next: DemoView) {
+    setView(next)
+    if (next === 'supervisor' && (tab === 'dashboard' || tab === 'calloffs')) setTab('board')
   }
 
   function addStaff(input: {
@@ -209,26 +253,287 @@ export default function DemoPage() {
     showToast(`${hours} extra ${kind} hours logged for this day. PPD updated.`)
   }
 
-  function fillNeed(slot: NeedSlot, person: { name: string; tag: CoverageTag }) {
-    const zone = fillZoneForNeed(slot, state.assignments)
-    const assignment: Assignment = {
-      id: `asg-fill-${Date.now()}`,
-      name: person.name.trim(),
-      role: slot.role,
-      zone: slot.role === 'RN' ? 'House' : zone,
-      shift: slot.shift,
-      date: slot.date,
-      length: slot.window === 'full' ? 1 : 0.5,
-      window: slot.window,
-      kind: kindForTag(person.tag),
-      tag: person.tag,
-      calledOff: false,
-      ncns: false,
-      canceled: false,
+  function applyCoverageFill(
+    current: DemoState,
+    assignment: Assignment,
+    slot: { date: string; shift: ShiftId; role: Role; zone: string; window: string; needId?: string },
+    filledBy: string,
+    reason: string,
+  ): DemoState {
+    const canceled = cancelDuplicatePosts(current.agencyPosts, slot, reason)
+    const events = canceled.canceled.map((post) =>
+      makeSyncEvent('cancel', `${post.agency} request canceled: ${reason}`, post.agency, stampForDate(slot.date)),
+    )
+    return {
+      ...current,
+      assignments: [...current.assignments, assignment],
+      agencyPosts: canceled.posts,
+      urgentNeeds: closeUrgentForSlot(current.urgentNeeds, slot, filledBy),
+      syncLog: [...events, ...current.syncLog],
     }
-    setState((current) => ({ ...current, assignments: [...current.assignments, assignment] }))
+  }
+
+  function fillNeed(slot: NeedSlot, person: { name: string; tag: CoverageTag }) {
+    const assignment = assignmentFromNeed(slot, state.assignments, person, 'asg-fill')
+    setState((current) =>
+      applyCoverageFill(
+        current,
+        assignment,
+        { ...slot, needId: slot.id },
+        assignment.name,
+        `${assignment.name} filled the open shift`,
+      ),
+    )
     setFillSlot(null)
     showToast(`${assignment.name} filled ${slot.timeLabel} on ${assignment.zone}.`)
+  }
+
+  function postUrgentNeed(slot: NeedSlot, message?: string) {
+    const alert = urgentFromNeed(slot, message)
+    setState((current) => ({
+      ...current,
+      urgentNeeds: [alert, ...current.urgentNeeds.filter((item) => item.status !== 'open' || item.needId !== slot.id)],
+    }))
+    setUrgentDraft(null)
+    setModal(null)
+    setChatSeen(false)
+    showToast(`Urgent Need posted for ${slot.role} · ${slot.timeLabel}.`)
+  }
+
+  function pickupUrgentNeed(alert: UrgentNeed, name: string) {
+    const tag = INTERNAL_PICKUP_POOL.find((person) => person.name === name)?.tag ?? 'Regular'
+    const matchingNeed =
+      dayNeeds.find((slot) => slot.id === alert.needId) ??
+      dayNeeds.find(
+        (slot) =>
+          slot.date === alert.date &&
+          slot.shift === alert.shift &&
+          slot.role === alert.role &&
+          slot.zone === alert.zone &&
+          slot.window === alert.window,
+      )
+    const slot: NeedSlot =
+      matchingNeed ??
+      ({
+        id: alert.needId ?? alert.id,
+        zone: alert.zone,
+        role: alert.role,
+        shift: alert.shift,
+        date: alert.date,
+        window: alert.window,
+        hours: alert.hours,
+        timeLabel: alert.timeLabel,
+      } satisfies NeedSlot)
+    const assignment = assignmentFromNeed(slot, state.assignments, { name, tag }, 'asg-pickup')
+    setState((current) =>
+      applyCoverageFill(
+        current,
+        assignment,
+        { ...slot, needId: slot.id },
+        name,
+        `${name} picked up the internal Urgent Need`,
+      ),
+    )
+    showToast(`${name} picked up ${alert.role} · ${alert.timeLabel}. Board, ratios, and PPD updated.`)
+  }
+
+  function postNeedToAgencies(slot: NeedSlot, agencies: AgencyName[]) {
+    const postedAt = stampForDate(slot.date)
+    const posts = postsFromNeed(slot, agencies, postedAt)
+    setState((current) => {
+      const existing = new Set(
+        current.agencyPosts
+          .filter((post) => post.status === 'open' && post.date === slot.date)
+          .map((post) => `${post.agency}|${post.needId ?? ''}|${post.role}|${post.window}|${post.zone}`),
+      )
+      const fresh = posts.filter(
+        (post) => !existing.has(`${post.agency}|${post.needId ?? ''}|${post.role}|${post.window}|${post.zone}`),
+      )
+      if (fresh.length === 0) return current
+      return {
+        ...current,
+        agencyPosts: [...fresh, ...current.agencyPosts],
+        syncLog: [
+          makeSyncEvent(
+            'post',
+            `Posted ${slot.role} ${slot.timeLabel} to ${fresh.map((post) => post.agency).join(' + ')}.`,
+            undefined,
+            postedAt,
+          ),
+          ...current.syncLog,
+        ],
+      }
+    })
+    showToast(`Posted ${slot.role} · ${slot.timeLabel} to ${agencies.join(' + ')}.`)
+  }
+
+  function postOpenDay(agencies: AgencyName[]) {
+    const postedAt = stampForDate(date)
+    setState((current) => {
+      const nextPosts = [...current.agencyPosts]
+      const events = [...current.syncLog]
+      for (const slot of dayNeeds) {
+        const fresh = postsFromNeed(slot, agencies, postedAt).filter(
+          (post) =>
+            !nextPosts.some(
+              (existing) =>
+                existing.status === 'open' &&
+                existing.agency === post.agency &&
+                existing.needId === post.needId,
+            ),
+        )
+        nextPosts.unshift(...fresh)
+        if (fresh.length > 0) {
+          events.unshift(
+            makeSyncEvent(
+              'post',
+              `Posted ${slot.role} ${slot.timeLabel} to ${fresh.map((item) => item.agency).join(' + ')}.`,
+              undefined,
+              postedAt,
+            ),
+          )
+        }
+      }
+      for (const shift of SHIFTS) {
+        const buffer = current.buffersByShift[shift.id]
+        if (!buffer.enabled) continue
+        const already = nextPosts.some(
+          (post) => post.status === 'open' && post.buffer && post.date === date && post.shift === shift.id,
+        )
+        if (already) continue
+        const buffers = bufferPostsForShift(date, shift.id, buffer, agencies, postedAt)
+        nextPosts.unshift(...buffers)
+        if (buffers.length > 0) {
+          events.unshift(
+            makeSyncEvent(
+              'buffer',
+              `Standing buffer posted for ${shift.label}: +${buffer.lpn} LPN / +${buffer.cna} CNA on ${agencies.join(' + ')}.`,
+              undefined,
+              postedAt,
+            ),
+          )
+        }
+      }
+      return { ...current, agencyPosts: nextPosts, syncLog: events }
+    })
+    showToast(`Open shifts posted to ${agencies.join(' + ')}.`)
+  }
+
+  function toggleBuffer(shift: ShiftId, enabled: boolean) {
+    setState((current) => {
+      const buffersByShift = {
+        ...current.buffersByShift,
+        [shift]: { ...current.buffersByShift[shift], enabled },
+      }
+      let agencyPosts = current.agencyPosts
+      const events = [
+        makeSyncEvent(
+          'buffer',
+          `${enabled ? 'Enabled' : 'Paused'} standing buffer for ${shiftLabel(shift)} (+1 LPN / +2 CNA).`,
+          undefined,
+          stampForDate(date),
+        ),
+        ...current.syncLog,
+      ]
+      if (!enabled) {
+        agencyPosts = current.agencyPosts.map((post) =>
+          post.status === 'open' && post.buffer && post.date === date && post.shift === shift
+            ? { ...post, status: 'canceled', canceledReason: 'Standing buffer paused' }
+            : post,
+        )
+      }
+      return { ...current, buffersByShift, agencyPosts, syncLog: events }
+    })
+  }
+
+  function simulateAgencyPickup(postId: string) {
+    setState((current) => {
+      const post = current.agencyPosts.find((item) => item.id === postId)
+      if (!post || post.status !== 'open') return current
+      const pool = AGENCY_PICKUP_POOL[post.agency]
+      const busy = new Set(
+        current.assignments
+          .filter((item) => item.date === post.date && item.shift === post.shift && !item.calledOff && !item.canceled && !item.ncns)
+          .map((item) => item.name),
+      )
+      const name = pool.find((item) => !busy.has(item)) ?? `${post.agency} pickup`
+      const assignment = assignmentFromPost(post, name)
+      const filledPosts = current.agencyPosts.map((item) =>
+        item.id === post.id ? { ...item, status: 'filled' as const, filledBy: name } : item,
+      )
+      const canceled = post.buffer
+        ? cancelDuplicatePosts(filledPosts, post, `${post.agency} buffer filled by ${name}`, post.id)
+        : cancelDuplicatePosts(filledPosts, post, `${post.agency} filled by ${name}`, post.id)
+      const at = stampForDate(post.date)
+      return {
+        ...current,
+        assignments: [...current.assignments, assignment],
+        agencyPosts: canceled.posts,
+        urgentNeeds: post.buffer ? current.urgentNeeds : closeUrgentForSlot(current.urgentNeeds, post, name),
+        syncLog: [
+          makeSyncEvent(
+            'pickup',
+            post.buffer
+              ? `${post.agency} buffer pickup: ${name} added extra ${post.role} coverage on ${post.timeLabel}.`
+              : `${post.agency} pickup: ${name} covered ${post.role} ${post.timeLabel}.`,
+            post.agency,
+            at,
+          ),
+          ...canceled.canceled.map((item) =>
+            makeSyncEvent('cancel', `${item.agency} duplicate canceled after ${post.agency} fill.`, item.agency, at),
+          ),
+          ...current.syncLog,
+        ],
+      }
+    })
+    showToast('Agency pickup synced. Duplicate open requests canceled.')
+  }
+
+  function cancelAgencyPost(postId: string) {
+    setState((current) => ({
+      ...current,
+      agencyPosts: current.agencyPosts.map((post) =>
+        post.id === postId ? { ...post, status: 'canceled', canceledReason: 'Canceled from Agency Sync' } : post,
+      ),
+      syncLog: [
+        makeSyncEvent('cancel', 'Agency request canceled from Agency Sync.', undefined, stampForDate(date)),
+        ...current.syncLog,
+      ],
+    }))
+  }
+
+  function runHourlySync() {
+    setState((current) => {
+      const needs = dayNeeds
+      const at = stampForDate(date)
+      const events = [makeSyncEvent('sync', `Hourly AllShifts + Eshyft sync ran for ${selectedDate.label}.`, undefined, at)]
+      const agencyPosts = current.agencyPosts.map((post) => {
+        if (post.status !== 'open' || post.date !== date) return post
+        if (post.buffer) {
+          if (!current.buffersByShift[post.shift].enabled) {
+            events.push(
+              makeSyncEvent('cancel', `${post.agency} buffer canceled; standing buffer is off.`, post.agency, at),
+            )
+            return { ...post, status: 'canceled' as const, canceledReason: 'Standing buffer paused' }
+          }
+          return post
+        }
+        if (!openNeedStillPresent(post, needs)) {
+          events.push(
+            makeSyncEvent('cancel', `${post.agency} open request canceled; the shift is already covered.`, post.agency, at),
+          )
+          return { ...post, status: 'canceled' as const, canceledReason: 'Shift covered on hourly sync' }
+        }
+        return post
+      })
+      const urgentNeeds = current.urgentNeeds.map((alert) => {
+        if (alert.status !== 'open' || alert.date !== date) return alert
+        if (!openNeedStillPresent(alert, needs)) return { ...alert, status: 'closed' as const }
+        return alert
+      })
+      return { ...current, agencyPosts, urgentNeeds, syncLog: [...events, ...current.syncLog] }
+    })
+    showToast('Hourly agency sync complete.')
   }
 
   function cancelStaff(assignment: Assignment) {
@@ -367,7 +672,7 @@ export default function DemoPage() {
             <span className="demo-tag">Demo</span>
           </div>
           <nav className="demo-view-tabs" aria-label="Demo views">
-            {TABS.map((item) => (
+            {visibleTabs.map((item) => (
               <button
                 key={item.id}
                 className={`text-tab${tab === item.id ? ' active' : ''}`}
@@ -383,6 +688,24 @@ export default function DemoPage() {
             ))}
           </nav>
           <div className="demo-top-actions">
+            <div className="view-switch" aria-label="Admin or Supervisor view">
+              <button
+                className={`text-tab${view === 'admin' ? ' active' : ''}`}
+                type="button"
+                data-testid="view-admin"
+                onClick={() => switchView('admin')}
+              >
+                Admin
+              </button>
+              <button
+                className={`text-tab${view === 'supervisor' ? ' active' : ''}`}
+                type="button"
+                data-testid="view-supervisor"
+                onClick={() => switchView('supervisor')}
+              >
+                Supervisor
+              </button>
+            </div>
             <button className="btn btn-ghost btn-small" type="button" onClick={resetDemo}>
               Reset Demo
             </button>
@@ -428,6 +751,7 @@ export default function DemoPage() {
               <span>
                 Live PPD <strong>{formatPpd(metrics.ppd)}</strong>
               </span>
+              <PaPpdBadge compliance={paPpd} />
               <span>
                 Agency <strong>{formatHours(metrics.agencyHours)}h</strong>
               </span>
@@ -443,18 +767,45 @@ export default function DemoPage() {
               >
                 + Add Staff
               </button>
-              <button className="btn btn-ghost btn-small" type="button" onClick={() => openModal('hours')}>
-                Add Hours
+              {view === 'admin' ? (
+                <>
+                  <button className="btn btn-ghost btn-small" type="button" onClick={() => openModal('hours')}>
+                    Add Hours
+                  </button>
+                  <button className="btn btn-ghost btn-small" type="button" onClick={() => openModal('census')}>
+                    Update Census
+                  </button>
+                </>
+              ) : null}
+              <button
+                className="btn btn-ghost btn-small"
+                type="button"
+                data-testid="open-urgent-need"
+                onClick={() => {
+                  setUrgentDraft(dayNeeds[0] ?? null)
+                  openModal('urgent')
+                }}
+              >
+                Urgent Need
               </button>
-              <button className="btn btn-ghost btn-small" type="button" onClick={() => openModal('census')}>
-                Update Census
+              <button
+                className="btn btn-ghost btn-small"
+                type="button"
+                data-testid="open-agency-sync"
+                onClick={() => openModal('agency')}
+              >
+                Agency Sync
               </button>
-              <button className="btn btn-ghost btn-small" type="button" onClick={() => openModal('zone')}>
-                Generate PDF
-              </button>
-              <button className="btn btn-ghost btn-small" type="button" onClick={exportSheet}>
-                Export Sheet
-              </button>
+              {view === 'admin' ? (
+                <>
+                  <button className="btn btn-ghost btn-small" type="button" onClick={() => openModal('zone')}>
+                    Generate PDF
+                  </button>
+                  <button className="btn btn-ghost btn-small" type="button" onClick={exportSheet}>
+                    Export Sheet
+                  </button>
+                </>
+              ) : null}
             </div>
           </div>
         </div>
@@ -466,7 +817,16 @@ export default function DemoPage() {
         </p>
 
         {tab === 'board' ? (
-          <ThreeShiftBoard boards={boards} mobileShift={mobileShift} onMobileShift={setMobileShift} actions={staffingActions} />
+          <>
+            <UrgentNeedBanner alerts={state.urgentNeeds.filter((alert) => alert.date === date)} onPickup={pickupUrgentNeed} />
+            <ThreeShiftBoard
+              boards={boards}
+              mobileShift={mobileShift}
+              onMobileShift={setMobileShift}
+              actions={staffingActions}
+              paByShift={paByShift}
+            />
+          </>
         ) : null}
 
         {tab === 'calendar' ? (
@@ -476,18 +836,38 @@ export default function DemoPage() {
                 <h3>Monthly Calendar</h3>
                 <p className="muted">
                   {state.scheduleLabel ? `${state.scheduleLabel} · ` : ''}
-                  {monthNeeds.total} open NEED slots this month · RN {monthNeeds.byRole.RN} · LPN {monthNeeds.byRole.LPN} · CNA{' '}
-                  {monthNeeds.byRole.CNA}
+                  Full-month open shifts for DONs, ADONs, and schedulers. Click a day to open the live board.
                 </p>
               </div>
-              <button className="btn btn-ghost btn-small" type="button" data-testid="upload-master-schedule" onClick={() => openModal('schedule')}>
-                Upload Schedule
-              </button>
+              {view === 'admin' ? (
+                <button className="btn btn-ghost btn-small" type="button" data-testid="upload-master-schedule" onClick={() => openModal('schedule')}>
+                  Upload Schedule
+                </button>
+              ) : null}
+            </div>
+            <div className="month-open-strip" data-testid="month-open-strip">
+              <div>
+                <span>Open this month</span>
+                <strong className="tabular">{monthNeeds.total}</strong>
+              </div>
+              <div>
+                <span>RN</span>
+                <strong className="tabular">{monthNeeds.byRole.RN}</strong>
+              </div>
+              <div>
+                <span>LPN</span>
+                <strong className="tabular">{monthNeeds.byRole.LPN}</strong>
+              </div>
+              <div>
+                <span>CNA</span>
+                <strong className="tabular">{monthNeeds.byRole.CNA}</strong>
+              </div>
             </div>
             <MonthCalendar
               month={calendarMonth}
               selected={date}
               needByDate={monthNeeds.byDate}
+              needByDateRole={monthNeeds.byDateRole}
               onSelect={(iso) => {
                 selectDate(iso)
                 setTab('board')
@@ -566,7 +946,14 @@ export default function DemoPage() {
           </section>
         ) : null}
 
-        {tab === 'chat' ? <TeamChat persona={persona} onPersona={setPersona} /> : null}
+        {tab === 'chat' ? (
+          <TeamChat
+            persona={persona}
+            onPersona={setPersona}
+            urgentNeeds={state.urgentNeeds}
+            onPickup={pickupUrgentNeed}
+          />
+        ) : null}
       </main>
 
       {modal === 'add' ? (
@@ -639,6 +1026,35 @@ export default function DemoPage() {
           assignments={state.assignments}
           onClose={() => setFillSlot(null)}
           onSave={(person) => fillNeed(fillSlot, person)}
+        />
+      ) : null}
+
+      {modal === 'agency' ? (
+        <AgencySyncPanel
+          date={date}
+          needs={dayNeeds}
+          posts={state.agencyPosts}
+          buffers={state.buffersByShift}
+          log={state.syncLog}
+          onClose={() => setModal(null)}
+          onToggleBuffer={toggleBuffer}
+          onPostNeed={postNeedToAgencies}
+          onPostOpenDay={postOpenDay}
+          onRunSync={runHourlySync}
+          onSimulatePickup={simulateAgencyPickup}
+          onCancelPost={cancelAgencyPost}
+        />
+      ) : null}
+
+      {modal === 'urgent' ? (
+        <UrgentNeedModal
+          needs={dayNeeds}
+          draft={urgentDraft}
+          onClose={() => {
+            setModal(null)
+            setUrgentDraft(null)
+          }}
+          onPost={postUrgentNeed}
         />
       ) : null}
 
@@ -1013,6 +1429,66 @@ function CensusModal({
           </button>
         </div>
       </form>
+    </Modal>
+  )
+}
+
+function UrgentNeedModal({
+  needs,
+  draft,
+  onClose,
+  onPost,
+}: {
+  needs: NeedSlot[]
+  draft: NeedSlot | null
+  onClose: () => void
+  onPost: (slot: NeedSlot, message?: string) => void
+}) {
+  const [slotId, setSlotId] = useState(draft?.id ?? needs[0]?.id ?? '')
+  const [message, setMessage] = useState('')
+  const slot = needs.find((item) => item.id === slotId) ?? draft
+
+  return (
+    <Modal title="Post Urgent Need" onClose={onClose}>
+      <p className="muted" style={{ margin: '12px 0' }}>
+        Pin an Urgent Need for internal staff. Pickup fills the live board and updates PA ratios and PPD.
+      </p>
+      {needs.length === 0 && !draft ? (
+        <p className="muted">No open NEED rows on this day. Call off below minimums first, then post the hole.</p>
+      ) : (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!slot) return
+            onPost(slot, message)
+          }}
+        >
+          <div className="field">
+            <label htmlFor="urgent-slot">Open NEED</label>
+            <select id="urgent-slot" value={slot?.id ?? ''} onChange={(event) => setSlotId(event.target.value)}>
+              {(draft && !needs.some((item) => item.id === draft.id) ? [draft, ...needs] : needs).map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.detail ?? `${item.role} · ${item.zone} · ${shiftLabel(item.shift)} · ${item.timeLabel}`}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field" style={{ marginTop: 12 }}>
+            <label htmlFor="urgent-message">Announcement</label>
+            <input
+              id="urgent-message"
+              value={message}
+              placeholder="Optional note for internal staff"
+              onChange={(event) => setMessage(event.target.value)}
+            />
+          </div>
+          <div className="form-actions">
+            <button className="btn btn-primary" type="submit" data-testid="confirm-urgent-need" disabled={!slot}>
+              Pin Urgent Need
+            </button>
+          </div>
+        </form>
+      )}
     </Modal>
   )
 }
