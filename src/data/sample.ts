@@ -1,4 +1,5 @@
 import { defaultCoverageState } from '../lib/coverage'
+import { SEEDED_SHIFT_REQUESTS } from '../lib/shiftRequests'
 import { kindForTag, STARTING_CENSUS, zoneForRole } from '../lib/staffing'
 import type {
   Assignment,
@@ -26,7 +27,7 @@ export const SAMPLE_DATES: SampleDate[] = [
   { iso: '2026-12-27', label: 'Sun Dec 27', weekday: 'Sunday', short: 'Sun 27' },
 ]
 
-export const DEMO_STORAGE_KEY = 'bse-demo-state-v5'
+export const DEMO_STORAGE_KEY = 'bse-demo-state-v6'
 export const CHAT_STORAGE_KEY = 'bse-demo-chat-v1'
 
 export interface FloatCandidate {
@@ -249,6 +250,7 @@ export function createSeedState(): DemoState {
     censusByDate,
     extraHours: [],
     ...defaultCoverageState(),
+    shiftRequests: SEEDED_SHIFT_REQUESTS.map((item) => ({ ...item })),
   }
 }
 
@@ -340,6 +342,7 @@ export function loadDemoState(): DemoState {
       agencyPosts: parsed.agencyPosts ?? coverage.agencyPosts,
       buffersByShift: parsed.buffersByShift ?? coverage.buffersByShift,
       syncLog: parsed.syncLog ?? coverage.syncLog,
+      shiftRequests: parsed.shiftRequests ?? SEEDED_SHIFT_REQUESTS.map((item) => ({ ...item })),
     }
   } catch {
     return createSeedState()
