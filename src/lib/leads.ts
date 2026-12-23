@@ -210,3 +210,94 @@ export function modalTitleForInterest(interest: LeadInterest): string {
   if (interest === MULTI_FACILITY_LEAD_INTEREST) return 'Ask about multiple buildings'
   return 'Book a 15-Min Walkthrough'
 }
+
+export interface OnboardingSubmission {
+  facilityName: string
+  state: string
+  census: string
+  floors: string
+  contactName: string
+  workEmail: string
+  plan: string
+  minimums: string
+  schedule: string
+  joinCode: string
+  joinUrl: string
+}
+
+export function buildOnboardingSummary(values: OnboardingSubmission): string {
+  return [
+    `Facility: ${values.facilityName.trim()}`,
+    `State / ratios: ${values.state.trim()}`,
+    `Census: ${values.census.trim()}`,
+    `Floors / units: ${values.floors.trim()}`,
+    `Contact: ${values.contactName.trim()}`,
+    `Email: ${values.workEmail.trim()}`,
+    `Plan: ${values.plan.trim()}`,
+    `Floor minimums: ${values.minimums.trim()}`,
+    `Master schedule: ${values.schedule.trim()}`,
+    `Staff join code: ${values.joinCode.trim()}`,
+    `Join URL: ${values.joinUrl.trim()}`,
+    `Inbox: ${LEAD_INBOX}`,
+    'Source: Self-serve onboarding',
+  ].join('\n')
+}
+
+export function buildOnboardingPayload(values: OnboardingSubmission): Record<string, string> {
+  const email = values.workEmail.trim()
+  return {
+    access_key: WEB3FORMS_ACCESS_KEY,
+    subject: `Big Shift Energy Onboarding: ${values.facilityName.trim()} (${values.plan.trim()})`,
+    from_name: 'Big Shift Energy Website',
+    botcheck: '',
+    name: values.contactName.trim(),
+    facility: values.facilityName.trim(),
+    email,
+    interest: values.plan.trim(),
+    notes: buildOnboardingSummary(values),
+    source: 'Self-serve onboarding',
+    replyto: email,
+    message: buildOnboardingSummary(values),
+  }
+}
+
+export function buildOnboardingMailto(values: OnboardingSubmission): string {
+  const subject = encodeURIComponent(`Big Shift Energy Onboarding: ${values.facilityName.trim()}`)
+  const body = encodeURIComponent(buildOnboardingSummary(values))
+  return `mailto:${LEAD_INBOX}?subject=${subject}&body=${body}`
+}
+
+export async function submitOnboarding(values: OnboardingSubmission): Promise<void> {
+  const controller = new AbortController()
+  const timeoutId = globalThis.setTimeout(() => controller.abort(), LEAD_SUBMIT_TIMEOUT_MS)
+
+  try {
+    const response = await fetch(WEB3FORMS_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(buildOnboardingPayload(values)),
+      signal: controller.signal,
+    })
+
+    const data = (await response.json().catch(() => null)) as
+      | { success?: boolean; message?: string; body?: { message?: string } }
+      | null
+
+    if (!(response.ok && data?.success === true)) {
+      throw new Error(LEAD_FAILURE_MESSAGE)
+    }
+  } catch (error) {
+    if (isAbortError(error)) {
+      throw new Error(LEAD_TIMEOUT_MESSAGE)
+    }
+    if (error instanceof Error && error.message === LEAD_FAILURE_MESSAGE) {
+      throw error
+    }
+    throw new Error(LEAD_FAILURE_MESSAGE)
+  } finally {
+    globalThis.clearTimeout(timeoutId)
+  }
+}

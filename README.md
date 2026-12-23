@@ -4,9 +4,11 @@ Sales website and interactive white-label demo for Big Shift Energy, a floor-sta
 
 ## What is included
 
-- `/` — sales landing page with a short hero, square section tiles, tabbed Live Board / Features / Agency Savings / Pricing / FAQ, and a walkthrough / founding-spot lead form
-- `/demo` — standalone clickable demo with a compact 3-shift enterprise grid, House RN rules, live census/PPD math, PA §211.12 ratio badges, monthly open-shift overview, Urgent Need pickup, AllShifts + Eshyft sync, Add Hours, Update Census, daily Zones staffing sheets, call-off / NCNS log, master schedule upload, and Admin Team Chat
-- CTA buttons open a lead-capture modal. Submissions go to the founding inbox through Web3Forms, which works on a static host with no backend. If the request fails or takes longer than 8 seconds, the form shows an email fallback instead of hanging.
+- `/` — sales landing page with a short hero, square section tiles, tabbed Live Board / Features / Agency Savings / Pricing / FAQ, live PA ratio / open-shift / request-approval proof, and a walkthrough lead form
+- `/onboarding` — self-serve facility setup: plan, PA ratios and floor minimums, master schedule upload or ready-made template, staff join code, and a printable QR flyer
+- `/demo` — standalone clickable demo with a compact 3-shift enterprise grid, House RN rules, live census/PPD math, PA §211.12 ratio badges, monthly open-shift overview, rapid-fire shift request approvals, Urgent Need pickup, AllShifts + Eshyft sync, Add Hours, Update Census, daily Zones staffing sheets, call-off / NCNS log, master schedule upload, and Admin Team Chat
+- CTA buttons open a lead-capture modal or `/onboarding`. Submissions go to the founding inbox through Web3Forms, which works on a static host with no backend. If the request fails or takes longer than 8 seconds, the form shows an email fallback instead of hanging.
+- Pricing buttons open a Stripe Payment Link when `STRIPE_PAYMENT_LINKS` in `src/lib/checkout.ts` contains a `buy.stripe.com` URL. While those URLs are empty, the buttons route to `/onboarding?plan=founding` or `/onboarding?plan=launch`.
 
 All demo data is fictional. The sample building is **Oakridge Meadows Skilled Nursing & Rehab** (96 beds). No real facility, staff, or resident data is used.
 
@@ -26,7 +28,7 @@ npm run build
 npm run preview
 ```
 
-The production build is a static SPA in `dist/`. Configure the host to serve `index.html` for `/demo` and other client routes. A `public/_redirects` file is included for hosts that support it.
+The production build is a static SPA in `dist/`. Configure the host to serve `index.html` for `/demo`, `/onboarding`, and other client routes. A `public/_redirects` file is included for hosts that support it.
 
 ## Demo notes
 
@@ -40,6 +42,7 @@ The production build is a static SPA in `dist/`. Configure the host to serve `in
 - Live PA 28 Pa. Code § 211.12 badges sit on each shift header. Surplus RNs can cover LPN or CNA gaps, and surplus LPNs can cover CNA gaps. Half-shifts count as 0.5 FTE. The 3.20 PPD badge sits with census and live PPD
 - A call-off or NCNS does **not** automatically create a NEED. NEED rows appear only when a minimum is missed
 - Monthly Calendar shows full-month open shifts by RN / LPN / CNA, with a compact breakdown on each day
+- **Requests** opens the rapid-fire approval queue for pending pickup, swap, and extra-shift requests. Approve places that staff member on the live board and updates PA ratios, minimums, open-shift counts, and PPD
 - **Urgent Need** pins an internal pickup announcement. **Agency Sync** posts open shifts to AllShifts and Eshyft, keeps standing +1 LPN / +2 CNA buffers, and cancels duplicate requests after a fill
 - Row **Actions** include Call Off, NCNS, Cancel, Move Unit / Shift, Edit, and Restore
 - **Generate PDF** prints the Zones Daily Staffing Sheet. **Export Sheet** downloads the same day as a spreadsheet

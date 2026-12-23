@@ -7,6 +7,7 @@ import Modal from '../components/Modal'
 import MonthCalendar from '../components/MonthCalendar'
 import { PaPpdBadge } from '../components/PaRatioBadge'
 import ThreeShiftBoard from '../components/ShiftBoard'
+import ShiftRequestQueue from '../components/ShiftRequestQueue'
 import TeamChat from '../components/TeamChat'
 import UrgentNeedBanner from '../components/UrgentNeedBanner'
 import ZonesSheet from '../components/ZonesSheet'
@@ -25,6 +26,11 @@ import {
   urgentFromNeed,
 } from '../lib/coverage'
 import { evaluatePaDay, evaluatePaPpd } from '../lib/paRatios'
+import {
+  applyApprovedRequest,
+  declineShiftRequest,
+  pendingShiftRequests,
+} from '../lib/shiftRequests'
 import {
   SAMPLE_DATES,
   clearDemoState,
@@ -75,13 +81,26 @@ import type {
   Role,
   ShiftId,
   ShiftLength,
+  ShiftRequest,
   ShiftWindow,
   StaffKind,
   UrgentNeed,
   Zone,
 } from '../lib/types'
 
-type ModalKind = 'add' | 'hours' | 'move' | 'edit' | 'absence' | 'census' | 'zone' | 'schedule' | 'agency' | 'urgent' | null
+type ModalKind =
+  | 'add'
+  | 'hours'
+  | 'move'
+  | 'edit'
+  | 'absence'
+  | 'census'
+  | 'zone'
+  | 'schedule'
+  | 'agency'
+  | 'urgent'
+  | 'requests'
+  | null
 
 const DATE_IDS = SAMPLE_DATES.map((item) => item.iso)
 const TABS: { id: DemoTab; label: string; views: DemoView[] }[] = [
@@ -133,6 +152,7 @@ export default function DemoPage() {
     [metrics.ppd, census, metrics.totalHours],
   )
   const dayNeeds = useMemo(() => boards.flatMap((board) => board.needs), [boards])
+  const pendingRequests = useMemo(() => pendingShiftRequests(state.shiftRequests), [state.shiftRequests])
   const visibleTabs = TABS.filter((item) => item.views.includes(view))
   const selectedDate = describeDate(date)
   const staffingActions = {
@@ -202,6 +222,19 @@ export default function DemoPage() {
     setView('admin')
     setUrgentDraft(null)
     showToast('Demo data reset to the Oakridge Meadows sample.')
+  }
+
+  function approveShiftRequest(request: ShiftRequest) {
+    const requestNeeds = buildDayBoards(state.assignments, request.date).flatMap((board) => board.needs)
+    setState((current) => applyApprovedRequest(current, request, requestNeeds))
+    if (request.date !== date) selectDate(request.date)
+    setTab('board')
+    showToast(`${request.staffName} approved. Board, PA ratios, open shifts, and live PPD updated.`)
+  }
+
+  function declineRequest(request: ShiftRequest) {
+    setState((current) => declineShiftRequest(current, request.id))
+    showToast(`${request.staffName} request declined.`)
   }
 
   function switchView(next: DemoView) {
@@ -671,6 +704,15 @@ export default function DemoPage() {
             <span>Big Shift Energy</span>
             <span className="demo-tag">Demo</span>
           </div>
+          <button
+            className="request-badge"
+            type="button"
+            data-testid="open-shift-requests"
+            onClick={() => openModal('requests')}
+          >
+            Requests
+            <span className="request-count tabular">{pendingRequests.length}</span>
+          </button>
           <nav className="demo-view-tabs" aria-label="Demo views">
             {visibleTabs.map((item) => (
               <button
@@ -1044,6 +1086,16 @@ export default function DemoPage() {
           onSimulatePickup={simulateAgencyPickup}
           onCancelPost={cancelAgencyPost}
         />
+      ) : null}
+
+      {modal === 'requests' ? (
+        <Modal title="Rapid-Fire Shift Request Approvals" onClose={() => setModal(null)} wide>
+          <ShiftRequestQueue
+            requests={state.shiftRequests}
+            onApprove={approveShiftRequest}
+            onDecline={declineRequest}
+          />
+        </Modal>
       ) : null}
 
       {modal === 'urgent' ? (

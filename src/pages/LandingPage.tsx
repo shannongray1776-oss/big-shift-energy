@@ -3,12 +3,12 @@ import { Link } from 'react-router-dom'
 import AgencyCalculator from '../components/AgencyCalculator'
 import BrandMark from '../components/BrandMark'
 import LeadCaptureForm from '../components/LeadCaptureForm'
+import LegalFooter from '../components/LegalFooter'
 import ProductPreview from '../components/ProductPreview'
 import WalkthroughModal from '../components/WalkthroughModal'
+import { checkoutHrefForPlan, stripeUrlForPlan, type CheckoutPlan } from '../lib/checkout'
 import {
   DEFAULT_LEAD_INTEREST,
-  EARLY_ADOPTER_LEAD_INTEREST,
-  FOUNDING_LEAD_INTEREST,
   MULTI_FACILITY_LEAD_INTEREST,
   type LeadInterest,
 } from '../lib/leads'
@@ -25,8 +25,20 @@ type LandingTab = (typeof TABS)[number]['id']
 
 const FEATURES = [
   {
-    title: 'Live 3-shift board',
-    body: 'House RN covers the whole building. Building minimums stay in force, and each shift header shows a live PA §211.12 ratio badge from census and scheduled staff.',
+    title: 'Live PA §211.12 badges and 3.20 PPD',
+    body: 'Each shift header shows a live 28 Pa. Code § 211.12 ratio badge. The 3.20 PPD strip sits with census and live PPD, and both recalculate as soon as the board changes.',
+  },
+  {
+    title: 'Full-month Open Shifts overview',
+    body: 'The Monthly Calendar shows the full-month open-shift total by RN, LPN, and CNA, plus a compact breakdown on every day cell.',
+  },
+  {
+    title: 'Rapid-fire Shift Request approvals',
+    body: 'Pending pickup, swap, and extra-shift requests sit in a one-tap Approve / Decline queue. Approving places that nurse on the live grid and updates ratios, minimums, and PPD.',
+  },
+  {
+    title: 'Urgent Need and multi-agency workflow',
+    body: 'Pin an Urgent Need for internal pickup, then post leftover holes to AllShifts and Eshyft. Hourly sync cancels the duplicate once the shift is covered.',
   },
   {
     title: 'Call-offs stay on the sheet',
@@ -35,18 +47,6 @@ const FEATURES = [
   {
     title: 'Half-shifts count as 0.5',
     body: 'Paired halves fill a full window and count as 0.5 FTE toward PA ratios. The board does that math so you are not adding 4-hour scraps at 6:10 AM.',
-  },
-  {
-    title: 'Census, hours, live PPD',
-    body: 'Update today’s census or log extra hours. Live PPD and the 3.20 PPD state badge recalculate now. Yesterday stays yesterday.',
-  },
-  {
-    title: 'Monthly open shifts',
-    body: 'The Monthly Calendar shows the full-month open-shift total by RN, LPN, and CNA, plus a compact breakdown on every day cell.',
-  },
-  {
-    title: 'Urgent Need and agency sync',
-    body: 'Pin an Urgent Need for internal pickup, then post leftover holes to AllShifts and Eshyft. Hourly sync cancels the duplicate once the shift is covered.',
   },
 ]
 
@@ -68,7 +68,7 @@ const FAQS = [
     a: 'Five founding spots. 90 days free, white-glove setup on your schedule template, zero obligation. Then $150/month for life.',
   },
   {
-    q: 'What is the Early Adopter Offer?',
+    q: 'What is the Launch Plan?',
     a: 'The first 25 buyers pay $105/month per facility for 3 months, then $199/month per facility. Unlimited Admin and Floor Supervisor logins, live PPD and state ratios, regular vs. agency hours, the Call-Off Log, and one-click zone sheet and master schedule PDFs.',
   },
   {
@@ -145,9 +145,9 @@ export default function LandingPage() {
             <Link className="btn btn-ghost btn-small" to="/demo">
               Live Demo
             </Link>
-            <button className="btn btn-primary btn-small" type="button" onClick={() => openLead(DEFAULT_LEAD_INTEREST)}>
-              Book a Walkthrough
-            </button>
+            <Link className="btn btn-primary btn-small" to="/onboarding">
+              Start setup
+            </Link>
           </nav>
         </div>
       </header>
@@ -166,9 +166,33 @@ export default function LandingPage() {
               <Link className="btn btn-primary" to="/demo">
                 Try Interactive Demo
               </Link>
+              <Link className="btn btn-navy" to="/onboarding">
+                Start setup
+              </Link>
               <button className="btn btn-ghost" type="button" onClick={() => openLead(DEFAULT_LEAD_INTEREST)}>
                 Book a 15-Min Walkthrough
               </button>
+            </div>
+          </div>
+        </section>
+
+        <section className="proof-band" aria-label="What the live board proves">
+          <div className="wrap proof-strip proof-strip-4">
+            <div>
+              <strong>PA §211.12 + 3.20 PPD</strong>
+              <span>Live per-shift ratio badges and the 3.20 PPD check sit on the board.</span>
+            </div>
+            <div>
+              <strong>Full-month Open Shifts</strong>
+              <span>Monthly Calendar totals RN, LPN, and CNA holes for every day.</span>
+            </div>
+            <div>
+              <strong>One-tap request approvals</strong>
+              <span>Approve a pickup, swap, or extra shift and the live grid updates.</span>
+            </div>
+            <div>
+              <strong>Urgent Need + agencies</strong>
+              <span>Internal Urgent Need alerts, then AllShifts and Eshyft for leftover holes.</span>
             </div>
           </div>
         </section>
@@ -250,7 +274,7 @@ export default function LandingPage() {
             <div className="wrap">
               <p className="eyebrow">Pricing</p>
               <h2>Simple enough to explain in a hallway.</h2>
-              <p className="section-lead">Founding Pilot, Early Adopter ramp, or a lifetime multi-building discount.</p>
+              <p className="section-lead">Founding Pilot, Launch Plan ramp, or a lifetime multi-building discount.</p>
               <div className="price-grid">
                 <article className="price-card featured">
                   <p className="spotlight-badge">Only 5 Founding Spots — Free for 90 Days</p>
@@ -264,12 +288,12 @@ export default function LandingPage() {
                     <li>Same live board, PPD math, and zone sheets &amp; master monthly schedules</li>
                     <li>Built for the first buildings willing to run it on the floor</li>
                   </ul>
-                  <button className="btn btn-primary" type="button" onClick={() => openLead(FOUNDING_LEAD_INTEREST)}>
+                  <PlanCheckoutButton plan="founding" className="btn btn-primary">
                     Claim a founding spot
-                  </button>
+                  </PlanCheckoutButton>
                 </article>
                 <article className="price-card">
-                  <h3>Early Adopter Offer</h3>
+                  <h3>Launch Plan</h3>
                   <p className="price-kicker">First 25 buyers</p>
                   <p className="price">$105/mo</p>
                   <p>First 3 months per facility, then $199/month per facility.</p>
@@ -279,9 +303,9 @@ export default function LandingPage() {
                     <li>Regular vs. agency hours breakdown</li>
                     <li>Call-off log and one-click daily zone sheet &amp; master schedule PDFs</li>
                   </ul>
-                  <button className="btn btn-navy" type="button" onClick={() => openLead(EARLY_ADOPTER_LEAD_INTEREST)}>
-                    Talk through a building
-                  </button>
+                  <PlanCheckoutButton plan="launch" className="btn btn-navy">
+                    Start Launch Plan
+                  </PlanCheckoutButton>
                 </article>
                 <article className="price-card">
                   <h3>Multi-Facility Lifetime Discount</h3>
@@ -341,7 +365,10 @@ export default function LandingPage() {
             <BrandMark size={27} />
             <span>Big Shift Energy</span>
           </div>
-          <p>Sample demo data only. Oakridge Meadows is a fictional facility.</p>
+          <div className="footer-copy">
+            <p>Sample demo data only. Oakridge Meadows is a fictional facility.</p>
+            <LegalFooter />
+          </div>
         </div>
       </footer>
 
@@ -349,12 +376,36 @@ export default function LandingPage() {
         <Link className="btn btn-primary" to="/demo">
           Try demo
         </Link>
-        <button className="btn btn-ghost" type="button" onClick={() => openLead(DEFAULT_LEAD_INTEREST)}>
-          Book walkthrough
-        </button>
+        <Link className="btn btn-ghost" to="/onboarding">
+          Start setup
+        </Link>
       </div>
 
       {leadInterest ? <WalkthroughModal interest={leadInterest} onClose={() => setLeadInterest(null)} /> : null}
     </div>
+  )
+}
+
+function PlanCheckoutButton({
+  plan,
+  className,
+  children,
+}: {
+  plan: CheckoutPlan
+  className: string
+  children: string
+}) {
+  const stripe = stripeUrlForPlan(plan)
+  if (stripe) {
+    return (
+      <a className={className} href={stripe} data-testid={`checkout-${plan}`}>
+        {children}
+      </a>
+    )
+  }
+  return (
+    <Link className={className} to={checkoutHrefForPlan(plan)} data-testid={`checkout-${plan}`}>
+      {children}
+    </Link>
   )
 }

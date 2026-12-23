@@ -18,6 +18,8 @@ export type AgencyName = 'AllShifts' | 'Eshyft'
 export type AgencyPostStatus = 'open' | 'filled' | 'canceled'
 export type UrgentNeedStatus = 'open' | 'filled' | 'closed'
 export type SyncEventKind = 'post' | 'pickup' | 'cancel' | 'sync' | 'buffer'
+export type ShiftRequestKind = 'pickup' | 'swap' | 'extra'
+export type ShiftRequestStatus = 'pending' | 'approved' | 'declined'
 
 export interface Assignment {
   id: string
@@ -115,6 +117,23 @@ export interface AgencySyncEvent {
   message: string
 }
 
+export interface ShiftRequest {
+  id: string
+  kind: ShiftRequestKind
+  status: ShiftRequestStatus
+  staffName: string
+  role: Role
+  date: string
+  shift: ShiftId
+  zone: Zone
+  window: ShiftWindow
+  timeLabel: string
+  tag?: CoverageTag
+  note: string
+  fromShift?: ShiftId
+  fromZone?: Zone
+}
+
 export interface DemoState {
   assignments: Assignment[]
   callOffs: CallOffRecord[]
@@ -127,6 +146,7 @@ export interface DemoState {
   agencyPosts: AgencyPost[]
   buffersByShift: Record<ShiftId, ShiftBufferConfig>
   syncLog: AgencySyncEvent[]
+  shiftRequests: ShiftRequest[]
 }
 
 export interface NeedSlot {

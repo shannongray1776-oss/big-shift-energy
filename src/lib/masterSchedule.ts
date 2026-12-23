@@ -555,6 +555,21 @@ export async function parseScheduleFile(file: File): Promise<ScheduleParseResult
   if (name.endsWith('.csv') || file.type.includes('csv') || file.type.startsWith('text/')) {
     return parseScheduleRows(parseCsv(await file.text()))
   }
+  if (name.endsWith('.pdf') || file.type === 'application/pdf') {
+    const { summarizePdf } = await import('./pdfLite')
+    const pdf = await summarizePdf(await file.arrayBuffer())
+    const guessed = pdf.lines.join('\n')
+    const parsed = parseScheduleRows(parseCsv(guessed.includes(',') ? guessed : pdf.lines.map((line) => line.replace(/\s{2,}/g, ',')).join('\n')))
+    if (!parsed.error) return parsed
+    return {
+      staff: [],
+      skipped: [],
+      warnings: pdf.staffHints,
+      error: pdf.lines.length
+        ? 'PDF text was read, but it did not match a Name / Role / weekday rotation. Upload CSV or XLSX, or start from the sample rotation.'
+        : 'Could not read text from that PDF. Upload a .xlsx or .csv master rotation.',
+    }
+  }
   if (name.endsWith('.xls') && !name.endsWith('.xlsx')) {
     return {
       staff: [],
