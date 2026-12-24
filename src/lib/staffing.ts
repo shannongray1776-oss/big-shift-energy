@@ -143,7 +143,7 @@ export function emptyCounts(): RoleCounts {
 }
 
 export function isOffDuty(assignment: Assignment): boolean {
-  return Boolean(assignment.calledOff || assignment.canceled || assignment.ncns)
+  return Boolean(assignment.calledOff || assignment.canceled || assignment.ncns || assignment.pto)
 }
 
 export function activeAssignments(

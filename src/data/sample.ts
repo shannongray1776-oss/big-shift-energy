@@ -1,4 +1,5 @@
 import { defaultCoverageState } from '../lib/coverage'
+import { applySeededApprovedPto, SEEDED_PTO_REQUESTS } from '../lib/pto'
 import { SEEDED_SHIFT_REQUESTS } from '../lib/shiftRequests'
 import { kindForTag, STARTING_CENSUS, zoneForRole } from '../lib/staffing'
 import type {
@@ -8,6 +9,7 @@ import type {
   CoverageTag,
   DemoState,
   Floor,
+  PtoRequest,
   Role,
   SampleDate,
   ShiftId,
@@ -27,7 +29,7 @@ export const SAMPLE_DATES: SampleDate[] = [
   { iso: '2026-12-27', label: 'Sun Dec 27', weekday: 'Sunday', short: 'Sun 27' },
 ]
 
-export const DEMO_STORAGE_KEY = 'bse-demo-state-v6'
+export const DEMO_STORAGE_KEY = 'bse-demo-state-v7'
 export const CHAT_STORAGE_KEY = 'bse-demo-chat-v1'
 
 export interface FloatCandidate {
@@ -98,6 +100,7 @@ function assignment(
     ncns: false,
     canceled: false,
     window: length === 1 ? 'full' : window,
+    pto: false,
     tag: kind === 'agency' ? 'Agency' : undefined,
   }
 }
@@ -207,7 +210,11 @@ export function createSeedState(): DemoState {
   callOffSeq = 0
 
   const monthDates = Array.from({ length: 31 }, (_, index) => `2026-12-${String(index + 1).padStart(2, '0')}`)
-  const assignments = monthDates.flatMap((iso) => dayRoster(iso, variantFor(iso)))
+  const ptoRequests: PtoRequest[] = SEEDED_PTO_REQUESTS.map((item) => ({ ...item }))
+  const assignments = applySeededApprovedPto(
+    monthDates.flatMap((iso) => dayRoster(iso, variantFor(iso))),
+    ptoRequests,
+  )
 
   const callOffs: CallOffRecord[] = [
     historyCallOff('Keisha Brown', 'CNA', '2026-12-04', '1', '1st Floor'),
@@ -251,6 +258,7 @@ export function createSeedState(): DemoState {
     extraHours: [],
     ...defaultCoverageState(),
     shiftRequests: SEEDED_SHIFT_REQUESTS.map((item) => ({ ...item })),
+    ptoRequests,
   }
 }
 
@@ -343,6 +351,7 @@ export function loadDemoState(): DemoState {
       buffersByShift: parsed.buffersByShift ?? coverage.buffersByShift,
       syncLog: parsed.syncLog ?? coverage.syncLog,
       shiftRequests: parsed.shiftRequests ?? SEEDED_SHIFT_REQUESTS.map((item) => ({ ...item })),
+      ptoRequests: parsed.ptoRequests ?? SEEDED_PTO_REQUESTS.map((item) => ({ ...item })),
     }
   } catch {
     return createSeedState()

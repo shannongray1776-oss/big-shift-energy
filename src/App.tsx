@@ -10,7 +10,10 @@ export default function App() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/demo" element={<DemoPage />} />
       <Route path="/onboarding" element={<OnboardingPage />} />
-      <Route path="/join/:code" element={<JoinPage />} />
+      <Route path="/join" element={<JoinPage audience="staff" />} />
+      <Route path="/join/agency" element={<JoinPage audience="agency" />} />
+      <Route path="/join/agency/:code" element={<JoinPage audience="agency" />} />
+      <Route path="/join/:code" element={<JoinPage audience="staff" />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

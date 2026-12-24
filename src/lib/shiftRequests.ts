@@ -1,4 +1,5 @@
 import { assignmentFromNeed, cancelDuplicatePosts, closeUrgentForSlot, makeSyncEvent, stampForDate } from './coverage'
+import { isOffDuty } from './staffing'
 import type { Assignment, CoverageTag, DemoState, NeedSlot, ShiftRequest } from './types'
 
 export const SEEDED_SHIFT_REQUESTS: ShiftRequest[] = [
@@ -114,9 +115,7 @@ export function applyApprovedRequest(state: DemoState, request: ShiftRequest, ne
       (item) =>
         item.date === request.date &&
         item.name === request.staffName &&
-        !item.calledOff &&
-        !item.canceled &&
-        !item.ncns,
+        !isOffDuty(item),
     )
     if (!person) {
       const assignment = assignmentFromRequest(request, state.assignments)

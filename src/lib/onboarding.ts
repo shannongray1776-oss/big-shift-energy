@@ -2,6 +2,12 @@ import { parseCsv, parseScheduleFile, parseScheduleRows, type ScheduleParseResul
 import { summarizePdf } from './pdfLite'
 import type { CheckoutPlan } from './checkout'
 import { planLabel } from './checkout'
+import {
+  agencyJoinUrl,
+  generateAgencyJoinCode,
+  generateStaffJoinCode,
+  staffJoinUrl,
+} from './joinCodes'
 
 export const US_STATES = [
   'Pennsylvania — 28 Pa. Code § 211.12',
@@ -91,6 +97,7 @@ export interface OnboardingDraft {
   scheduleLabel: string
   scheduleSummary: string
   joinCode: string
+  agencyJoinCode: string
 }
 
 export interface ScheduleUploadSummary {
@@ -116,6 +123,7 @@ export function emptyOnboardingDraft(plan: CheckoutPlan = 'founding'): Onboardin
     scheduleLabel: '',
     scheduleSummary: '',
     joinCode: '',
+    agencyJoinCode: '',
   }
 }
 
@@ -134,12 +142,19 @@ export function validateFacilityStep(draft: OnboardingDraft): string[] {
 }
 
 export function generateJoinCode(): string {
-  const value = 1000 + Math.floor(Math.random() * 9000)
-  return `BSE-${value}`
+  return generateStaffJoinCode()
+}
+
+export function generateAgencyCode(): string {
+  return generateAgencyJoinCode()
 }
 
 export function joinUrlForCode(code: string, origin = typeof window === 'undefined' ? '' : window.location.origin): string {
-  return `${origin}/join/${encodeURIComponent(code)}`
+  return staffJoinUrl(code, origin)
+}
+
+export function agencyJoinUrlForCode(code: string, origin = typeof window === 'undefined' ? '' : window.location.origin): string {
+  return agencyJoinUrl(code, origin)
 }
 
 export function slugFacility(name: string): string {

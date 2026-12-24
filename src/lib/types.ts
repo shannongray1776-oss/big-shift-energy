@@ -6,14 +6,16 @@ export type StaffKind = 'regular' | 'agency'
 export type ShiftLength = 1 | 0.5
 export type ShiftWindow = 'full' | 'early' | 'late'
 export type CoverageTag = 'Regular' | 'Float' | 'PRN' | 'Agency'
-export type DemoTab = 'board' | 'calendar' | 'dashboard' | 'calloffs' | 'chat'
+export type DemoTab = 'board' | 'calendar' | 'dashboard' | 'calloffs' | 'chat' | 'pto' | 'accounts'
 export type FloorFilter = 'all' | Floor
 export type CensusScope = 'day' | 'following'
 export type AbsenceKind = 'calloff' | 'ncns'
 export type ExtraHourKind = 'regular' | 'agency' | 'facility'
 export type ChatChannel = 'all-staffing' | 'shift-handoff' | 'call-offs-coverage'
 export type ChatPersona = 'adon' | 'scheduler' | 'regional' | 'supervisor'
-export type DemoView = 'admin' | 'supervisor'
+export type DemoView = 'admin' | 'supervisor' | 'inhouse' | 'agency'
+export type PtoKind = 'PTO' | 'Unpaid Time Off'
+export type PtoStatus = 'pending' | 'approved' | 'declined'
 export type AgencyName = 'AllShifts' | 'Eshyft'
 export type AgencyPostStatus = 'open' | 'filled' | 'canceled'
 export type UrgentNeedStatus = 'open' | 'filled' | 'closed'
@@ -38,6 +40,9 @@ export interface Assignment {
   window?: ShiftWindow
   /** DON canceled the shift. Distinct from a call-off: still visible, not in the call-off log. */
   canceled?: boolean
+  /** Approved PTO or Unpaid Time Off. Off duty on the live board; not a call-off. */
+  pto?: boolean
+  ptoKind?: PtoKind
   tag?: CoverageTag
 }
 
@@ -117,6 +122,19 @@ export interface AgencySyncEvent {
   message: string
 }
 
+export interface PtoRequest {
+  id: string
+  kind: PtoKind
+  status: PtoStatus
+  staffName: string
+  role: Role
+  startDate: string
+  endDate: string
+  shift: ShiftId
+  zone: Zone
+  note: string
+}
+
 export interface ShiftRequest {
   id: string
   kind: ShiftRequestKind
@@ -147,6 +165,7 @@ export interface DemoState {
   buffersByShift: Record<ShiftId, ShiftBufferConfig>
   syncLog: AgencySyncEvent[]
   shiftRequests: ShiftRequest[]
+  ptoRequests: PtoRequest[]
 }
 
 export interface NeedSlot {

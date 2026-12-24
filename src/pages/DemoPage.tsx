@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import AccountsPanel from '../components/AccountsPanel'
 import AgencySyncPanel from '../components/AgencySyncPanel'
 import BrandMark from '../components/BrandMark'
 import FillShiftModal from '../components/FillShiftModal'
@@ -6,8 +7,11 @@ import MasterScheduleModal, { type LoadedSchedule } from '../components/MasterSc
 import Modal from '../components/Modal'
 import MonthCalendar from '../components/MonthCalendar'
 import { PaPpdBadge } from '../components/PaRatioBadge'
+import PtoApprovalForm from '../components/PtoApprovalForm'
+import PtoPanel from '../components/PtoPanel'
 import ThreeShiftBoard from '../components/ShiftBoard'
 import ShiftRequestQueue from '../components/ShiftRequestQueue'
+import SwitchRoleModal from '../components/SwitchRoleModal'
 import TeamChat from '../components/TeamChat'
 import UrgentNeedBanner from '../components/UrgentNeedBanner'
 import ZonesSheet from '../components/ZonesSheet'
@@ -26,6 +30,12 @@ import {
   urgentFromNeed,
 } from '../lib/coverage'
 import { evaluatePaDay, evaluatePaPpd } from '../lib/paRatios'
+import {
+  applyApprovedPto,
+  createPtoRequest,
+  declinePtoRequest,
+  pendingPtoRequests,
+} from '../lib/pto'
 import {
   applyApprovedRequest,
   declineShiftRequest,
@@ -78,6 +88,8 @@ import type {
   Floor,
   FloorFilter,
   NeedSlot,
+  PtoKind,
+  PtoRequest,
   Role,
   ShiftId,
   ShiftLength,
@@ -100,15 +112,26 @@ type ModalKind =
   | 'agency'
   | 'urgent'
   | 'requests'
+  | 'switch'
+  | 'pto-form'
   | null
 
 const DATE_IDS = SAMPLE_DATES.map((item) => item.iso)
 const TABS: { id: DemoTab; label: string; views: DemoView[] }[] = [
-  { id: 'board', label: 'Daily Schedule', views: ['admin', 'supervisor'] },
-  { id: 'calendar', label: 'Monthly Calendar', views: ['admin', 'supervisor'] },
+  { id: 'board', label: 'Daily Schedule', views: ['admin', 'supervisor', 'inhouse', 'agency'] },
+  { id: 'calendar', label: 'Monthly Calendar', views: ['admin', 'supervisor', 'inhouse', 'agency'] },
   { id: 'dashboard', label: 'Dashboard', views: ['admin'] },
   { id: 'calloffs', label: 'Call-Offs', views: ['admin'] },
+  { id: 'pto', label: 'PTO', views: ['admin', 'supervisor', 'inhouse'] },
+  { id: 'accounts', label: 'Accounts', views: ['admin'] },
   { id: 'chat', label: 'Team Chat', views: ['admin', 'supervisor'] },
+]
+
+const VIEW_OPTIONS: { id: DemoView; label: string; testId: string }[] = [
+  { id: 'admin', label: 'Admin', testId: 'view-admin' },
+  { id: 'supervisor', label: 'Supervisor', testId: 'view-supervisor' },
+  { id: 'inhouse', label: 'In-House', testId: 'view-inhouse' },
+  { id: 'agency', label: 'Agency', testId: 'view-agency' },
 ]
 
 export default function DemoPage() {
@@ -127,6 +150,7 @@ export default function DemoPage() {
   const [toast, setToast] = useState('')
   const [chatSeen, setChatSeen] = useState(false)
   const [urgentDraft, setUrgentDraft] = useState<NeedSlot | null>(null)
+  const [printPto, setPrintPto] = useState<PtoRequest | null>(null)
 
   const census = state.censusByDate[date] ?? STARTING_CENSUS
   const metrics = useMemo(
@@ -153,7 +177,10 @@ export default function DemoPage() {
   )
   const dayNeeds = useMemo(() => boards.flatMap((board) => board.needs), [boards])
   const pendingRequests = useMemo(() => pendingShiftRequests(state.shiftRequests), [state.shiftRequests])
+  const pendingPto = useMemo(() => pendingPtoRequests(state.ptoRequests), [state.ptoRequests])
   const visibleTabs = TABS.filter((item) => item.views.includes(view))
+  const canManageBoard = view === 'admin' || view === 'supervisor'
+  const isAgencyView = view === 'agency'
   const selectedDate = describeDate(date)
   const staffingActions = {
     onFill: (slot: NeedSlot) => setFillSlot(slot),
@@ -177,6 +204,14 @@ export default function DemoPage() {
       setSelected(person)
       openModal('edit')
     },
+    onSwitchRole: canManageBoard
+      ? (person: Assignment) => {
+          setSelected(person)
+          openModal('switch')
+        }
+      : undefined,
+    hidePto: isAgencyView,
+    readOnly: !canManageBoard,
     onUrgentNeed: (slot: NeedSlot) => {
       setUrgentDraft(slot)
       openModal('urgent')
@@ -221,6 +256,7 @@ export default function DemoPage() {
     setChatSeen(false)
     setView('admin')
     setUrgentDraft(null)
+    setPrintPto(null)
     showToast('Demo data reset to the Oakridge Meadows sample.')
   }
 
@@ -239,7 +275,49 @@ export default function DemoPage() {
 
   function switchView(next: DemoView) {
     setView(next)
-    if (next === 'supervisor' && (tab === 'dashboard' || tab === 'calloffs')) setTab('board')
+    const allowed = TABS.filter((item) => item.views.includes(next)).map((item) => item.id)
+    if (!allowed.includes(tab)) setTab('board')
+  }
+
+  function submitPto(input: {
+    kind: PtoKind
+    staffName: string
+    role: Role
+    startDate: string
+    endDate: string
+    shift: ShiftId
+    zone: Zone
+    note: string
+  }) {
+    const request = createPtoRequest(input)
+    setState((current) => ({ ...current, ptoRequests: [request, ...current.ptoRequests] }))
+    showToast(`${request.kind} request submitted for ${request.staffName}.`)
+  }
+
+  function approvePto(request: PtoRequest) {
+    setState((current) => applyApprovedPto(current, request))
+    if (request.startDate !== date) selectDate(request.startDate)
+    setTab('board')
+    showToast(`${request.staffName} ${request.kind} approved. Board, PA ratios, open shifts, and live PPD updated.`)
+  }
+
+  function declinePto(request: PtoRequest) {
+    setState((current) => declinePtoRequest(current, request.id))
+    showToast(`${request.staffName} ${request.kind} declined.`)
+  }
+
+  function switchRole(assignmentId: string, role: Role, zone: Zone) {
+    setState((current) => ({
+      ...current,
+      assignments: current.assignments.map((assignment) =>
+        assignment.id === assignmentId
+          ? { ...assignment, role, zone: role === 'RN' ? 'House' : zone === 'House' ? '1st Floor' : zone }
+          : assignment,
+      ),
+    }))
+    setModal(null)
+    setSelected(null)
+    showToast(`Working role switched to ${role}. Ratios, minimums, and live PPD updated.`)
   }
 
   function addStaff(input: {
@@ -486,7 +564,7 @@ export default function DemoPage() {
       const pool = AGENCY_PICKUP_POOL[post.agency]
       const busy = new Set(
         current.assignments
-          .filter((item) => item.date === post.date && item.shift === post.shift && !item.calledOff && !item.canceled && !item.ncns)
+          .filter((item) => item.date === post.date && item.shift === post.shift && !item.calledOff && !item.canceled && !item.ncns && !item.pto)
           .map((item) => item.name),
       )
       const name = pool.find((item) => !busy.has(item)) ?? `${post.agency} pickup`
@@ -583,7 +661,7 @@ export default function DemoPage() {
     setState((current) => ({
       ...current,
       assignments: current.assignments.map((item) =>
-        item.id === assignment.id ? { ...item, canceled: false, calledOff: false, ncns: false } : item,
+        item.id === assignment.id ? { ...item, canceled: false, calledOff: false, ncns: false, pto: false, ptoKind: undefined } : item,
       ),
       callOffs: current.callOffs.filter(
         (record) =>
@@ -704,15 +782,17 @@ export default function DemoPage() {
             <span>Big Shift Energy</span>
             <span className="demo-tag">Demo</span>
           </div>
-          <button
-            className="request-badge"
-            type="button"
-            data-testid="open-shift-requests"
-            onClick={() => openModal('requests')}
-          >
-            Requests
-            <span className="request-count tabular">{pendingRequests.length}</span>
-          </button>
+          {canManageBoard ? (
+            <button
+              className="request-badge"
+              type="button"
+              data-testid="open-shift-requests"
+              onClick={() => openModal('requests')}
+            >
+              Requests
+              <span className="request-count tabular">{pendingRequests.length}</span>
+            </button>
+          ) : null}
           <nav className="demo-view-tabs" aria-label="Demo views">
             {visibleTabs.map((item) => (
               <button
@@ -726,27 +806,25 @@ export default function DemoPage() {
               >
                 {item.label}
                 {item.id === 'chat' && !chatSeen ? <span className="unread-dot" aria-label="Unread" /> : null}
+                {item.id === 'pto' && pendingPto.length > 0 ? (
+                  <span className="request-count tabular">{pendingPto.length}</span>
+                ) : null}
               </button>
             ))}
           </nav>
           <div className="demo-top-actions">
-            <div className="view-switch" aria-label="Admin or Supervisor view">
-              <button
-                className={`text-tab${view === 'admin' ? ' active' : ''}`}
-                type="button"
-                data-testid="view-admin"
-                onClick={() => switchView('admin')}
-              >
-                Admin
-              </button>
-              <button
-                className={`text-tab${view === 'supervisor' ? ' active' : ''}`}
-                type="button"
-                data-testid="view-supervisor"
-                onClick={() => switchView('supervisor')}
-              >
-                Supervisor
-              </button>
+            <div className="view-switch" aria-label="Demo role views">
+              {VIEW_OPTIONS.map((item) => (
+                <button
+                  key={item.id}
+                  className={`text-tab${view === item.id ? ' active' : ''}`}
+                  type="button"
+                  data-testid={item.testId}
+                  onClick={() => switchView(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
             </div>
             <button className="btn btn-ghost btn-small" type="button" onClick={resetDemo}>
               Reset Demo
@@ -799,16 +877,19 @@ export default function DemoPage() {
               </span>
             </div>
             <div className="strip-actions">
-              <button
-                className="btn btn-primary btn-small"
-                type="button"
-                onClick={() => {
-                  setAddFloor(floorFilter === 'all' ? '1st Floor' : floorFilter)
-                  openModal('add')
-                }}
-              >
-                + Add Staff
-              </button>
+              {canManageBoard ? (
+                <button
+                  className="btn btn-primary btn-small"
+                  type="button"
+                  data-testid="add-staff"
+                  onClick={() => {
+                    setAddFloor(floorFilter === 'all' ? '1st Floor' : floorFilter)
+                    openModal('add')
+                  }}
+                >
+                  + Add Staff
+                </button>
+              ) : null}
               {view === 'admin' ? (
                 <>
                   <button className="btn btn-ghost btn-small" type="button" onClick={() => openModal('hours')}>
@@ -819,25 +900,29 @@ export default function DemoPage() {
                   </button>
                 </>
               ) : null}
-              <button
-                className="btn btn-ghost btn-small"
-                type="button"
-                data-testid="open-urgent-need"
-                onClick={() => {
-                  setUrgentDraft(dayNeeds[0] ?? null)
-                  openModal('urgent')
-                }}
-              >
-                Urgent Need
-              </button>
-              <button
-                className="btn btn-ghost btn-small"
-                type="button"
-                data-testid="open-agency-sync"
-                onClick={() => openModal('agency')}
-              >
-                Agency Sync
-              </button>
+              {canManageBoard ? (
+                <>
+                  <button
+                    className="btn btn-ghost btn-small"
+                    type="button"
+                    data-testid="open-urgent-need"
+                    onClick={() => {
+                      setUrgentDraft(dayNeeds[0] ?? null)
+                      openModal('urgent')
+                    }}
+                  >
+                    Urgent Need
+                  </button>
+                  <button
+                    className="btn btn-ghost btn-small"
+                    type="button"
+                    data-testid="open-agency-sync"
+                    onClick={() => openModal('agency')}
+                  >
+                    Agency Sync
+                  </button>
+                </>
+              ) : null}
               {view === 'admin' ? (
                 <>
                   <button className="btn btn-ghost btn-small" type="button" onClick={() => openModal('zone')}>
@@ -988,6 +1073,23 @@ export default function DemoPage() {
           </section>
         ) : null}
 
+        {tab === 'pto' && !isAgencyView ? (
+          <PtoPanel
+            requests={state.ptoRequests}
+            view={view}
+            defaultDate={date}
+            onSubmit={submitPto}
+            onApprove={approvePto}
+            onDecline={declinePto}
+            onPrint={(request) => {
+              setPrintPto(request)
+              openModal('pto-form')
+            }}
+          />
+        ) : null}
+
+        {tab === 'accounts' && view === 'admin' ? <AccountsPanel onCopied={showToast} /> : null}
+
         {tab === 'chat' ? (
           <TeamChat
             persona={persona}
@@ -1010,6 +1112,28 @@ export default function DemoPage() {
 
       {modal === 'edit' && selected ? (
         <EditStaffModal person={selected} onClose={() => setModal(null)} onSave={editStaff} />
+      ) : null}
+
+      {modal === 'switch' && selected ? (
+        <SwitchRoleModal person={selected} onClose={() => setModal(null)} onSave={switchRole} />
+      ) : null}
+
+      {modal === 'pto-form' && printPto ? (
+        <Modal
+          title="PTO Request Approval Form"
+          onClose={() => {
+            setModal(null)
+            setPrintPto(null)
+          }}
+          wide
+          actions={
+            <button className="btn btn-primary btn-small no-print" type="button" data-testid="print-pto-pdf" onClick={() => window.print()}>
+              Print / Save PDF
+            </button>
+          }
+        >
+          <PtoApprovalForm request={printPto} />
+        </Modal>
       ) : null}
 
       {modal === 'absence' && selected ? (
@@ -1156,39 +1280,59 @@ function AddStaffModal({
             <label htmlFor="staff-name">Name</label>
             <input id="staff-name" required value={name} onChange={(event) => setName(event.target.value)} />
           </div>
-          <div className="field">
-            <label htmlFor="staff-role">Role</label>
-            <select id="staff-role" value={role} onChange={(event) => setRole(event.target.value as Role)}>
-              {ROLES.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </select>
+        </div>
+        <div className="picker-block">
+          <span className="picker-label">Shift</span>
+          <div className="picker-row" role="group" aria-label="Shift" data-testid="add-staff-shift">
+            {SHIFTS.map((item) => (
+              <button
+                key={item.id}
+                className={`picker-btn${shift === item.id ? ' is-selected' : ''}`}
+                type="button"
+                onClick={() => setShift(item.id)}
+              >
+                {item.short}
+              </button>
+            ))}
           </div>
+        </div>
+        <div className="picker-block">
+          <span className="picker-label">Role</span>
+          <div className="picker-row" role="group" aria-label="Role" data-testid="add-staff-role">
+            {ROLES.map((item) => (
+              <button
+                key={item}
+                className={`picker-btn${role === item ? ' is-selected' : ''}`}
+                type="button"
+                onClick={() => setRole(item)}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="picker-block">
+          <span className="picker-label">Unit / Floor</span>
           {role === 'RN' ? (
-            <div className="field">
-              <label htmlFor="staff-zone">Zone</label>
-              <input id="staff-zone" value="House (Whole Building)" readOnly />
-            </div>
+            <p className="muted" data-testid="add-staff-unit">
+              House (Whole Building)
+            </p>
           ) : (
-            <div className="field">
-              <label htmlFor="staff-floor">Floor</label>
-              <select id="staff-floor" value={floor} onChange={(event) => setFloor(event.target.value as Floor)}>
-                {FLOORS.map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
+            <div className="picker-row" role="group" aria-label="Unit or floor" data-testid="add-staff-unit">
+              {FLOORS.map((item) => (
+                <button
+                  key={item}
+                  className={`picker-btn${floor === item ? ' is-selected' : ''}`}
+                  type="button"
+                  onClick={() => setFloor(item)}
+                >
+                  {item}
+                </button>
+              ))}
             </div>
           )}
-          <div className="field">
-            <label htmlFor="staff-shift">Shift</label>
-            <select id="staff-shift" value={shift} onChange={(event) => setShift(event.target.value as ShiftId)}>
-              {SHIFTS.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.short}
-                </option>
-              ))}
-            </select>
-          </div>
+        </div>
+        <div className="form-grid">
           <div className="field">
             <label htmlFor="staff-length">Shift length</label>
             <select
