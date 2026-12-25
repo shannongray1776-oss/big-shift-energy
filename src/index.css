@@ -4514,6 +4514,62 @@ textarea:focus-visible,
   font-size: 13px;
 }
 
+.email-preview-panel {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.email-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.email-preview-frame-wrap {
+  margin-top: 12px;
+}
+
+.email-preview-subject {
+  margin: 0 0 8px;
+  font-weight: 800;
+  color: var(--navy);
+}
+
+.email-preview-frame {
+  width: 100%;
+  min-height: 360px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f4f7fa;
+}
+
+.email-preview-text {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fbfe;
+  color: var(--navy);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.rollover-options {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.rollover-options label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
 .email-status-badge {
   margin-left: 6px;
 }

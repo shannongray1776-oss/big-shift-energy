@@ -1,4 +1,9 @@
-import type { EmailDeliveryResult } from '../lib/emailAlerts'
+import { useState } from 'react'
+import {
+  previewAnnouncementEmail,
+  previewNeedEmail,
+  type EmailDeliveryResult,
+} from '../lib/emailAlerts'
 
 export default function EmailAlertsSheet({
   email,
@@ -13,6 +18,10 @@ export default function EmailAlertsSheet({
   onToggle: () => void
   onClose: () => void
 }) {
+  const origin = typeof window === 'undefined' ? '' : window.location.origin
+  const [preview, setPreview] = useState<'need' | 'announcement' | null>(null)
+  const previewEmail = preview === 'announcement' ? previewAnnouncementEmail(origin) : previewNeedEmail(origin)
+
   return (
     <div className="sheet-backdrop email-alerts-backdrop" onClick={onClose}>
       <div className="sheet email-alerts-sheet" data-testid="email-alerts-sheet" onClick={(event) => event.stopPropagation()}>
@@ -51,6 +60,35 @@ export default function EmailAlertsSheet({
         ) : (
           <p className="muted">Demo delivery is simulated on this page. No mail leaves the browser.</p>
         )}
+        <section className="email-preview-panel" data-testid="email-preview-panel">
+          <strong>Branded email previews</strong>
+          <p className="muted">See the Big Shift Energy Open Shift NEED and Announcement templates.</p>
+          <div className="email-preview-actions">
+            <button
+              type="button"
+              className="btn btn-ghost btn-small"
+              data-testid="preview-need-email"
+              onClick={() => setPreview('need')}
+            >
+              Preview NEED email
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-small"
+              data-testid="preview-announcement-email"
+              onClick={() => setPreview('announcement')}
+            >
+              Preview announcement email
+            </button>
+          </div>
+          {preview ? (
+            <div className="email-preview-frame-wrap" data-testid="email-preview-frame">
+              <p className="email-preview-subject">{previewEmail.subject}</p>
+              <iframe title={`${preview} email preview`} className="email-preview-frame" srcDoc={previewEmail.html} />
+              <pre className="email-preview-text">{previewEmail.text}</pre>
+            </div>
+          ) : null}
+        </section>
       </div>
     </div>
   )

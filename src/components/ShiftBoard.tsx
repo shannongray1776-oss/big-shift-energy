@@ -13,6 +13,7 @@ export interface StaffingActions {
   onCancel: (assignment: Assignment) => void
   onRestore: (assignment: Assignment) => void
   onEdit: (assignment: Assignment) => void
+  onRemove?: (assignment: Assignment) => void
   onSwitchRole?: (assignment: Assignment) => void
   onUrgentNeed?: (slot: NeedSlot) => void
   onPostAgency?: (slot: NeedSlot, agencies: AgencyName[]) => void
@@ -135,6 +136,19 @@ function StaffMenu({ person, actions }: { person: Assignment; actions: StaffingA
               >
                 Edit
               </button>
+              {actions.onRemove ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="remove-staff"
+                  onClick={() => {
+                    setOpen(false)
+                    actions.onRemove?.(person)
+                  }}
+                >
+                  Remove
+                </button>
+              ) : null}
             </>
           )}
         </div>

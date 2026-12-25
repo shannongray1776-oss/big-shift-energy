@@ -34,6 +34,9 @@ import {
   buildAnnouncementAlertMessages,
   buildNeedAlertMessages,
   clearEmailAlertStorage,
+  collectOpenNeeds,
+  createLocalEmailSendStore,
+  diffNewlyOpenedNeeds,
   loadEmailAlertLog,
   loadEmailAlertPrefs,
   queueDemoEmailAlerts,
@@ -89,7 +92,7 @@ import {
   loadDemoState,
   saveDemoState,
 } from '../data/sample'
-import { DEMO_MONTH, countMonthNeeds, datesInMonth } from '../lib/masterSchedule'
+import { DEMO_MONTH, countMonthNeeds, datesInMonth, monthLabel, nextMonthKey, rolloverDemoMonth } from '../lib/masterSchedule'
 import {
   FACILITY_BEDS,
   FACILITY_NAME,
@@ -142,6 +145,7 @@ type ModalKind =
   | 'census'
   | 'zone'
   | 'schedule'
+  | 'rollover'
   | 'agency'
   | 'urgent'
   | 'requests'
@@ -202,7 +206,8 @@ export default function DemoPage() {
   const [emailPrefs, setEmailPrefs] = useState<Record<string, boolean>>(() => loadEmailAlertPrefs())
   const [emailLog, setEmailLog] = useState<EmailDeliveryResult[]>(() => loadEmailAlertLog())
   const [emailSheetOpen, setEmailSheetOpen] = useState(false)
-  const seenNeedKeys = useRef<Set<string> | null>(null)
+  const seenNeedKeys = useRef<Map<string, Set<string>> | null>(null)
+  const emailSendStore = useRef(createLocalEmailSendStore())
 
   const census = state.censusByDate[date] ?? STARTING_CENSUS
   const metrics = useMemo(
@@ -265,25 +270,24 @@ export default function DemoPage() {
   const readOnlyPreview = previewIsReadOnly(preview)
   const selectedDate = describeDate(date)
 
-  useEffect(() => {
-    seenNeedKeys.current = null
-  }, [date])
+  const monthDates = useMemo(() => datesInMonth(calendarMonth), [calendarMonth])
+  const monthOpenNeeds = useMemo(
+    () => collectOpenNeeds(state.assignments, monthDates),
+    [state.assignments, monthDates],
+  )
 
   useEffect(() => {
-    const keys = dayNeeds.map((need) => need.id)
-    if (!seenNeedKeys.current) {
-      seenNeedKeys.current = new Set(keys)
-      return
-    }
-    const fresh = dayNeeds.filter((need) => !seenNeedKeys.current?.has(need.id))
-    keys.forEach((key) => seenNeedKeys.current?.add(key))
-    if (!fresh.length) return
+    const diff = diffNewlyOpenedNeeds(seenNeedKeys.current, monthOpenNeeds, monthDates)
+    seenNeedKeys.current = diff.next
+    if (diff.closedKeys.length) emailSendStore.current.clearNeed(diff.closedKeys)
+    if (!diff.fresh.length) return
     const origin = typeof window === 'undefined' ? '' : window.location.origin
-    const built = buildNeedAlertMessages(fresh, emailAccounts, origin)
+    const built = buildNeedAlertMessages(diff.fresh, emailAccounts, origin, emailSendStore.current)
+    if (!built.messages.length) return
     const delivery = simulateDemoEmailDelivery(built.messages, built.skipped)
     setEmailLog(queueDemoEmailAlerts(delivery))
     showToast(delivery.feedback)
-  }, [dayNeeds, emailAccounts])
+  }, [monthOpenNeeds, monthDates, emailAccounts])
   const staffingActions = {
     onFill: (slot: NeedSlot) => setFillSlot(slot),
     onMove: (person: Assignment) => {
@@ -302,6 +306,7 @@ export default function DemoPage() {
     },
     onCancel: (person: Assignment) => cancelStaff(person),
     onRestore: (person: Assignment) => restoreStaff(person),
+    onRemove: canManageBoard ? (person: Assignment) => removeStaff(person) : undefined,
     onEdit: (person: Assignment) => {
       setSelected(person)
       openModal('edit')
@@ -369,6 +374,7 @@ export default function DemoPage() {
     setEmailPrefs({})
     setEmailLog([])
     seenNeedKeys.current = null
+    emailSendStore.current = createLocalEmailSendStore()
     showToast('Demo data reset to the Oakridge Meadows sample.')
   }
 
@@ -379,10 +385,11 @@ export default function DemoPage() {
 
   function postAnnouncement(input: { title: string; body: string; priority: 'normal' | 'urgent' }) {
     const origin = typeof window === 'undefined' ? '' : window.location.origin
-    const built = buildAnnouncementAlertMessages(input, emailAccounts, origin)
+    const id = `ann-live-${Date.now()}`
+    const built = buildAnnouncementAlertMessages({ ...input, id }, emailAccounts, origin, '', emailSendStore.current)
     const delivery = simulateDemoEmailDelivery(built.messages, built.skipped)
     const next: Announcement = {
-      id: `ann-live-${Date.now()}`,
+      id,
       title: input.title,
       body: input.body,
       priority: input.priority,
@@ -831,6 +838,14 @@ export default function DemoPage() {
     showToast(`${assignment.name} canceled. Hours and PPD updated. Call-off log was not changed.`)
   }
 
+  function removeStaff(assignment: Assignment) {
+    setState((current) => ({
+      ...current,
+      assignments: current.assignments.filter((item) => item.id !== assignment.id),
+    }))
+    showToast(`${assignment.name} removed from the shift. NEED appears only if minimums are no longer met.`)
+  }
+
   function restoreStaff(assignment: Assignment) {
     setState((current) => ({
       ...current,
@@ -867,6 +882,21 @@ export default function DemoPage() {
     setDate('2026-12-21')
     setTab('board')
     showToast('December calendar loaded from the master rotation.')
+  }
+
+  function applyRollover(mode: 'carry' | 'blank', excludeAgency: boolean) {
+    const rolled = rolloverDemoMonth(state.assignments, state.censusByDate, calendarMonth, { mode, excludeAgency })
+    setState((current) => ({
+      ...current,
+      assignments: rolled.assignments,
+      censusByDate: rolled.censusByDate,
+      calendarMonth: rolled.targetMonth,
+      scheduleLabel: `${monthLabel(rolled.targetMonth)} ${mode === 'blank' ? 'blank layout' : 'carried rotation'}`,
+    }))
+    setDate(rolled.dates[0] ?? `${rolled.targetMonth}-01`)
+    setModal(null)
+    setTab('calendar')
+    showToast(`${monthLabel(rolled.targetMonth)} started. Open NEED rows queue email alerts.`)
   }
 
   function moveStaff(assignmentId: string, zone: Zone, shift: ShiftId) {
@@ -1140,9 +1170,14 @@ export default function DemoPage() {
                 </p>
               </div>
               {view === 'admin' && !preview ? (
-                <button className="btn btn-ghost btn-small" type="button" data-testid="upload-master-schedule" onClick={() => openModal('schedule')}>
-                  Upload Schedule
-                </button>
+                <div className="email-preview-actions">
+                  <button className="btn btn-ghost btn-small" type="button" data-testid="upload-master-schedule" onClick={() => openModal('schedule')}>
+                    Upload Schedule
+                  </button>
+                  <button className="btn btn-ghost btn-small" type="button" data-testid="month-rollover" onClick={() => openModal('rollover')}>
+                    Start {monthLabel(nextMonthKey(calendarMonth))}
+                  </button>
+                </div>
               ) : null}
             </div>
             <div className="month-open-strip" data-testid="month-open-strip">
@@ -1392,6 +1427,15 @@ export default function DemoPage() {
             extraHours={state.extraHours}
           />
         </Modal>
+      ) : null}
+
+      {modal === 'rollover' ? (
+        <MonthRolloverModal
+          sourceMonth={calendarMonth}
+          latestCensus={state.censusByDate[monthDates[monthDates.length - 1] ?? date] ?? census}
+          onClose={() => setModal(null)}
+          onApply={applyRollover}
+        />
       ) : null}
 
       {modal === 'schedule' ? (
@@ -1801,6 +1845,58 @@ function EditStaffModal({
           </button>
         </div>
       </form>
+    </Modal>
+  )
+}
+
+function MonthRolloverModal({
+  sourceMonth,
+  latestCensus,
+  onClose,
+  onApply,
+}: {
+  sourceMonth: string
+  latestCensus: number
+  onClose: () => void
+  onApply: (mode: 'carry' | 'blank', excludeAgency: boolean) => void
+}) {
+  const [mode, setMode] = useState<'carry' | 'blank'>('carry')
+  const [excludeAgency, setExcludeAgency] = useState(true)
+  const targetMonth = nextMonthKey(sourceMonth)
+  return (
+    <Modal title={`Start ${monthLabel(targetMonth)}`} onClose={onClose}>
+      <p className="muted" style={{ margin: '12px 0' }}>
+        Create {monthLabel(targetMonth)} from {monthLabel(sourceMonth)}. December stays intact. Newly opened NEED rows
+        queue simulated email alerts.
+      </p>
+      <p className="muted">Census {latestCensus} carries onto the new month.</p>
+      <div className="rollover-options">
+        <label>
+          <input type="radio" name="rollover-mode" checked={mode === 'carry'} onChange={() => setMode('carry')} />
+          <span>
+            <strong>Carry over base rotation</strong>
+            Copies in-house staffing onto the new month by weekday. Call-off, NCNS, cancel, and PTO marks reset.
+          </span>
+        </label>
+        <label>
+          <input type="radio" name="rollover-mode" checked={mode === 'blank'} onChange={() => setMode('blank')} />
+          <span>
+            <strong>Start blank with facility layout</strong>
+            Creates clean daily sheets with the current census so open NEED rows can be filled.
+          </span>
+        </label>
+      </div>
+      {mode === 'carry' ? (
+        <label className="toggle-row">
+          <input type="checkbox" checked={excludeAgency} onChange={(event) => setExcludeAgency(event.target.checked)} />
+          Exclude agency slots so agency does not auto-carry
+        </label>
+      ) : null}
+      <div className="form-actions">
+        <button className="btn btn-primary" type="button" data-testid="confirm-month-rollover" onClick={() => onApply(mode, excludeAgency)}>
+          Create {monthLabel(targetMonth)}
+        </button>
+      </div>
     </Modal>
   )
 }
