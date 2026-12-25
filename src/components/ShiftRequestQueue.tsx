@@ -19,10 +19,11 @@ export default function ShiftRequestQueue({
 
   return (
     <div className="request-queue request-split" data-testid="shift-request-queue">
-      <div className="preview-top">
+      <div className="preview-top page-panel-head">
         <div>
-          <h3>Shift Requests</h3>
-          <p className="muted">Pending pickup, swap, and extra-shift requests. Approve places the staff member on the live board.</p>
+          <p className="dash-section-kicker">Coverage requests</p>
+          <h2>Shift Requests</h2>
+          <p className="page-panel-copy">Pending pickup, swap, and extra-shift requests. Approve places the staff member on the live board.</p>
         </div>
         <div className="seg-pills">
           <button type="button" className={pane === 'pending' ? 'active' : ''} onClick={() => setPane('pending')}>

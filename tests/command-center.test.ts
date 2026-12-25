@@ -10,8 +10,8 @@ import {
   previewViewForStaff,
   staffDirectoryFromAssignments,
 } from '../src/lib/preview'
-import { buildDayBoards } from '../src/lib/staffing'
-import type { Assignment } from '../src/lib/types'
+import { activeAssignments, buildDayBoards, hoursForLength, hoursTable } from '../src/lib/staffing'
+import type { Assignment, Role } from '../src/lib/types'
 
 function fillNeed(assignments: Assignment[], date: string): Assignment[] {
   const slot = buildDayBoards(assignments, date).flatMap((board) => board.needs)[0]
@@ -97,5 +97,23 @@ describe('team chat categories', () => {
     const dana = filterThreads('direct').find((item) => item.peer?.name === 'Dana Ruiz')
     expect(dana?.peer?.role).toBe('LPN')
     expect(lastMessageForThread(SEEDED_CHAT, 'dm-casey-bloom')?.sender.role).toBe('Agency')
+  })
+})
+
+describe('hours breakdown by position', () => {
+  it('splits RN, LPN, and CNA hours into in-house and agency totals', () => {
+    const seed = createSeedState()
+    const date = seed.assignments[0]?.date
+    expect(date).toBeTruthy()
+    const roles: Role[] = ['RN', 'LPN', 'CNA']
+    const table = hoursTable(seed.assignments, date!)
+    for (const role of roles) {
+      const people = activeAssignments(seed.assignments, date!).filter((item) => item.role === role)
+      const inHouse = people.filter((item) => item.kind !== 'agency').reduce((sum, item) => sum + hoursForLength(item.length), 0)
+      const agency = people.filter((item) => item.kind === 'agency').reduce((sum, item) => sum + hoursForLength(item.length), 0)
+      const row = table.find((item) => item.role === role)
+      expect(row?.total.regular).toBe(inHouse)
+      expect(row?.total.agency).toBe(agency)
+    }
   })
 })

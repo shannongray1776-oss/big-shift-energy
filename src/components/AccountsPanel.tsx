@@ -1,7 +1,21 @@
 import { useMemo, useState } from 'react'
+import PageHeader from './PageHeader'
 import { AGENCY_JOIN_CODE, STAFF_JOIN_CODE, agencyJoinUrl, staffJoinUrl } from '../lib/joinCodes'
 import { staffDirectoryFromAssignments, type PreviewStaff } from '../lib/preview'
 import type { Assignment } from '../lib/types'
+
+const PUSH_STORAGE_KEY = 'bse-demo-push-v1'
+
+function loadPushIds(): string[] {
+  try {
+    const raw = localStorage.getItem(PUSH_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as string[]
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
 
 async function copyText(value: string): Promise<boolean> {
   try {
@@ -22,15 +36,27 @@ export default function AccountsPanel({
   onPreview: (staff: PreviewStaff) => void
 }) {
   const [open, setOpen] = useState(false)
-  const [filter, setFilter] = useState<'all' | 'inhouse' | 'agency'>('all')
+  const [filter, setFilter] = useState<'all' | 'inhouse' | 'agency' | 'push-on' | 'push-off'>('all')
+  const [pushIds, setPushIds] = useState<string[]>(() => loadPushIds())
   const staffUrl = staffJoinUrl(STAFF_JOIN_CODE)
   const agencyUrl = agencyJoinUrl(AGENCY_JOIN_CODE)
   const directory = useMemo(() => staffDirectoryFromAssignments(assignments), [assignments])
   const visible = directory.filter((item) => {
     if (filter === 'inhouse') return !item.agency
     if (filter === 'agency') return item.agency
+    if (filter === 'push-on') return pushIds.includes(item.id)
+    if (filter === 'push-off') return !pushIds.includes(item.id)
     return true
   })
+  const pushEnabledCount = directory.filter((item) => pushIds.includes(item.id)).length
+
+  function togglePush(id: string) {
+    setPushIds((current) => {
+      const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
+      localStorage.setItem(PUSH_STORAGE_KEY, JSON.stringify(next))
+      return next
+    })
+  }
 
   async function copy(label: string, value: string) {
     const ok = await copyText(value)
@@ -38,11 +64,14 @@ export default function AccountsPanel({
   }
 
   return (
-    <section className="panel accounts-panel" data-testid="accounts-panel">
-      <h3>Accounts</h3>
-      <p className="muted">
-        Demo role views stay on this page. In-house staff and agency staff use separate join links and codes. Preview as
-        Staff is read-only and keeps the admin session.
+    <section className="panel accounts-panel page-panel" data-testid="accounts-panel">
+      <PageHeader
+        kicker="Staff accounts"
+        title="Accounts"
+        description="Demo role views stay on this page. In-house staff and agency staff use separate join links and codes. Preview as Staff is read-only and keeps the admin session."
+      />
+      <p className="push-enabled-count" data-testid="push-enabled-count">
+        {pushEnabledCount} of {directory.length} Push Enabled
       </p>
 
       <div className="account-role-grid">
@@ -125,27 +154,49 @@ export default function AccountsPanel({
         <button type="button" className={filter === 'agency' ? 'active' : ''} onClick={() => setFilter('agency')}>
           Agency
         </button>
+        <button type="button" className={filter === 'push-on' ? 'active' : ''} onClick={() => setFilter('push-on')}>
+          Push On
+        </button>
+        <button type="button" className={filter === 'push-off' ? 'active' : ''} onClick={() => setFilter('push-off')}>
+          Push Off
+        </button>
       </div>
       <div className="account-list" data-testid="staff-directory">
-        {visible.map((staff) => (
-          <article key={staff.id} className="account-row">
-            <div>
-              <strong>{staff.name}</strong>
-              {staff.agency ? <span className="status-tag tag-agency">Agency</span> : <span className="status-tag">In-house</span>}
-              <span>
-                {staff.role} · {staff.agency ? 'Agency staff' : 'In-house staff'}
-              </span>
-            </div>
-            <button
-              className="btn btn-ghost btn-small"
-              type="button"
-              data-testid={`preview-as-${staff.id}`}
-              onClick={() => onPreview(staff)}
-            >
-              Preview as Staff
-            </button>
-          </article>
-        ))}
+        {visible.map((staff) => {
+          const pushOn = pushIds.includes(staff.id)
+          return (
+            <article key={staff.id} className="account-row">
+              <div>
+                <strong>{staff.name}</strong>
+                {staff.agency ? <span className="status-tag tag-agency">Agency</span> : <span className="status-tag">In-house</span>}
+                <span className={`push-status-badge${pushOn ? ' on' : ' off'}`} data-testid={`account-push-${staff.id}`}>
+                  {pushOn ? 'Push On' : 'Push Off'}
+                </span>
+                <span>
+                  {staff.role} · {staff.agency ? 'Agency staff' : 'In-house staff'}
+                </span>
+              </div>
+              <div className="account-row-actions">
+                <button
+                  className="btn btn-ghost btn-small"
+                  type="button"
+                  data-testid={`toggle-push-${staff.id}`}
+                  onClick={() => togglePush(staff.id)}
+                >
+                  {pushOn ? 'Turn Push Off' : 'Turn Push On'}
+                </button>
+                <button
+                  className="btn btn-ghost btn-small"
+                  type="button"
+                  data-testid={`preview-as-${staff.id}`}
+                  onClick={() => onPreview(staff)}
+                >
+                  Preview as Staff
+                </button>
+              </div>
+            </article>
+          )
+        })}
       </div>
     </section>
   )

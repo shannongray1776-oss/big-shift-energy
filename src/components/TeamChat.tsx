@@ -125,8 +125,8 @@ export default function TeamChat({
       <aside className="chat-sidebar">
         <div className="chat-sidebar-head">
           <div>
-            <p className="chat-kicker">Messaging</p>
-            <h3>Team Chat</h3>
+            <p className="chat-kicker dash-section-kicker">Staff messages</p>
+            <h2>Team Chat</h2>
           </div>
           <label className="persona-switch">
             Viewing as

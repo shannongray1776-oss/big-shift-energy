@@ -1,18 +1,21 @@
+import ClampedText from './ClampedText'
+import PageHeader from './PageHeader'
 import type { Announcement } from '../lib/announcements'
 
 export default function AnnouncementsPanel({ items }: { items: Announcement[] }) {
   return (
-    <section className="panel announcements-panel" data-testid="announcements-panel">
-      <h3>Announcements</h3>
-      <p className="muted">Facility notes for the live board. Pinned items stay at the top.</p>
-      <div className="dash-preview" style={{ marginTop: 12 }}>
+    <section className="panel announcements-panel page-panel" data-testid="announcements-panel">
+      <PageHeader
+        kicker="Facility updates"
+        title="Announcements"
+        description="Facility notes for the live board. Pinned items stay at the top."
+      />
+      <div className="dash-preview dash-announcements">
         {items.map((item) => (
-          <article key={item.id} className={item.pinned ? 'is-pinned' : undefined}>
-            <strong>
-              {item.pinned ? 'Pinned · ' : ''}
-              {item.title}
-            </strong>
-            <p>{item.body}</p>
+          <article key={item.id} className={`announcement-card${item.pinned ? ' pinned' : ''}`}>
+            {item.pinned ? <span className="announcement-badge pin">Pinned</span> : null}
+            <strong>{item.title}</strong>
+            <ClampedText text={item.body} lines={3} />
           </article>
         ))}
       </div>

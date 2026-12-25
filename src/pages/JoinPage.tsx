@@ -55,7 +55,7 @@ export default function JoinPage({ audience }: { audience: JoinAudience }) {
   }
 
   return (
-    <div className="site-shell join-shell">
+    <div className="site-shell join-shell auth-safe">
       <header className="site-header">
         <div className="wrap site-header-inner">
           <Link className="brand" to="/">

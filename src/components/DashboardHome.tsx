@@ -1,10 +1,11 @@
 import { PaPpdBadge } from './PaRatioBadge'
+import ClampedText from './ClampedText'
 import HoursBreakdownCard from './HoursBreakdownCard'
 import type { ComplianceTrend } from '../lib/complianceTrend'
 import type { Announcement } from '../lib/announcements'
 import type { PaPpdCompliance } from '../lib/paRatios'
 import { formatPpd } from '../lib/staffing'
-import type { ChatMessage, DayMetrics, NeedSlot } from '../lib/types'
+import type { Assignment, ChatMessage, DayMetrics, ExtraHoursEntry, NeedSlot } from '../lib/types'
 
 function ComplianceTrendCard({ trend }: { trend: ComplianceTrend }) {
   return (
@@ -26,6 +27,9 @@ export default function DashboardHome({
   trend,
   announcements,
   chatPreview,
+  assignments,
+  date,
+  extraHours,
   onOpenDaily,
   onOpenNotifications,
   onOpenAnnouncements,
@@ -40,6 +44,9 @@ export default function DashboardHome({
   trend: ComplianceTrend
   announcements: Announcement[]
   chatPreview: ChatMessage[]
+  assignments: Assignment[]
+  date: string
+  extraHours: ExtraHoursEntry[]
   onOpenDaily: () => void
   onOpenNotifications: () => void
   onOpenAnnouncements: () => void
@@ -79,22 +86,30 @@ export default function DashboardHome({
       <PaPpdBadge compliance={paPpd} />
 
       <ComplianceTrendCard trend={trend} />
-      <HoursBreakdownCard metrics={metrics} />
+      <HoursBreakdownCard assignments={assignments} date={date} extraHours={extraHours} />
 
-      <div className="dash-split">
-        <section className="dash-panel">
-          <header>
-            <h2>Announcements</h2>
-            <button type="button" className="plain-link" onClick={onOpenAnnouncements}>
-              Open
+      <div className="dash-split dash-lower">
+        <section className="dash-panel dash-panel-announcements">
+          <header className="dash-panel-head">
+            <div>
+              <p className="dash-section-kicker">Facility updates</p>
+              <h2>Announcements</h2>
+            </div>
+            <button type="button" className="dash-quick-action" onClick={onOpenAnnouncements}>
+              Open board
             </button>
           </header>
-          <div className="dash-preview">
+          <div className="dash-preview dash-announcements" data-testid="dashboard-announcements">
             {announcements.length ? (
               announcements.slice(0, 3).map((item) => (
-                <article key={item.id}>
+                <article
+                  key={item.id}
+                  className={`announcement-card dash-announcement-card${item.pinned ? ' pinned' : ''}`}
+                  data-testid="dashboard-announcement-card"
+                >
+                  {item.pinned ? <span className="announcement-badge pin">Pinned</span> : null}
                   <strong>{item.title}</strong>
-                  <p>{item.body}</p>
+                  <ClampedText text={item.body} lines={3} testId="dashboard-announcement-see-more" />
                 </article>
               ))
             ) : (
@@ -102,21 +117,25 @@ export default function DashboardHome({
             )}
           </div>
         </section>
-        <section className="dash-panel">
-          <header>
-            <h2>Team Chat</h2>
-            <button type="button" className="plain-link" onClick={onOpenChat}>
-              Open
+        <section className="dash-panel dash-panel-chat">
+          <header className="dash-panel-head">
+            <div>
+              <p className="dash-section-kicker">Staff messages</p>
+              <h2>Team Chat</h2>
+            </div>
+            <button type="button" className="dash-quick-action" onClick={onOpenChat}>
+              Open chat
             </button>
           </header>
-          <div className="dash-preview">
+          <div className="dash-preview dash-chat" data-testid="dashboard-chat">
             {chatPreview.length ? (
               chatPreview.slice(0, 3).map((item) => (
-                <article key={item.id}>
-                  <strong>
-                    {item.sender.name} · {item.sender.role}
-                  </strong>
-                  <p>{item.body}</p>
+                <article key={item.id} className="dash-chat-row" data-testid="dashboard-chat-row">
+                  <div className="dash-chat-row-head">
+                    <strong>{item.sender.name}</strong>
+                    <span className={`chat-role-badge role-${item.sender.role.toLowerCase()}`}>{item.sender.role}</span>
+                  </div>
+                  <ClampedText text={item.body} lines={3} testId="dashboard-chat-see-more" />
                 </article>
               ))
             ) : (

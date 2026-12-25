@@ -38,11 +38,12 @@ export default function PtoPanel({
   const history = requests.filter((item) => item.status !== 'pending')
 
   return (
-    <section className="panel pto-panel request-split" data-testid="pto-panel">
-      <div className="preview-top">
+    <section className="panel pto-panel request-split page-panel" data-testid="pto-panel">
+      <div className="preview-top page-panel-head">
         <div>
-          <h3>PTO Requests</h3>
-          <p className="muted">
+          <p className="dash-section-kicker">Time off</p>
+          <h2>PTO Requests</h2>
+          <p className="page-panel-copy">
             In-house time off uses two request types only: PTO and Unpaid Time Off. Approving a request updates the live
             Daily Schedule, PA ratios, monthly open shifts, and live PPD.
           </p>

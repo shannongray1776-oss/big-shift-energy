@@ -1028,11 +1028,12 @@ export default function DemoPage() {
         ) : null}
 
         {tab === 'calendar' ? (
-          <section className="panel calendar-panel" data-testid="monthly-schedule">
-            <div className="preview-top">
+          <section className="panel calendar-panel page-panel" data-testid="monthly-schedule">
+            <div className="preview-top page-panel-head">
               <div>
-                <h3>Monthly Schedule</h3>
-                <p className="muted">
+                <p className="dash-section-kicker">Month view</p>
+                <h2>Monthly Schedule</h2>
+                <p className="page-panel-copy">
                   {state.scheduleLabel ? `${state.scheduleLabel} · ` : ''}
                   Live open-shift counts recompute from the Daily Schedule. Click a day to open that board.
                 </p>
@@ -1085,6 +1086,9 @@ export default function DemoPage() {
             trend={trend}
             announcements={announcements}
             chatPreview={chatPreview}
+            assignments={state.assignments}
+            date={date}
+            extraHours={state.extraHours}
             onOpenDaily={() => setTab('board')}
             onOpenNotifications={() => setTab(pendingPto.length ? 'pto' : 'requests')}
             onOpenAnnouncements={() => setTab('announcements')}
@@ -1096,7 +1100,7 @@ export default function DemoPage() {
         ) : null}
 
         {tab === 'requests' && (canManageBoard || effectiveView === 'supervisor') ? (
-          <section className="panel">
+          <section className="panel page-panel">
             <ShiftRequestQueue
               requests={state.shiftRequests}
               onApprove={approveShiftRequest}
@@ -1109,9 +1113,10 @@ export default function DemoPage() {
         {tab === 'announcements' ? <AnnouncementsPanel items={announcements} /> : null}
 
         {tab === 'calloffs' ? (
-          <section className="panel">
-            <h3>Call-off log</h3>
-            <p className="muted">Repeat and misspelled names are grouped automatically. A call-off or NCNS creates a NEED only when minimums drop.</p>
+          <section className="panel page-panel">
+            <p className="dash-section-kicker">Attendance</p>
+            <h2>Call-Off Log</h2>
+            <p className="page-panel-copy">Repeat and misspelled names are grouped automatically. A call-off or NCNS creates a NEED only when minimums drop.</p>
             <div className="calloff-list">
               {groupedCallOffs.map((group) => (
                 <article className="calloff-card" key={group.key}>

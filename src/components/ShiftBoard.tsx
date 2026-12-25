@@ -205,7 +205,7 @@ function NeedMenu({ slot, actions }: { slot: NeedSlot; actions: StaffingActions 
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >
-          Need ▾
+          Actions ▾
         </button>
         {open ? (
           <div className="menu-pop" role="menu">
@@ -367,10 +367,10 @@ export default function ThreeShiftBoard({
               key={board.shift}
               className={`shift-column${mobileShift === board.shift || focusShift ? ' is-mobile-active' : ''}`}
             >
-              <header className="shift-column-head">
+              <header className="shift-column-head shift-summary-card">
                 <div>
                   <h3>{meta.short}</h3>
-                  <p className="tabular">{board.header.summary}</p>
+                  <p className="tabular shift-summary-copy">{board.header.summary}</p>
                   {pa ? <PaShiftBadge compliance={pa} /> : null}
                 </div>
                 <span className={`status-dot${board.header.short ? ' short' : ' ok'}`} title={board.header.short ? 'Short' : 'Covered'} />
