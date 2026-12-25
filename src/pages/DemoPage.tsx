@@ -1,12 +1,23 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import AccountsPanel from '../components/AccountsPanel'
 import AgencySyncPanel from '../components/AgencySyncPanel'
+import AnnouncementsPanel from '../components/AnnouncementsPanel'
+import {
+  BottomNav,
+  DateSwitcher,
+  HealthBar,
+  HealthSheet,
+  MoreSheet,
+  PdfButton,
+  SideRail,
+  type NavItem,
+} from '../components/AppChrome'
 import BrandMark from '../components/BrandMark'
+import DashboardHome from '../components/DashboardHome'
 import FillShiftModal from '../components/FillShiftModal'
 import MasterScheduleModal, { type LoadedSchedule } from '../components/MasterScheduleModal'
 import Modal from '../components/Modal'
 import MonthCalendar from '../components/MonthCalendar'
-import { PaPpdBadge } from '../components/PaRatioBadge'
 import PtoApprovalForm from '../components/PtoApprovalForm'
 import PtoPanel from '../components/PtoPanel'
 import ThreeShiftBoard from '../components/ShiftBoard'
@@ -15,6 +26,16 @@ import SwitchRoleModal from '../components/SwitchRoleModal'
 import TeamChat from '../components/TeamChat'
 import UrgentNeedBanner from '../components/UrgentNeedBanner'
 import ZonesSheet from '../components/ZonesSheet'
+import { loadAnnouncements } from '../lib/announcements'
+import { complianceTrendForDate } from '../lib/complianceTrend'
+import {
+  previewBannerText,
+  previewHidesPto,
+  previewIsReadOnly,
+  previewViewForStaff,
+  type PreviewSession,
+  type PreviewStaff,
+} from '../lib/preview'
 import {
   AGENCY_PICKUP_POOL,
   INTERNAL_PICKUP_POOL,
@@ -47,6 +68,7 @@ import {
   createSeedState,
   describeDate,
   ensureDateRoster,
+  loadChatMessages,
   loadDemoState,
   saveDemoState,
 } from '../data/sample'
@@ -55,20 +77,14 @@ import {
   FACILITY_BEDS,
   FACILITY_NAME,
   FLOORS,
-  PA_PPD_MINIMUM,
   ROLES,
   SHIFTS,
   STARTING_CENSUS,
   buildDayBoards,
   dayMetrics,
   downloadTextFile,
-  formatHours,
-  formatPpd,
   groupCallOffs,
   kindForTag,
-  nextSampleDate,
-  ppdGaugeTone,
-  previousSampleDate,
   shiftLabel,
   windowLabel,
   zoneForRole,
@@ -116,16 +132,24 @@ type ModalKind =
   | 'pto-form'
   | null
 
-const DATE_IDS = SAMPLE_DATES.map((item) => item.iso)
 const TABS: { id: DemoTab; label: string; views: DemoView[] }[] = [
+  { id: 'dashboard', label: 'Dashboard', views: ['admin', 'supervisor'] },
   { id: 'board', label: 'Daily Schedule', views: ['admin', 'supervisor', 'inhouse', 'agency'] },
-  { id: 'calendar', label: 'Monthly Calendar', views: ['admin', 'supervisor', 'inhouse', 'agency'] },
-  { id: 'dashboard', label: 'Dashboard', views: ['admin'] },
-  { id: 'calloffs', label: 'Call-Offs', views: ['admin'] },
-  { id: 'pto', label: 'PTO', views: ['admin', 'supervisor', 'inhouse'] },
+  { id: 'calendar', label: 'Monthly Schedule', views: ['admin', 'supervisor', 'inhouse', 'agency'] },
+  { id: 'requests', label: 'Shift Requests', views: ['admin', 'supervisor'] },
+  { id: 'pto', label: 'PTO Requests', views: ['admin', 'supervisor', 'inhouse'] },
   { id: 'accounts', label: 'Accounts', views: ['admin'] },
+  { id: 'announcements', label: 'Announcements', views: ['admin', 'supervisor', 'inhouse', 'agency'] },
   { id: 'chat', label: 'Team Chat', views: ['admin', 'supervisor'] },
+  { id: 'calloffs', label: 'Call-Offs', views: ['admin'] },
 ]
+
+function demoToday(dates: string[]): string {
+  const iso = new Date().toISOString().slice(0, 10)
+  if (dates.includes(iso)) return iso
+  if (dates.includes('2026-12-25')) return '2026-12-25'
+  return dates[0] ?? SAMPLE_DATES[0].iso
+}
 
 const VIEW_OPTIONS: { id: DemoView; label: string; testId: string }[] = [
   { id: 'admin', label: 'Admin', testId: 'view-admin' },
@@ -136,8 +160,8 @@ const VIEW_OPTIONS: { id: DemoView; label: string; testId: string }[] = [
 
 export default function DemoPage() {
   const [state, setState] = useState<DemoState>(() => loadDemoState())
-  const [date, setDate] = useState(SAMPLE_DATES[0].iso)
-  const [tab, setTab] = useState<DemoTab>('board')
+  const [date, setDate] = useState(() => demoToday(datesInMonth(DEMO_MONTH)))
+  const [tab, setTab] = useState<DemoTab>('dashboard')
   const [floorFilter, setFloorFilter] = useState<FloorFilter>('all')
   const [mobileShift, setMobileShift] = useState<ShiftId>('1')
   const [modal, setModal] = useState<ModalKind>(null)
@@ -149,8 +173,14 @@ export default function DemoPage() {
   const [view, setView] = useState<DemoView>('admin')
   const [toast, setToast] = useState('')
   const [chatSeen, setChatSeen] = useState(false)
+  const [chatThreadOpen, setChatThreadOpen] = useState(false)
   const [urgentDraft, setUrgentDraft] = useState<NeedSlot | null>(null)
   const [printPto, setPrintPto] = useState<PtoRequest | null>(null)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const [healthOpen, setHealthOpen] = useState(false)
+  const [preview, setPreview] = useState<PreviewSession | null>(null)
+  const [announcements] = useState(() => loadAnnouncements())
+  const [chatPreview] = useState(() => loadChatMessages())
 
   const census = state.censusByDate[date] ?? STARTING_CENSUS
   const metrics = useMemo(
@@ -178,9 +208,28 @@ export default function DemoPage() {
   const dayNeeds = useMemo(() => boards.flatMap((board) => board.needs), [boards])
   const pendingRequests = useMemo(() => pendingShiftRequests(state.shiftRequests), [state.shiftRequests])
   const pendingPto = useMemo(() => pendingPtoRequests(state.ptoRequests), [state.ptoRequests])
-  const visibleTabs = TABS.filter((item) => item.views.includes(view))
-  const canManageBoard = view === 'admin' || view === 'supervisor'
-  const isAgencyView = view === 'agency'
+  const ratiosMet = useMemo(
+    () => (['1', '2', '3'] as ShiftId[]).every((shift) => paByShift[shift].ok) && paPpd.ok,
+    [paByShift, paPpd],
+  )
+  const trend = useMemo(
+    () => complianceTrendForDate(state.assignments, date, state.censusByDate, state.extraHours),
+    [state.assignments, date, state.censusByDate, state.extraHours],
+  )
+  const notificationCount = pendingRequests.length + pendingPto.length + (chatSeen ? 0 : 1)
+  const notificationHint =
+    pendingPto.length > 0
+      ? `${pendingPto.length} PTO request${pendingPto.length === 1 ? '' : 's'} waiting`
+      : pendingRequests.length > 0
+        ? `${pendingRequests.length} shift request${pendingRequests.length === 1 ? '' : 's'} waiting`
+        : chatSeen
+          ? 'No new alerts.'
+          : 'Unread Team Chat messages'
+  const effectiveView = preview ? previewViewForStaff(preview.staff) : view
+  const visibleTabs = TABS.filter((item) => item.views.includes(effectiveView))
+  const canManageBoard = !preview && (view === 'admin' || view === 'supervisor')
+  const isAgencyView = effectiveView === 'agency' || previewHidesPto(preview?.staff)
+  const readOnlyPreview = previewIsReadOnly(preview)
   const selectedDate = describeDate(date)
   const staffingActions = {
     onFill: (slot: NeedSlot) => setFillSlot(slot),
@@ -211,7 +260,7 @@ export default function DemoPage() {
         }
       : undefined,
     hidePto: isAgencyView,
-    readOnly: !canManageBoard,
+    readOnly: !canManageBoard || readOnlyPreview,
     onUrgentNeed: (slot: NeedSlot) => {
       setUrgentDraft(slot)
       openModal('urgent')
@@ -246,8 +295,8 @@ export default function DemoPage() {
   function resetDemo() {
     clearDemoState()
     setState(createSeedState())
-    setDate(SAMPLE_DATES[0].iso)
-    setTab('board')
+    setDate(demoToday(datesInMonth(DEMO_MONTH)))
+    setTab('dashboard')
     setFloorFilter('all')
     setMobileShift('1')
     setFillSlot(null)
@@ -257,10 +306,14 @@ export default function DemoPage() {
     setView('admin')
     setUrgentDraft(null)
     setPrintPto(null)
+    setPreview(null)
+    setMoreOpen(false)
+    setHealthOpen(false)
     showToast('Demo data reset to the Oakridge Meadows sample.')
   }
 
   function approveShiftRequest(request: ShiftRequest) {
+    if (preview) return
     const requestNeeds = buildDayBoards(state.assignments, request.date).flatMap((board) => board.needs)
     setState((current) => applyApprovedRequest(current, request, requestNeeds))
     if (request.date !== date) selectDate(request.date)
@@ -274,9 +327,35 @@ export default function DemoPage() {
   }
 
   function switchView(next: DemoView) {
+    if (preview) return
     setView(next)
     const allowed = TABS.filter((item) => item.views.includes(next)).map((item) => item.id)
-    if (!allowed.includes(tab)) setTab('board')
+    if (!allowed.includes(tab)) setTab(next === 'admin' || next === 'supervisor' ? 'dashboard' : 'board')
+  }
+
+  function startPreview(staff: PreviewStaff) {
+    setPreview({ active: true, staff, adminView: view })
+    setView(previewViewForStaff(staff))
+    setTab('board')
+    setMoreOpen(false)
+  }
+
+  function exitPreview() {
+    if (!preview) return
+    setView(preview.adminView)
+    setPreview(null)
+    setTab('accounts')
+  }
+
+  function goTab(next: string) {
+    setMoreOpen(false)
+    if (next === 'more') {
+      setMoreOpen(true)
+      return
+    }
+    setTab(next as DemoTab)
+    if (next === 'chat') setChatSeen(true)
+    if (next !== 'chat') setChatThreadOpen(false)
   }
 
   function submitPto(input: {
@@ -289,12 +368,14 @@ export default function DemoPage() {
     zone: Zone
     note: string
   }) {
+    if (preview) return
     const request = createPtoRequest(input)
     setState((current) => ({ ...current, ptoRequests: [request, ...current.ptoRequests] }))
     showToast(`${request.kind} request submitted for ${request.staffName}.`)
   }
 
   function approvePto(request: PtoRequest) {
+    if (preview) return
     setState((current) => applyApprovedPto(current, request))
     if (request.startDate !== date) selectDate(request.startDate)
     setTab('board')
@@ -769,51 +850,76 @@ export default function DemoPage() {
     showToast('Daily staffing sheet downloaded.')
   }
 
-  const dateIds = state.calendarMonth ? datesInMonth(state.calendarMonth) : DATE_IDS
-  const prevDate = previousSampleDate(date, dateIds.includes(date) ? dateIds : [...dateIds, date].sort())
-  const nextDate = nextSampleDate(date, dateIds.includes(date) ? dateIds : [...dateIds, date].sort())
+  const dateIds = state.calendarMonth ? datesInMonth(state.calendarMonth) : datesInMonth(DEMO_MONTH)
+  const today = demoToday(dateIds)
+  const showDashboard = visibleTabs.some((item) => item.id === 'dashboard')
+  const railItems: NavItem[] = [
+    ...(showDashboard ? [{ id: 'dashboard', label: 'Dashboard', fullLabel: 'Dashboard' }] : []),
+    { id: 'board', label: 'Daily', fullLabel: 'Daily Schedule' },
+    { id: 'calendar', label: 'Monthly', fullLabel: 'Monthly Schedule' },
+    ...(canManageBoard || effectiveView === 'admin' || effectiveView === 'supervisor'
+      ? [{ id: 'requests', label: 'Requests', fullLabel: 'Shift Requests', badge: pendingRequests.length || '', testId: 'tab-requests', railTestId: 'rail-requests' }]
+      : []),
+    ...(!isAgencyView
+      ? [{ id: 'pto', label: 'PTO', fullLabel: 'PTO Requests', badge: pendingPto.length || '', testId: 'tab-pto', railTestId: 'rail-pto' }]
+      : []),
+    ...(effectiveView === 'admin' && !preview ? [{ id: 'accounts', label: 'Accounts', fullLabel: 'Accounts', testId: 'tab-accounts', railTestId: 'rail-accounts' }] : []),
+    { id: 'announcements', label: 'News', fullLabel: 'Announcements', testId: 'tab-announcements', railTestId: 'rail-announcements' },
+    ...(effectiveView === 'admin' || effectiveView === 'supervisor'
+      ? [{ id: 'chat', label: 'Chat', fullLabel: 'Team Chat', badge: chatSeen ? '' : '•', testId: 'tab-chat', railTestId: 'rail-chat' }]
+      : []),
+    ...(effectiveView === 'admin' && !preview ? [{ id: 'calloffs', label: 'Call-Offs', fullLabel: 'Call-Offs' }] : []),
+  ]
+  const bottomItems: NavItem[] = showDashboard
+    ? [
+        { id: 'dashboard', label: 'Dashboard' },
+        { id: 'board', label: 'Daily' },
+        { id: 'calendar', label: 'Monthly' },
+        { id: 'requests', label: 'Requests', badge: pendingRequests.length || '', testId: 'tab-requests' },
+        { id: 'more', label: 'More', badge: pendingPto.length || pendingRequests.length ? '•' : '' },
+      ]
+    : [
+        { id: 'board', label: 'Daily' },
+        { id: 'calendar', label: 'Monthly' },
+        ...(!isAgencyView
+          ? [{ id: 'pto', label: 'PTO', badge: pendingPto.length || '', testId: 'tab-pto' }]
+          : [{ id: 'announcements', label: 'News' }]),
+        { id: 'announcements', label: 'News' },
+        { id: 'more', label: 'More' },
+      ].filter((item, index, list) => list.findIndex((entry) => entry.id === item.id) === index)
+  const moreItems: NavItem[] = [
+    ...(!isAgencyView ? [{ id: 'pto', label: 'PTO', fullLabel: 'PTO Requests', badge: pendingPto.length || '', testId: 'more-pto' }] : []),
+    ...(effectiveView === 'admin' && !preview ? [{ id: 'accounts', label: 'Accounts', fullLabel: 'Accounts', testId: 'more-accounts' }] : []),
+    { id: 'announcements', label: 'News', fullLabel: 'Announcements', testId: 'more-announcements' },
+    ...(effectiveView === 'admin' || effectiveView === 'supervisor'
+      ? [{ id: 'chat', label: 'Chat', fullLabel: 'Team Chat', badge: chatSeen ? '' : '•', testId: 'more-chat' }]
+      : []),
+    ...(effectiveView === 'admin' && !preview ? [{ id: 'calloffs', label: 'Call-Offs', fullLabel: 'Call-Offs' }] : []),
+  ]
+  const navActive = moreOpen ? 'more' : tab
 
   return (
-    <div className="demo-shell">
-      <header className="demo-top">
-        <div className="demo-top-inner">
-          <div className="brand">
-            <BrandMark size={27} />
-            <span>Big Shift Energy</span>
+    <div className={`demo-shell hp-shell${tab === 'chat' ? ' chat-open' : ''}${chatThreadOpen ? ' chat-thread-open' : ''}`}>
+      {preview ? (
+        <div className="preview-banner" data-testid="preview-banner">
+          <span>{previewBannerText(preview.staff)}</span>
+          <button type="button" data-testid="exit-preview" onClick={exitPreview}>
+            Exit Preview
+          </button>
+        </div>
+      ) : null}
+      <header className="hp-header">
+        <div className="hp-header-row">
+          <div className="hp-brand">
+            <BrandMark size={28} />
+            <strong>BIG SHIFT ENERGY</strong>
             <span className="demo-tag">Demo</span>
           </div>
-          {canManageBoard ? (
-            <button
-              className="request-badge"
-              type="button"
-              data-testid="open-shift-requests"
-              onClick={() => openModal('requests')}
-            >
-              Requests
-              <span className="request-count tabular">{pendingRequests.length}</span>
-            </button>
-          ) : null}
-          <nav className="demo-view-tabs" aria-label="Demo views">
-            {visibleTabs.map((item) => (
-              <button
-                key={item.id}
-                className={`text-tab${tab === item.id ? ' active' : ''}`}
-                type="button"
-                onClick={() => {
-                  setTab(item.id)
-                  if (item.id === 'chat') setChatSeen(true)
-                }}
-              >
-                {item.label}
-                {item.id === 'chat' && !chatSeen ? <span className="unread-dot" aria-label="Unread" /> : null}
-                {item.id === 'pto' && pendingPto.length > 0 ? (
-                  <span className="request-count tabular">{pendingPto.length}</span>
-                ) : null}
-              </button>
-            ))}
-          </nav>
-          <div className="demo-top-actions">
-            <div className="view-switch" aria-label="Demo role views">
+          <DateSwitcher dates={dateIds} date={date} today={today} onChange={selectDate} />
+          <div className="hp-header-spacer" />
+          <PdfButton onClick={() => openModal('zone')} />
+          {!preview ? (
+            <div className="view-switch hp-view-switch" aria-label="Demo role views">
               {VIEW_OPTIONS.map((item) => (
                 <button
                   key={item.id}
@@ -826,57 +932,24 @@ export default function DemoPage() {
                 </button>
               ))}
             </div>
-            <button className="btn btn-ghost btn-small" type="button" onClick={resetDemo}>
-              Reset Demo
-            </button>
-          </div>
+          ) : null}
+          <button className="hp-icon-btn" type="button" onClick={resetDemo}>
+            Reset
+          </button>
         </div>
+        <HealthBar census={census} ppd={metrics.ppd} ratiosMet={ratiosMet} onOpen={() => setHealthOpen(true)} />
       </header>
 
-      {tab !== 'chat' ? (
-        <div className="demo-strip">
-          <div className="demo-strip-inner">
-            <div className="date-stepper">
-              <button className="icon-btn" type="button" aria-label="Previous day" disabled={!prevDate} onClick={() => prevDate && selectDate(prevDate)}>
-                ‹
-              </button>
-              <strong>{selectedDate.label}</strong>
-              <button className="icon-btn" type="button" aria-label="Next day" disabled={!nextDate} onClick={() => nextDate && selectDate(nextDate)}>
-                ›
-              </button>
-              <input
-                className="date-input"
-                type="date"
-                value={date}
-                onChange={(event) => event.target.value && selectDate(event.target.value)}
-                aria-label="Schedule date"
-              />
-            </div>
-            <div className="floor-filter" aria-label="Floor filter">
-              {(['all', ...FLOORS] as FloorFilter[]).map((item) => (
-                <button
-                  key={item}
-                  className={`text-tab${floorFilter === item ? ' active' : ''}`}
-                  type="button"
-                  onClick={() => setFloorFilter(item)}
-                >
-                  {item === 'all' ? 'All' : item}
-                </button>
-              ))}
-            </div>
-            <div className="kpi-readout tabular" aria-label="Live KPIs">
-              <span>
-                Census <strong>{census}</strong>
-              </span>
-              <span>
-                Live PPD <strong>{formatPpd(metrics.ppd)}</strong>
-              </span>
-              <PaPpdBadge compliance={paPpd} />
-              <span>
-                Agency <strong>{formatHours(metrics.agencyHours)}h</strong>
-              </span>
-            </div>
-            <div className="strip-actions">
+      <div className="hp-body">
+        <SideRail items={railItems} active={navActive} onSelect={goTab} />
+        <main className="hp-main demo-main">
+        <p className="demo-facility">
+          {FACILITY_NAME} · {FACILITY_BEDS} beds · {selectedDate.weekday}
+        </p>
+
+        {tab === 'board' ? (
+          <>
+            <div className="daily-actions">
               {canManageBoard ? (
                 <button
                   className="btn btn-primary btn-small"
@@ -890,13 +963,16 @@ export default function DemoPage() {
                   + Add Staff
                 </button>
               ) : null}
-              {view === 'admin' ? (
+              {view === 'admin' && !preview ? (
                 <>
                   <button className="btn btn-ghost btn-small" type="button" onClick={() => openModal('hours')}>
                     Add Hours
                   </button>
                   <button className="btn btn-ghost btn-small" type="button" onClick={() => openModal('census')}>
                     Update Census
+                  </button>
+                  <button className="btn btn-ghost btn-small" type="button" onClick={exportSheet}>
+                    Export Sheet
                   </button>
                 </>
               ) : null}
@@ -923,50 +999,46 @@ export default function DemoPage() {
                   </button>
                 </>
               ) : null}
-              {view === 'admin' ? (
-                <>
-                  <button className="btn btn-ghost btn-small" type="button" onClick={() => openModal('zone')}>
-                    Generate PDF
-                  </button>
-                  <button className="btn btn-ghost btn-small" type="button" onClick={exportSheet}>
-                    Export Sheet
-                  </button>
-                </>
-              ) : null}
             </div>
-          </div>
-        </div>
-      ) : null}
-
-      <main className="demo-main">
-        <p className="demo-facility">
-          {FACILITY_NAME} · {FACILITY_BEDS} beds · {selectedDate.weekday}
-        </p>
-
-        {tab === 'board' ? (
-          <>
-            <UrgentNeedBanner alerts={state.urgentNeeds.filter((alert) => alert.date === date)} onPickup={pickupUrgentNeed} />
+            <div className="floor-filter" aria-label="Floor filter">
+              {(['all', ...FLOORS] as FloorFilter[]).map((item) => (
+                <button
+                  key={item}
+                  className={`text-tab${floorFilter === item ? ' active' : ''}`}
+                  type="button"
+                  onClick={() => setFloorFilter(item)}
+                >
+                  {item === 'all' ? 'All' : item}
+                </button>
+              ))}
+            </div>
+            <UrgentNeedBanner
+              alerts={state.urgentNeeds.filter((alert) => alert.date === date)}
+              onPickup={readOnlyPreview ? () => undefined : pickupUrgentNeed}
+            />
             <ThreeShiftBoard
               boards={boards}
               mobileShift={mobileShift}
               onMobileShift={setMobileShift}
               actions={staffingActions}
               paByShift={paByShift}
+              focusShift
             />
           </>
         ) : null}
 
         {tab === 'calendar' ? (
-          <section className="panel calendar-panel">
-            <div className="preview-top">
+          <section className="panel calendar-panel page-panel" data-testid="monthly-schedule">
+            <div className="preview-top page-panel-head">
               <div>
-                <h3>Monthly Calendar</h3>
-                <p className="muted">
+                <p className="dash-section-kicker">Month view</p>
+                <h2>Monthly Schedule</h2>
+                <p className="page-panel-copy">
                   {state.scheduleLabel ? `${state.scheduleLabel} · ` : ''}
-                  Full-month open shifts for DONs, ADONs, and schedulers. Click a day to open the live board.
+                  Live open-shift counts recompute from the Daily Schedule. Click a day to open that board.
                 </p>
               </div>
-              {view === 'admin' ? (
+              {view === 'admin' && !preview ? (
                 <button className="btn btn-ghost btn-small" type="button" data-testid="upload-master-schedule" onClick={() => openModal('schedule')}>
                   Upload Schedule
                 </button>
@@ -1003,45 +1075,48 @@ export default function DemoPage() {
           </section>
         ) : null}
 
-        {tab === 'dashboard' ? (
-          <section className="metric-grid" aria-label="Dashboard">
-            <article className="metric-card">
-              <div className="metric-top">
-                <h3>Census</h3>
-                <button className="btn btn-ghost btn-small" type="button" onClick={() => openModal('census')}>
-                  Update Census
-                </button>
-              </div>
-              <div className="big-number tabular">{census}</div>
-            </article>
-            <article className="metric-card">
-              <h3>Whole House PPD</h3>
-              <div className="big-number tabular">{formatPpd(metrics.ppd)}</div>
-              <PpdGauge ppd={metrics.ppd} />
-              <p className="muted tabular">{formatHours(metrics.totalHours)} nursing hours</p>
-            </article>
-            <article className="metric-card">
-              <h3>Regular vs agency hours</h3>
-              <HoursBars metrics={metrics} />
-            </article>
-            <article className="metric-card span-all">
-              <h3>Shift coverage</h3>
-              <div className="coverage-grid">
-                {metrics.boards.map((board) => (
-                  <div key={board.shift} className={`coverage-card${board.header.short ? ' short' : ''}`}>
-                    <strong>{shiftLabel(board.shift)}</strong>
-                    <p className="tabular">{board.header.summary}</p>
-                  </div>
-                ))}
-              </div>
-            </article>
+        {tab === 'dashboard' && showDashboard ? (
+          <DashboardHome
+            metrics={metrics}
+            paPpd={paPpd}
+            ratiosMet={ratiosMet}
+            needs={dayNeeds}
+            notificationCount={notificationCount}
+            notificationHint={notificationHint}
+            trend={trend}
+            announcements={announcements}
+            chatPreview={chatPreview}
+            assignments={state.assignments}
+            date={date}
+            extraHours={state.extraHours}
+            onOpenDaily={() => setTab('board')}
+            onOpenNotifications={() => setTab(pendingPto.length ? 'pto' : 'requests')}
+            onOpenAnnouncements={() => setTab('announcements')}
+            onOpenChat={() => {
+              setTab('chat')
+              setChatSeen(true)
+            }}
+          />
+        ) : null}
+
+        {tab === 'requests' && (canManageBoard || effectiveView === 'supervisor') ? (
+          <section className="panel page-panel">
+            <ShiftRequestQueue
+              requests={state.shiftRequests}
+              onApprove={approveShiftRequest}
+              onDecline={declineRequest}
+              readOnly={readOnlyPreview}
+            />
           </section>
         ) : null}
 
+        {tab === 'announcements' ? <AnnouncementsPanel items={announcements} /> : null}
+
         {tab === 'calloffs' ? (
-          <section className="panel">
-            <h3>Call-off log</h3>
-            <p className="muted">Repeat and misspelled names are grouped automatically. A call-off or NCNS creates a NEED only when minimums drop.</p>
+          <section className="panel page-panel">
+            <p className="dash-section-kicker">Attendance</p>
+            <h2>Call-Off Log</h2>
+            <p className="page-panel-copy">Repeat and misspelled names are grouped automatically. A call-off or NCNS creates a NEED only when minimums drop.</p>
             <div className="calloff-list">
               {groupedCallOffs.map((group) => (
                 <article className="calloff-card" key={group.key}>
@@ -1076,11 +1151,12 @@ export default function DemoPage() {
         {tab === 'pto' && !isAgencyView ? (
           <PtoPanel
             requests={state.ptoRequests}
-            view={view}
+            view={effectiveView}
             defaultDate={date}
             onSubmit={submitPto}
             onApprove={approvePto}
             onDecline={declinePto}
+            readOnly={readOnlyPreview}
             onPrint={(request) => {
               setPrintPto(request)
               openModal('pto-form')
@@ -1088,17 +1164,46 @@ export default function DemoPage() {
           />
         ) : null}
 
-        {tab === 'accounts' && view === 'admin' ? <AccountsPanel onCopied={showToast} /> : null}
+        {tab === 'accounts' && view === 'admin' && !preview ? (
+          <AccountsPanel assignments={state.assignments} onCopied={showToast} onPreview={startPreview} />
+        ) : null}
 
         {tab === 'chat' ? (
           <TeamChat
             persona={persona}
             onPersona={setPersona}
             urgentNeeds={state.urgentNeeds}
-            onPickup={pickupUrgentNeed}
+            onPickup={readOnlyPreview ? () => undefined : pickupUrgentNeed}
+            onMobileThread={setChatThreadOpen}
           />
         ) : null}
-      </main>
+        </main>
+      </div>
+      {tab === 'chat' && chatThreadOpen ? null : <BottomNav items={bottomItems} active={navActive} onSelect={goTab} />}
+      {moreOpen ? (
+        <MoreSheet
+          items={moreItems}
+          onSelect={goTab}
+          onClose={() => setMoreOpen(false)}
+          extra={
+            <div className="hp-more-grid" style={{ marginTop: 10 }}>
+              <button type="button" className="hp-more-item" onClick={resetDemo}>
+                Reset Demo
+              </button>
+            </div>
+          }
+        />
+      ) : null}
+      {healthOpen ? (
+        <HealthSheet
+          date={date}
+          census={census}
+          metrics={metrics}
+          assignments={state.assignments}
+          extraHours={state.extraHours}
+          onClose={() => setHealthOpen(false)}
+        />
+      ) : null}
 
       {modal === 'add' ? (
         <AddStaffModal defaultFloor={addFloor} defaultShift={mobileShift} onClose={() => setModal(null)} onSave={addStaff} />
@@ -1689,46 +1794,3 @@ function UrgentNeedModal({
   )
 }
 
-function PpdGauge({ ppd }: { ppd: number }) {
-  const tone = ppdGaugeTone(ppd)
-  const width = Math.max(8, Math.min(100, (ppd / 4.2) * 100))
-  const label = tone === 'green' ? 'Meets 3.20 PA minimum' : tone === 'amber' ? 'Near 3.20 PA minimum' : 'Below 3.20 PA minimum'
-
-  return (
-    <div className="ppd-gauge" data-testid="ppd-gauge">
-      <div className="ppd-gauge-track">
-        <div className={`ppd-gauge-fill ${tone}`} style={{ width: `${width}%` }} />
-        <span className="ppd-gauge-target" style={{ left: `${(PA_PPD_MINIMUM / 4.2) * 100}%` }} />
-      </div>
-      <p className={`gauge-label ${tone}`}>{label}</p>
-    </div>
-  )
-}
-
-function HoursBars({ metrics }: { metrics: ReturnType<typeof dayMetrics> }) {
-  return (
-    <div className="hours-bars">
-      {SHIFTS.map((item) => {
-        const regular = metrics.hoursTable.reduce((sum, row) => sum + row.byShift[item.id].regular, 0)
-        const agency = metrics.hoursTable.reduce((sum, row) => sum + row.byShift[item.id].agency, 0)
-        const total = Math.max(regular + agency, 1)
-        return (
-          <div className="hours-bar-row" key={item.id}>
-            <span>{item.label.replace(' Shift', '')}</span>
-            <div className="hours-bar-track" title={`${formatHours(regular)} regular / ${formatHours(agency)} agency`}>
-              <div className="hours-bar-regular" style={{ width: `${(regular / total) * 100}%` }} />
-              <div className="hours-bar-agency" style={{ width: `${(agency / total) * 100}%` }} />
-            </div>
-            <small className="tabular">
-              {formatHours(regular)}/{formatHours(agency)}
-            </small>
-          </div>
-        )
-      })}
-      <p className="hours-legend">
-        <span className="legend-regular">Regular</span>
-        <span className="legend-agency">Agency</span>
-      </p>
-    </div>
-  )
-}

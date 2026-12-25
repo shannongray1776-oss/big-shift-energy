@@ -155,12 +155,12 @@ export default function LandingPage() {
       <main id="main">
         <section className="hero">
           <div className="wrap">
-            <p className="eyebrow">For SNF Administrators, DONs, ADONs, and Schedulers</p>
-            <h1>5:45 AM. Someone called off. The floor still has to hold.</h1>
+            <p className="eyebrow">Built by an ADON for the floor</p>
+            <h1>Built by an ADON with a brain too smart for her own good — and zero patience left for 2 AM scheduling chaos.</h1>
             <p className="hero-copy">
-              You already know this morning: crossed-out names, unpaired half-shifts, and PPD math in your head while
-              the phone is still ringing. Big Shift Energy is the live House RN board, state-ratio check, and Zones
-              sheet — before survey walks in.
+              No tech bros. No clipboard consultants. Just a nursing leader who had to think outside the box to survive a
+              93-bed facility, got sick of drowning in scheduling errors and endless group texts, and built the exact
+              command center she wished existed.
             </p>
             <div className="hero-actions">
               <Link className="btn btn-primary" to="/demo">
@@ -176,23 +176,73 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="proof-band" aria-label="What the live board proves">
-          <div className="wrap proof-strip proof-strip-4">
-            <div>
-              <strong>PA §211.12 + 3.20 PPD</strong>
-              <span>Live per-shift ratio badges and the 3.20 PPD check sit on the board.</span>
+        <section className="landing-reel-section" aria-label="Landing reel">
+          <div className="wrap">
+            <figure className="landing-reel-card">
+              <video
+                controls
+                playsInline
+                preload="metadata"
+                src="/bse-landing-reel.mp4"
+                data-testid="landing-reel"
+              />
+              <figcaption>28 seconds. Real facility receipts. Zero sales pitch.</figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section className="landing-story" aria-label="The real story">
+          <div className="wrap">
+            <p className="eyebrow">The real story</p>
+            <h2>No sugarcoating.</h2>
+            <div className="story-grid">
+              <article>
+                <p>
+                  Let&apos;s be honest about what I actually carry: running clinical, infection control, wounds, staff
+                  development, unit management, clearing deficiencies mid-transition with no DON — and still throwing on
+                  scrubs to work the floor myself on evenings and weekends every time the building is short.
+                </p>
+              </article>
+              <article>
+                <p>
+                  Where did I finally snap? Time management and scheduling errors. Trying to hold 1st, 2nd, and 3rd shift
+                  together with paper sheets, clunky spreadsheets, and a phone that never shuts up. One missed half-shift,
+                  one overlooked 17-hour Night LPN gap, one unlogged call-off, or a ratio drop you don&apos;t catch until
+                  state is practically pulling into the lot — and your entire week is on fire. It wasn&apos;t a &quot;work
+                  harder&quot; problem. The tools were garbage.
+                </p>
+              </article>
+              <article>
+                <p>
+                  So I thought outside the box to survive. Instead of paying $800 a month for bloated corporate software
+                  designed by people who have never begged for a Sunday 2–10 pickup, I built Big Shift Energy for my own
+                  building first — and battle-tested it on real shifts.
+                </p>
+              </article>
             </div>
-            <div>
-              <strong>Full-month Open Shifts</strong>
-              <span>Monthly Calendar totals RN, LPN, and CNA holes for every day.</span>
-            </div>
-            <div>
-              <strong>One-tap request approvals</strong>
-              <span>Approve a pickup, swap, or extra shift and the live grid updates.</span>
-            </div>
-            <div>
-              <strong>Urgent Need + agencies</strong>
-              <span>Internal Urgent Need alerts, then AllShifts and Eshyft for leftover holes.</span>
+          </div>
+        </section>
+
+        <section className="proof-band" aria-label="The receipts">
+          <div className="wrap">
+            <p className="eyebrow">The receipts</p>
+            <div className="proof-strip proof-strip-4">
+              <div>
+                <strong>Live state ratios &amp; 3.20 PPD math</strong>
+                <span>Catch drops before state walks through the door.</span>
+              </div>
+              <div>
+                <strong>Rapid-fire shift approvals</strong>
+                <span>Clear pending requests in seconds and watch them land straight on the live schedule.</span>
+              </div>
+              <div>
+                <strong>One-tap chaos control</strong>
+                <span>Call Off, NCNS, Switch Role, separate In-House vs. Agency sign-up, and printable HR PTO forms.</span>
+              </div>
+              <div>
+                <strong>Zero 45-minute sales calls</strong>
+                <span>I hate talking on the phone too, so test the live demo yourself or spin up your building in 5 minutes.</span>
+              </div>
             </div>
           </div>
         </section>
@@ -347,11 +397,11 @@ export default function LandingPage() {
         <section className="section contact-compact" id="contact">
           <div className="wrap">
             <p className="eyebrow">Walkthrough</p>
-            <h2>Tell us about the building. We will keep it practical.</h2>
+            <h2>Skip the 45-minute sales call.</h2>
             <div className="contact-grid">
               <p className="section-lead">
-                Founding Pilot: 90 days free, then $150/month for life. Share your role, facility, and work email. We
-                will reach out within one business day.
+                Test the live demo, or leave your role, facility, and work email if you want a short setup note. Founding
+                Pilot: 90 days free, then $150/month for life.
               </p>
               <LeadCaptureForm idPrefix="contact" variant="page" defaultInterest={DEFAULT_LEAD_INTEREST} />
             </div>

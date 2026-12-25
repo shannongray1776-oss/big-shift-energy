@@ -205,7 +205,7 @@ function NeedMenu({ slot, actions }: { slot: NeedSlot; actions: StaffingActions 
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >
-          Need ▾
+          Actions ▾
         </button>
         {open ? (
           <div className="menu-pop" role="menu">
@@ -327,6 +327,7 @@ export default function ThreeShiftBoard({
   actions,
   compact = false,
   paByShift,
+  focusShift = false,
 }: {
   boards: ShiftBoard[]
   mobileShift: ShiftId
@@ -334,36 +335,42 @@ export default function ThreeShiftBoard({
   actions: StaffingActions
   compact?: boolean
   paByShift?: Record<ShiftId, PaShiftCompliance>
+  focusShift?: boolean
 }) {
+  const visibleBoards = focusShift ? boards.filter((board) => board.shift === mobileShift) : boards
   return (
-    <div className={`shift-board${compact ? ' is-compact' : ''}`}>
+    <div className={`shift-board${compact ? ' is-compact' : ''}${focusShift ? ' is-focus' : ''}`} data-testid="daily-schedule">
       {compact ? null : (
-        <div className="shift-switch" role="tablist" aria-label="Shift">
-          {SHIFTS.map((item) => (
-            <button
-              key={item.id}
-              className={`text-tab${mobileShift === item.id ? ' active' : ''}`}
-              type="button"
-              onClick={() => onMobileShift(item.id)}
-            >
-              {item.short}
-            </button>
-          ))}
+        <div className={`shift-switch${focusShift ? ' shift-seg' : ''}`} role="tablist" aria-label="Shift">
+          {SHIFTS.map((item) => {
+            const board = boards.find((entry) => entry.shift === item.id)
+            return (
+              <button
+                key={item.id}
+                className={`${focusShift ? '' : 'text-tab'}${mobileShift === item.id ? ' active' : ''}`}
+                type="button"
+                onClick={() => onMobileShift(item.id)}
+              >
+                {focusShift ? <i className={`cov-dot${board?.header.short ? ' gap' : ''}`} /> : null}
+                {focusShift ? `${item.id === '3' ? 'Night' : item.label} ${item.hours}` : item.short}
+              </button>
+            )
+          })}
         </div>
       )}
       <div className="shift-columns">
-        {boards.map((board) => {
+        {visibleBoards.map((board) => {
           const meta = SHIFTS.find((item) => item.id === board.shift) ?? SHIFTS[0]
           const pa = paByShift?.[board.shift]
           return (
             <article
               key={board.shift}
-              className={`shift-column${mobileShift === board.shift ? ' is-mobile-active' : ''}`}
+              className={`shift-column${mobileShift === board.shift || focusShift ? ' is-mobile-active' : ''}`}
             >
-              <header className="shift-column-head">
+              <header className="shift-column-head shift-summary-card">
                 <div>
                   <h3>{meta.short}</h3>
-                  <p className="tabular">{board.header.summary}</p>
+                  <p className="tabular shift-summary-copy">{board.header.summary}</p>
                   {pa ? <PaShiftBadge compliance={pa} /> : null}
                 </div>
                 <span className={`status-dot${board.header.short ? ' short' : ' ok'}`} title={board.header.short ? 'Short' : 'Covered'} />
