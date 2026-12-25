@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import AgencyCalculator from '../components/AgencyCalculator'
 import BrandMark from '../components/BrandMark'
@@ -14,11 +14,11 @@ import {
 } from '../lib/leads'
 
 const TABS = [
-  { id: 'board', title: 'Live Board', short: 'Board', hint: 'Who is on which unit', icon: '▦' },
-  { id: 'features', title: 'What It Does', short: 'Features', hint: 'Floor jobs, no fluff', icon: '✦' },
-  { id: 'calculator', title: 'Agency Savings', short: 'Savings', hint: 'Two shifts, real math', icon: '$' },
+  { id: 'story', title: 'My Story', short: 'Story', hint: 'ADON, 93 beds', icon: '✎' },
+  { id: 'problems', title: 'The Problems', short: 'Problems', hint: 'What broke the week', icon: '!' },
+  { id: 'solutions', title: 'Solutions', short: 'Fixes', hint: 'Dummy-proof floor jobs', icon: '✦' },
+  { id: 'benefits', title: 'Benefits', short: 'Wins', hint: 'When you use it right', icon: '✓' },
   { id: 'pricing', title: 'Pricing', short: 'Pricing', hint: 'Hallway-simple numbers', icon: '#' },
-  { id: 'faq', title: 'FAQ', short: 'FAQ', hint: 'Straight answers', icon: '?' },
 ] as const
 
 type LandingTab = (typeof TABS)[number]['id']
@@ -123,20 +123,51 @@ function isLandingTab(value: string): value is LandingTab {
   return TABS.some((tab) => tab.id === value)
 }
 
-function tabFromHash(fallback: LandingTab = 'board'): LandingTab {
+function tabFromHash(fallback: LandingTab = 'story'): LandingTab {
   const hash = window.location.hash.replace('#', '')
   return isLandingTab(hash) ? hash : fallback
 }
 
+function ExpandBlock({
+  summary,
+  openLabel,
+  closeLabel = 'Show less',
+  testId,
+  children,
+}: {
+  summary: string
+  openLabel: string
+  closeLabel?: string
+  testId: string
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="landing-expand">
+      <p className="section-lead">{summary}</p>
+      <button
+        type="button"
+        className="see-more"
+        data-testid={testId}
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? closeLabel : openLabel}
+      </button>
+      {open ? <div className="landing-expand-body">{children}</div> : null}
+    </div>
+  )
+}
+
 export default function LandingPage() {
   const [leadInterest, setLeadInterest] = useState<LeadInterest | null>(null)
-  const [tab, setTab] = useState<LandingTab>(() => (typeof window === 'undefined' ? 'board' : tabFromHash()))
+  const [tab, setTab] = useState<LandingTab>(() => (typeof window === 'undefined' ? 'story' : tabFromHash()))
 
   useEffect(() => {
     const syncTab = () => {
       const hash = window.location.hash.replace('#', '')
       if (isLandingTab(hash)) setTab(hash)
-      else if (!hash) setTab('board')
+      else if (!hash) setTab('story')
     }
     syncTab()
     window.addEventListener('hashchange', syncTab)
@@ -229,81 +260,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="landing-story" aria-labelledby="story-heading" data-testid="landing-story">
-          <div className="wrap">
-            <p className="eyebrow">My story</p>
-            <h2 id="story-heading">ADON, 93 beds, and a building that would not staff itself.</h2>
-            <p className="section-lead">
-              Clinical, infection control, wounds, staff development, unit management, clearing deficiencies mid-transition
-              with no DON — and still throwing on scrubs for short evening and weekend shifts. I had to think outside the
-              box to survive.
-            </p>
-            <div className="story-grid story-grid-1">
-              <article>
-                <h3>What I actually carried</h3>
-                <p>
-                  No clipboard consultants. No spare DON in the wings. Just the floor, the survey binder, and a schedule
-                  that kept inventing new ways to be wrong. I built Big Shift Energy for my own building first, then
-                  battle-tested it on real shifts.
-                </p>
-              </article>
-            </div>
-          </div>
-        </section>
-
-        <section className="landing-problems" aria-labelledby="problems-heading" data-testid="landing-problems">
-          <div className="wrap">
-            <p className="eyebrow">The problems</p>
-            <h2 id="problems-heading">The problems I was drowning in.</h2>
-            <p className="section-lead">
-              Honest pain, not a slogan. Time management, scheduling errors, and a phone that never learned office hours.
-            </p>
-            <div className="problem-grid">
-              {PROBLEMS.map((item) => (
-                <article className="problem-card" key={item.title}>
-                  <h3>{item.title}</h3>
-                  <p>{item.body}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="landing-solutions" aria-labelledby="solutions-heading" data-testid="landing-solutions">
-          <div className="wrap">
-            <p className="eyebrow">Dummy-proof solutions</p>
-            <h2 id="solutions-heading">Built so the floor can actually run it.</h2>
-            <p className="section-lead">
-              Each card is the job, the tap, and why it stays dummy-proof when you use it as built.
-            </p>
-            <div className="feature-grid solution-grid">
-              {FEATURES.map((feature, index) => (
-                <article className="feature-card" key={feature.title}>
-                  <p className="feature-index">0{index + 1}</p>
-                  <h3>{feature.title}</h3>
-                  <p>{feature.body}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="landing-benefits proof-band" aria-labelledby="benefits-heading" data-testid="landing-benefits">
-          <div className="wrap">
-            <p className="eyebrow">The full benefits</p>
-            <h2 id="benefits-heading">When you actually use it right.</h2>
-            <p className="section-lead">No hype reel required. Just fewer fires and a quieter phone.</p>
-            <div className="benefit-grid">
-              {BENEFITS.map((item) => (
-                <article className="benefit-card" key={item.title}>
-                  <h3>{item.title}</h3>
-                  <p>{item.body}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
         <section className="tile-nav-section" aria-label="Jump to a section">
           <div className="wrap">
             <div className="nav-tiles" role="tablist" aria-label="Landing sections">
@@ -332,46 +288,105 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {tab === 'board' ? (
-          <section className="section landing-panel" id="board" role="tabpanel" aria-labelledby="tab-board">
+        {tab === 'story' ? (
+          <section className="section landing-panel" id="story" role="tabpanel" aria-labelledby="tab-story" data-testid="landing-story">
             <div className="wrap">
-              <p className="eyebrow">Live Board</p>
-              <h2>One look. Three shifts. No guessing.</h2>
-              <p className="section-lead">
-                Sample day at Oakridge Meadows. House RN, both floors, paired halves, live PA ratio badges, and the 3.20
-                PPD check. A NEED shows only when a building minimum is actually missed.
-              </p>
-              <ProductPreview />
-            </div>
-          </section>
-        ) : null}
-
-        {tab === 'features' ? (
-          <section className="section landing-panel" id="features" role="tabpanel" aria-labelledby="tab-features">
-            <div className="wrap">
-              <p className="eyebrow">What it does</p>
-              <h2>Dummy-proof, if you use it as built.</h2>
-              <p className="section-lead">
-                Daily Schedule, live ratios, approvals and alerts, invite lanes, and Team Chat — the same jobs as the
-                cards above, ready to tap through.
-              </p>
-              <div className="feature-grid">
-                {FEATURES.map((feature, index) => (
-                  <article className="feature-card" key={feature.title}>
-                    <p className="feature-index">0{index + 1}</p>
-                    <h3>{feature.title}</h3>
-                    <p>{feature.body}</p>
+              <p className="eyebrow">My story</p>
+              <h2>ADON, 93 beds, and a building that would not staff itself.</h2>
+              <ExpandBlock
+                summary="Clinical, infection control, wounds, staff development, unit management, and short evening shifts — I had to think outside the box to survive."
+                openLabel="Read full story"
+                testId="expand-story"
+              >
+                <div className="story-grid story-grid-1">
+                  <article>
+                    <h3>What I actually carried</h3>
+                    <p>
+                      Clearing deficiencies mid-transition with no DON, then throwing on scrubs for short evening and
+                      weekend shifts. No clipboard consultants. No spare DON in the wings. I built Big Shift Energy for my
+                      own building first, then battle-tested it on real shifts.
+                    </p>
                   </article>
-                ))}
-              </div>
+                </div>
+              </ExpandBlock>
             </div>
           </section>
         ) : null}
 
-        {tab === 'calculator' ? (
-          <section className="section landing-panel calculator-section" id="calculator" role="tabpanel" aria-labelledby="tab-calculator">
+        {tab === 'problems' ? (
+          <section className="section landing-panel" id="problems" role="tabpanel" aria-labelledby="tab-problems" data-testid="landing-problems">
             <div className="wrap">
-              <AgencyCalculator />
+              <p className="eyebrow">The problems</p>
+              <h2>The problems I was drowning in.</h2>
+              <ExpandBlock
+                summary="Time management, scheduling errors, missed half-shifts, and a phone that never learned office hours."
+                openLabel="See details"
+                testId="expand-problems"
+              >
+                <div className="problem-grid">
+                  {PROBLEMS.map((item) => (
+                    <article className="problem-card" key={item.title}>
+                      <h3>{item.title}</h3>
+                      <p>{item.body}</p>
+                    </article>
+                  ))}
+                </div>
+              </ExpandBlock>
+            </div>
+          </section>
+        ) : null}
+
+        {tab === 'solutions' ? (
+          <section className="section landing-panel" id="solutions" role="tabpanel" aria-labelledby="tab-solutions" data-testid="landing-solutions">
+            <div className="wrap">
+              <p className="eyebrow">Dummy-proof solutions</p>
+              <h2>Built so the floor can actually run it.</h2>
+              <ExpandBlock
+                summary="Daily Schedule, live ratios, approvals and alerts, invite lanes, and Team Chat — dummy-proof when used as built."
+                openLabel="Expand"
+                testId="expand-solutions"
+              >
+                <div className="feature-grid solution-grid">
+                  {FEATURES.map((feature, index) => (
+                    <article className="feature-card" key={feature.title}>
+                      <p className="feature-index">0{index + 1}</p>
+                      <h3>{feature.title}</h3>
+                      <p>{feature.body}</p>
+                    </article>
+                  ))}
+                </div>
+                <div className="landing-board-preview">
+                  <p className="eyebrow">Live Board</p>
+                  <h3>One look. Three shifts. No guessing.</h3>
+                  <ProductPreview />
+                </div>
+              </ExpandBlock>
+            </div>
+          </section>
+        ) : null}
+
+        {tab === 'benefits' ? (
+          <section className="section landing-panel" id="benefits" role="tabpanel" aria-labelledby="tab-benefits" data-testid="landing-benefits">
+            <div className="wrap">
+              <p className="eyebrow">The full benefits</p>
+              <h2>When you actually use it right.</h2>
+              <ExpandBlock
+                summary="Fewer scheduling errors, hours back every week, faster fills, and cleaner survey readiness."
+                openLabel="See details"
+                testId="expand-benefits"
+              >
+                <div className="benefit-grid">
+                  {BENEFITS.map((item) => (
+                    <article className="benefit-card" key={item.title}>
+                      <h3>{item.title}</h3>
+                      <p>{item.body}</p>
+                    </article>
+                  ))}
+                </div>
+                <div className="landing-board-preview">
+                  <AgencyCalculator />
+                </div>
+              </ExpandBlock>
             </div>
           </section>
         ) : null}
@@ -381,7 +396,11 @@ export default function LandingPage() {
             <div className="wrap">
               <p className="eyebrow">Pricing</p>
               <h2>Simple enough to explain in a hallway.</h2>
-              <p className="section-lead">Founding Pilot, Launch Plan ramp, or a lifetime multi-building discount.</p>
+              <ExpandBlock
+                summary="Founding Pilot, Launch Plan ramp, or a lifetime multi-building discount."
+                openLabel="See details"
+                testId="expand-pricing"
+              >
               <div className="price-grid">
                 <article className="price-card featured">
                   <p className="spotlight-badge">Only 5 Founding Spots — Free for 90 Days</p>
@@ -430,15 +449,6 @@ export default function LandingPage() {
                   </button>
                 </article>
               </div>
-            </div>
-          </section>
-        ) : null}
-
-        {tab === 'faq' ? (
-          <section className="section landing-panel" id="faq" role="tabpanel" aria-labelledby="tab-faq">
-            <div className="wrap">
-              <p className="eyebrow">FAQ</p>
-              <h2>Straight answers. Then we can talk.</h2>
               <div className="faq-list">
                 {FAQS.map((item) => (
                   <article className="faq-item" key={item.q}>
@@ -447,6 +457,7 @@ export default function LandingPage() {
                   </article>
                 ))}
               </div>
+              </ExpandBlock>
             </div>
           </section>
         ) : null}
@@ -455,13 +466,19 @@ export default function LandingPage() {
           <div className="wrap">
             <p className="eyebrow">Walkthrough</p>
             <h2>Skip the 45-minute sales call.</h2>
-            <div className="contact-grid">
-              <p className="section-lead">
-                Test the live demo, or leave your role, facility, and work email if you want a short setup note. Founding
-                Pilot: 90 days free, then $150/month for life.
-              </p>
-              <LeadCaptureForm idPrefix="contact" variant="page" defaultInterest={DEFAULT_LEAD_INTEREST} />
-            </div>
+            <ExpandBlock
+              summary="Test the live demo, or leave a short setup note. I hate talking on the phone too."
+              openLabel="Expand"
+              testId="expand-contact"
+            >
+              <div className="contact-grid">
+                <p className="section-lead">
+                  Leave your role, facility, and work email if you want a short setup note. Founding Pilot: 90 days free,
+                  then $150/month for life.
+                </p>
+                <LeadCaptureForm idPrefix="contact" variant="page" defaultInterest={DEFAULT_LEAD_INTEREST} />
+              </div>
+            </ExpandBlock>
           </div>
         </section>
       </main>

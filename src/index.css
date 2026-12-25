@@ -3995,6 +3995,33 @@ textarea:focus-visible,
   text-align: center;
 }
 
+.landing-expand {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.landing-expand .see-more {
+  min-height: 36px;
+  padding: 0 14px;
+}
+
+.landing-expand-body {
+  width: 100%;
+  display: grid;
+  gap: 14px;
+}
+
+.landing-board-preview {
+  display: grid;
+  gap: 8px;
+}
+
+.landing-board-preview h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
 .landing-story,
 .landing-problems,
 .landing-solutions,

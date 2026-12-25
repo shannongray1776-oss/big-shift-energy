@@ -4,7 +4,7 @@ Sales website and interactive white-label demo for Big Shift Energy, a floor-sta
 
 ## What is included
 
-- `/` — sales landing page with a short hero, the 28-second reel, Story → Problems → dummy-proof solutions → benefits, square section tiles, tabbed Live Board / Features / Agency Savings / Pricing / FAQ, and a walkthrough lead form
+- `/` — sales landing page with a short hero, the 28-second reel, and square tiles for My Story, Problems, Solutions, Benefits, and Pricing. Each tab shows a 1–2 line summary with a navy-and-gold expand button for the full breakdown.
 - `/onboarding` — self-serve facility setup: plan, PA ratios and floor minimums, master schedule upload or ready-made template, in-house and agency join codes, and a printable in-house QR flyer
 - `/join` — in-house staff sign-up with `STAFF_JOIN_CODE`
 - `/join/agency` — agency staff sign-up with a distinct `AGENCY_JOIN_CODE`
