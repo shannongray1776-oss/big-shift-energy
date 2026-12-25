@@ -7,7 +7,7 @@ export default function BrandMark({ size = 27, title = 'Big Shift Energy' }: Bra
   return (
     <img
       className="brand-mark"
-      src="/brand/obsidian-neon-icon.png"
+      src="/brand/bse-icon.png?v=3"
       width={size}
       height={size}
       alt={title}
