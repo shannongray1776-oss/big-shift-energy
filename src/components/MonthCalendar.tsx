@@ -38,7 +38,7 @@ export default function MonthCalendar({
     <div className="month-calendar">
       <div className="month-calendar-head">
         <strong>{title}</strong>
-        <span className="muted">Open shifts by day</span>
+        <span className="muted">Live open shifts by day</span>
       </div>
       <div className="month-grid" role="grid" aria-label={title}>
         {WEEKDAYS.map((label, index) => (

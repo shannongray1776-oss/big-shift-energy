@@ -6,7 +6,16 @@ export type StaffKind = 'regular' | 'agency'
 export type ShiftLength = 1 | 0.5
 export type ShiftWindow = 'full' | 'early' | 'late'
 export type CoverageTag = 'Regular' | 'Float' | 'PRN' | 'Agency'
-export type DemoTab = 'board' | 'calendar' | 'dashboard' | 'calloffs' | 'chat' | 'pto' | 'accounts'
+export type DemoTab =
+  | 'board'
+  | 'calendar'
+  | 'dashboard'
+  | 'calloffs'
+  | 'chat'
+  | 'pto'
+  | 'accounts'
+  | 'requests'
+  | 'announcements'
 export type FloorFilter = 'all' | Floor
 export type CensusScope = 'day' | 'following'
 export type AbsenceKind = 'calloff' | 'ncns'

@@ -365,6 +365,7 @@ export function saveDemoState(state: DemoState): void {
 export function clearDemoState(): void {
   localStorage.removeItem(DEMO_STORAGE_KEY)
   localStorage.removeItem(CHAT_STORAGE_KEY)
+  localStorage.removeItem('bse-demo-announcements-v1')
 }
 
 export function loadChatMessages(): ChatMessage[] {

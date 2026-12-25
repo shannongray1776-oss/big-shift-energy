@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest'
+import { createSeedState } from '../src/data/sample'
+import { complianceTrendForDate, weekStartSunday } from '../src/lib/complianceTrend'
+import { countMonthNeeds, datesInMonth, DEMO_MONTH } from '../src/lib/masterSchedule'
+import {
+  previewBannerText,
+  previewHidesPto,
+  previewIsReadOnly,
+  previewViewForStaff,
+  staffDirectoryFromAssignments,
+} from '../src/lib/preview'
+import { buildDayBoards } from '../src/lib/staffing'
+import type { Assignment } from '../src/lib/types'
+
+function fillNeed(assignments: Assignment[], date: string): Assignment[] {
+  const slot = buildDayBoards(assignments, date).flatMap((board) => board.needs)[0]
+  if (!slot) throw new Error(`No NEED slot on ${date}`)
+  const filled: Assignment = {
+    id: `asg-test-fill-${date}`,
+    name: 'Test Fill Nurse',
+    role: slot.role,
+    zone: slot.zone,
+    shift: slot.shift,
+    date,
+    length: slot.window === 'full' ? 1 : 0.5,
+    kind: 'regular',
+    window: slot.window,
+    calledOff: false,
+    ncns: false,
+    canceled: false,
+  }
+  return [...assignments, filled]
+}
+
+describe('live monthly open-shift recomputation', () => {
+  it('drops the month total and that day badge as soon as a NEED is filled', () => {
+    const seed = createSeedState()
+    const dates = datesInMonth(DEMO_MONTH)
+    const before = countMonthNeeds(seed.assignments, dates, seed.censusByDate)
+    const date = dates.find((iso) => (before.byDate[iso] ?? 0) > 0)
+    expect(date).toBeTruthy()
+    const dayBefore = before.byDate[date!]
+    const filled = fillNeed(seed.assignments, date!)
+    const after = countMonthNeeds(filled, dates, seed.censusByDate)
+    expect(after.byDate[date!]).toBe(dayBefore - 1)
+    expect(after.total).toBe(before.total - 1)
+  })
+})
+
+describe('week-over-week compliance trend', () => {
+  it('scores Sunday-Saturday weeks from live PA ratios and 3.20 PPD', () => {
+    const seed = createSeedState()
+    expect(weekStartSunday('2026-12-24')).toBe('2026-12-20')
+    const trend = complianceTrendForDate(seed.assignments, '2026-12-24', seed.censusByDate, seed.extraHours)
+    expect(trend.current.start).toBe('2026-12-20')
+    expect(trend.prior.start).toBe('2026-12-13')
+    expect(trend.hasCurrent).toBe(true)
+    expect(trend.hasPrior).toBe(true)
+    expect(trend.delta).toBe((trend.current.pct ?? 0) - (trend.prior.pct ?? 0))
+    expect(trend.subline).toMatch(/This week \d+% · Last week \d+%/)
+  })
+
+  it('shows no prior-week baseline when last week has no loaded days', () => {
+    const seed = createSeedState()
+    const trend = complianceTrendForDate(seed.assignments, '2026-12-03', seed.censusByDate, seed.extraHours)
+    expect(trend.hasPrior).toBe(false)
+    expect(trend.label).toBe('No prior-week baseline yet')
+    expect(trend.delta).toBeNull()
+  })
+})
+
+describe('preview as staff', () => {
+  it('is read-only, keeps agency PTO hidden, and labels the banner', () => {
+    const seed = createSeedState()
+    const directory = staffDirectoryFromAssignments(seed.assignments)
+    const inHouse = directory.find((item) => !item.agency)
+    const agency = directory.find((item) => item.agency)
+    expect(inHouse).toBeTruthy()
+    expect(agency).toBeTruthy()
+    expect(previewViewForStaff(inHouse!)).toBe('inhouse')
+    expect(previewViewForStaff(agency!)).toBe('agency')
+    expect(previewHidesPto(inHouse)).toBe(false)
+    expect(previewHidesPto(agency)).toBe(true)
+    expect(previewIsReadOnly({ active: true, staff: inHouse!, adminView: 'admin' })).toBe(true)
+    expect(previewBannerText(inHouse!)).toBe(`Previewing as ${inHouse!.name} (${inHouse!.role}) · Exit Preview`)
+  })
+})

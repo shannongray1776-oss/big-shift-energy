@@ -11,6 +11,7 @@ export default function PtoPanel({
   onApprove,
   onDecline,
   onPrint,
+  readOnly = false,
 }: {
   requests: PtoRequest[]
   view: DemoView
@@ -28,85 +29,92 @@ export default function PtoPanel({
   onApprove: (request: PtoRequest) => void
   onDecline: (request: PtoRequest) => void
   onPrint: (request: PtoRequest) => void
+  readOnly?: boolean
 }) {
-  const canReview = view === 'admin' || view === 'supervisor'
-  const canSubmit = view === 'inhouse' || view === 'admin' || view === 'supervisor'
+  const [pane, setPane] = useState<'pending' | 'history'>('pending')
+  const canReview = !readOnly && (view === 'admin' || view === 'supervisor')
+  const canSubmit = !readOnly && (view === 'inhouse' || view === 'admin' || view === 'supervisor')
   const pending = pendingPtoRequests(requests)
-  const approved = requests.filter((item) => item.status === 'approved')
-  const declined = requests.filter((item) => item.status === 'declined')
+  const history = requests.filter((item) => item.status !== 'pending')
 
   return (
-    <section className="panel pto-panel" data-testid="pto-panel">
+    <section className="panel pto-panel request-split" data-testid="pto-panel">
       <div className="preview-top">
         <div>
-          <h3>PTO</h3>
+          <h3>PTO Requests</h3>
           <p className="muted">
             In-house time off uses two request types only: PTO and Unpaid Time Off. Approving a request updates the live
             Daily Schedule, PA ratios, monthly open shifts, and live PPD.
           </p>
         </div>
+        <div className="seg-pills">
+          <button type="button" className={pane === 'pending' ? 'active' : ''} onClick={() => setPane('pending')}>
+            Pending {pending.length || ''}
+          </button>
+          <button type="button" className={pane === 'history' ? 'active' : ''} onClick={() => setPane('history')}>
+            History
+          </button>
+        </div>
       </div>
 
       {canSubmit ? <PtoRequestForm defaultDate={defaultDate} onSubmit={onSubmit} /> : null}
 
-      <h4 className="pto-section-title">Pending requests</h4>
-      {pending.length === 0 ? <p className="muted">No pending PTO requests.</p> : null}
-      <div className="pto-list">
-        {pending.map((request) => (
-          <article className="pto-card" key={request.id} data-testid="pto-pending-card">
-            <PtoCardBody request={request} />
-            {canReview ? (
-              <div className="request-actions">
-                <button
-                  className="btn btn-primary btn-small"
-                  type="button"
-                  data-testid="approve-pto"
-                  onClick={() => onApprove(request)}
-                >
-                  Approve
-                </button>
-                <button className="btn btn-ghost btn-small" type="button" onClick={() => onDecline(request)}>
-                  Decline
-                </button>
-              </div>
-            ) : (
-              <span className="status-tag">Pending</span>
-            )}
-          </article>
-        ))}
-      </div>
-
-      <h4 className="pto-section-title">Approved</h4>
-      {approved.length === 0 ? <p className="muted">No approved time-off requests yet.</p> : null}
-      <div className="pto-list">
-        {approved.map((request) => (
-          <article className="pto-card" key={request.id} data-testid="pto-approved-card">
-            <PtoCardBody request={request} />
-            <button
-              className="btn btn-navy btn-small"
-              type="button"
-              data-testid="print-pto-form"
-              onClick={() => onPrint(request)}
-            >
-              Print / PDF Approval Form
-            </button>
-          </article>
-        ))}
-      </div>
-
-      {declined.length > 0 ? (
+      {pane === 'pending' ? (
         <>
-          <h4 className="pto-section-title">Declined</h4>
+          {pending.length === 0 ? <p className="muted">No pending PTO requests.</p> : null}
           <div className="pto-list">
-            {declined.map((request) => (
-              <article className="pto-card" key={request.id}>
+            {pending.map((request) => (
+              <article className="pto-card" key={request.id} data-testid="pto-pending-card">
                 <PtoCardBody request={request} />
-                <span className="status-tag">Declined</span>
+                {canReview ? (
+                  <div className="request-actions">
+                    <button
+                      className="btn btn-primary btn-small"
+                      type="button"
+                      data-testid="approve-pto"
+                      onClick={() => onApprove(request)}
+                    >
+                      Approve
+                    </button>
+                    <button className="btn btn-ghost btn-small" type="button" onClick={() => onDecline(request)}>
+                      Decline
+                    </button>
+                  </div>
+                ) : (
+                  <span className="status-tag">Pending</span>
+                )}
               </article>
             ))}
           </div>
         </>
-      ) : null}
+      ) : (
+        <>
+          {history.length === 0 ? <p className="muted">No reviewed time-off requests yet.</p> : null}
+          <div className="pto-list">
+            {history.map((request) => (
+              <article
+                className="pto-card"
+                key={request.id}
+                data-testid={request.status === 'approved' ? 'pto-approved-card' : 'pto-declined-card'}
+              >
+                <PtoCardBody request={request} />
+                {request.status === 'approved' ? (
+                  <button
+                    className="btn btn-navy btn-small"
+                    type="button"
+                    data-testid="print-pto-form"
+                    onClick={() => onPrint(request)}
+                  >
+                    Print / PDF Approval Form
+                  </button>
+                ) : (
+                  <span className="status-tag">Declined</span>
+                )}
+              </article>
+            ))}
+          </div>
+        </>
+      )}
     </section>
   )
 }
