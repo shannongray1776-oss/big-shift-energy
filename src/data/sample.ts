@@ -444,6 +444,9 @@ export function clearDemoState(): void {
   localStorage.removeItem(CHAT_STORAGE_KEY)
   localStorage.removeItem(CHAT_SEEN_KEY)
   localStorage.removeItem('bse-demo-announcements-v1')
+  localStorage.removeItem('bse-demo-email-alerts-v1')
+  localStorage.removeItem('bse-demo-email-log-v1')
+  localStorage.removeItem('bse-join-codes-v1')
 }
 
 export function loadChatMessages(): ChatMessage[] {

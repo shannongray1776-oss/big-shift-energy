@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { PaShiftBadge } from './PaRatioBadge'
+import { CANCELED_BADGE, canceledRowClass, restoreActionLabel } from '../lib/canceledStaff'
 import { isOffDuty, SHIFTS } from '../lib/staffing'
 import type { PaShiftCompliance } from '../lib/paRatios'
 import type { AgencyName, Assignment, BoardRow, NeedSlot, RoleBlock, ShiftBoard, ShiftId, ZoneBlock } from '../lib/types'
@@ -20,7 +21,7 @@ export interface StaffingActions {
 }
 
 function statusTag(person: Assignment, hidePto = false): string | null {
-  if (person.canceled) return 'Canceled'
+  if (person.canceled) return CANCELED_BADGE
   if (person.ncns) return 'NCNS'
   if (person.calledOff) return 'Call-Off'
   if (person.pto) return hidePto ? 'Off' : person.ptoKind === 'Unpaid Time Off' ? 'Unpaid' : 'PTO'
@@ -66,7 +67,7 @@ function StaffMenu({ person, actions }: { person: Assignment; actions: StaffingA
                 actions.onRestore(person)
               }}
             >
-              Restore
+              {restoreActionLabel(person)}
             </button>
           ) : (
             <>
@@ -147,21 +148,41 @@ function StaffTableRow({ row, actions }: { row: BoardRow; actions: StaffingActio
   if (!person) return null
   const tag = statusTag(person, actions.hidePto)
   const inactive = isOffDuty(person)
+  const canceled = Boolean(person.canceled)
+  const tagClass = canceled ? 'tag-canceled' : `tag-${(tag ?? '').toLowerCase().replace(/[^a-z]/g, '')}`
   return (
-    <tr className={`grid-row${person.length === 0.5 ? ' half' : ''}${inactive ? ' is-inactive' : ''}${person.kind === 'agency' ? ' agency' : ''}`}>
+    <tr
+      className={`grid-row${person.length === 0.5 ? ' half' : ''}${inactive ? ' is-inactive' : ''}${canceledRowClass(person)}${person.kind === 'agency' ? ' agency' : ''}`}
+      data-testid={canceled ? 'canceled-staff-row' : undefined}
+      data-status={canceled ? 'canceled' : undefined}
+    >
       <td className="col-name">
         <span className="staff-name">{person.name}</span>
-        {tag ? <span className={`status-tag staff-inline-tag tag-${tag.toLowerCase().replace(/[^a-z]/g, '')}`}>{tag}</span> : null}
+        {tag ? <span className={`status-tag staff-inline-tag ${tagClass}`}>{tag}</span> : null}
       </td>
       <td className="col-role">
         <span className={`role-badge role-${person.role.toLowerCase()}`}>{person.role}</span>
       </td>
       <td className="col-hours tabular">{row.timeLabel}</td>
       <td className="col-tag">
-        {tag ? <span className={`status-tag tag-${tag.toLowerCase().replace(/[^a-z]/g, '')}`}>{tag}</span> : null}
+        {tag ? <span className={`status-tag ${tagClass}`}>{tag}</span> : null}
       </td>
       <td className="col-actions">
-        {actions.readOnly ? null : <StaffMenu person={person} actions={actions} />}
+        {actions.readOnly ? null : (
+          <>
+            {canceled ? (
+              <button
+                className="undo-cancel-btn"
+                type="button"
+                data-testid="undo-cancel"
+                onClick={() => actions.onRestore(person)}
+              >
+                Undo Cancel
+              </button>
+            ) : null}
+            <StaffMenu person={person} actions={actions} />
+          </>
+        )}
       </td>
     </tr>
   )

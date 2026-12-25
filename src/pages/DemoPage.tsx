@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import AccountsPanel from '../components/AccountsPanel'
 import AgencySyncPanel from '../components/AgencySyncPanel'
 import AnnouncementsPanel from '../components/AnnouncementsPanel'
@@ -14,6 +15,7 @@ import {
 } from '../components/AppChrome'
 import BrandMark from '../components/BrandMark'
 import DashboardHome from '../components/DashboardHome'
+import EmailAlertsSheet from '../components/EmailAlertsSheet'
 import FillShiftModal from '../components/FillShiftModal'
 import MasterScheduleModal, { type LoadedSchedule } from '../components/MasterScheduleModal'
 import Modal from '../components/Modal'
@@ -26,13 +28,28 @@ import SwitchRoleModal from '../components/SwitchRoleModal'
 import TeamChat from '../components/TeamChat'
 import UrgentNeedBanner from '../components/UrgentNeedBanner'
 import ZonesSheet from '../components/ZonesSheet'
-import { loadAnnouncements } from '../lib/announcements'
+import { loadAnnouncements, saveAnnouncements, type Announcement } from '../lib/announcements'
+import { demoTabFromRequest } from '../lib/demoTabs'
+import {
+  buildAnnouncementAlertMessages,
+  buildNeedAlertMessages,
+  clearEmailAlertStorage,
+  loadEmailAlertLog,
+  loadEmailAlertPrefs,
+  queueDemoEmailAlerts,
+  saveEmailAlertPrefs,
+  simulateDemoEmailDelivery,
+  staffEmailAccounts,
+  type EmailDeliveryResult,
+} from '../lib/emailAlerts'
+import { clearJoinCodes } from '../lib/joinCodes'
 import { complianceTrendForDate } from '../lib/complianceTrend'
 import {
   previewBannerText,
   previewHidesPto,
   previewIsReadOnly,
   previewViewForStaff,
+  staffDirectoryFromAssignments,
   type PreviewSession,
   type PreviewStaff,
 } from '../lib/preview'
@@ -159,9 +176,10 @@ const VIEW_OPTIONS: { id: DemoView; label: string; testId: string }[] = [
 ]
 
 export default function DemoPage() {
+  const [searchParams] = useSearchParams()
   const [state, setState] = useState<DemoState>(() => loadDemoState())
   const [date, setDate] = useState(() => demoToday(datesInMonth(DEMO_MONTH)))
-  const [tab, setTab] = useState<DemoTab>('dashboard')
+  const [tab, setTab] = useState<DemoTab>(() => demoTabFromRequest(searchParams.get('tab')) || 'dashboard')
   const [floorFilter, setFloorFilter] = useState<FloorFilter>('all')
   const [mobileShift, setMobileShift] = useState<ShiftId>('1')
   const [modal, setModal] = useState<ModalKind>(null)
@@ -179,8 +197,12 @@ export default function DemoPage() {
   const [moreOpen, setMoreOpen] = useState(false)
   const [healthOpen, setHealthOpen] = useState(false)
   const [preview, setPreview] = useState<PreviewSession | null>(null)
-  const [announcements] = useState(() => loadAnnouncements())
+  const [announcements, setAnnouncements] = useState<Announcement[]>(() => loadAnnouncements())
   const [chatPreview] = useState(() => loadChatMessages())
+  const [emailPrefs, setEmailPrefs] = useState<Record<string, boolean>>(() => loadEmailAlertPrefs())
+  const [emailLog, setEmailLog] = useState<EmailDeliveryResult[]>(() => loadEmailAlertLog())
+  const [emailSheetOpen, setEmailSheetOpen] = useState(false)
+  const seenNeedKeys = useRef<Set<string> | null>(null)
 
   const census = state.censusByDate[date] ?? STARTING_CENSUS
   const metrics = useMemo(
@@ -226,11 +248,41 @@ export default function DemoPage() {
           ? 'No new alerts.'
           : 'Unread Team Chat messages'
   const effectiveView = preview ? previewViewForStaff(preview.staff) : view
+  const emailAccounts = useMemo(
+    () => staffEmailAccounts(staffDirectoryFromAssignments(state.assignments), emailPrefs),
+    [state.assignments, emailPrefs],
+  )
+  const viewerEmailAccount = preview
+    ? emailAccounts.find((item) => item.id === preview.staff.id)
+    : emailAccounts.find((item) => (effectiveView === 'agency' ? item.agency : !item.agency))
+  const viewerEmail = viewerEmailAccount?.email ?? (view === 'admin' ? 'shannon@bigshiftenergy.app' : '')
+  const viewerEmailId = viewerEmailAccount?.id ?? 'demo-admin'
+  const viewerEmailEnabled = emailPrefs[viewerEmailId] !== false
+  const lastEmailDelivery = emailLog[0] ?? null
   const visibleTabs = TABS.filter((item) => item.views.includes(effectiveView))
   const canManageBoard = !preview && (view === 'admin' || view === 'supervisor')
   const isAgencyView = effectiveView === 'agency' || previewHidesPto(preview?.staff)
   const readOnlyPreview = previewIsReadOnly(preview)
   const selectedDate = describeDate(date)
+
+  useEffect(() => {
+    seenNeedKeys.current = null
+  }, [date])
+
+  useEffect(() => {
+    const keys = dayNeeds.map((need) => need.id)
+    if (!seenNeedKeys.current) {
+      seenNeedKeys.current = new Set(keys)
+      return
+    }
+    const fresh = dayNeeds.filter((need) => !seenNeedKeys.current?.has(need.id))
+    keys.forEach((key) => seenNeedKeys.current?.add(key))
+    if (!fresh.length) return
+    const origin = typeof window === 'undefined' ? '' : window.location.origin
+    const built = buildNeedAlertMessages(fresh, emailAccounts, origin)
+    const delivery = simulateDemoEmailDelivery(built.messages, built.skipped)
+    setEmailLog(queueDemoEmailAlerts(delivery))
+  }, [dayNeeds, emailAccounts])
   const staffingActions = {
     onFill: (slot: NeedSlot) => setFillSlot(slot),
     onMove: (person: Assignment) => {
@@ -309,7 +361,47 @@ export default function DemoPage() {
     setPreview(null)
     setMoreOpen(false)
     setHealthOpen(false)
+    setEmailSheetOpen(false)
+    setAnnouncements(loadAnnouncements())
+    clearEmailAlertStorage()
+    clearJoinCodes()
+    setEmailPrefs({})
+    setEmailLog([])
+    seenNeedKeys.current = null
     showToast('Demo data reset to the Oakridge Meadows sample.')
+  }
+
+  function recordEmailDelivery(result: EmailDeliveryResult) {
+    setEmailLog(queueDemoEmailAlerts(result))
+    showToast(result.feedback)
+  }
+
+  function postAnnouncement(input: { title: string; body: string; priority: 'normal' | 'urgent' }) {
+    const origin = typeof window === 'undefined' ? '' : window.location.origin
+    const built = buildAnnouncementAlertMessages(input, emailAccounts, origin)
+    const delivery = simulateDemoEmailDelivery(built.messages, built.skipped)
+    const next: Announcement = {
+      id: `ann-live-${Date.now()}`,
+      title: input.title,
+      body: input.body,
+      priority: input.priority,
+      createdAt: new Date().toISOString(),
+      emailAlertStatus: delivery.feedback,
+    }
+    setAnnouncements((current) => {
+      const items = [next, ...current]
+      saveAnnouncements(items)
+      return items
+    })
+    recordEmailDelivery(delivery)
+  }
+
+  function toggleViewerEmailAlerts() {
+    setEmailPrefs((current) => {
+      const next = { ...current, [viewerEmailId]: current[viewerEmailId] === false }
+      saveEmailAlertPrefs(next)
+      return next
+    })
   }
 
   function approveShiftRequest(request: ShiftRequest) {
@@ -918,6 +1010,14 @@ export default function DemoPage() {
           <DateSwitcher dates={dateIds} date={date} today={today} onChange={selectDate} />
           <div className="hp-header-spacer" />
           <PdfButton onClick={() => openModal('zone')} />
+          <button
+            className="hp-icon-btn hp-alerts-btn"
+            type="button"
+            data-testid="email-alerts-bell"
+            onClick={() => setEmailSheetOpen(true)}
+          >
+            Alerts
+          </button>
           {!preview ? (
             <div className="view-switch hp-view-switch" aria-label="Demo role views">
               {VIEW_OPTIONS.map((item) => (
@@ -1110,7 +1210,13 @@ export default function DemoPage() {
           </section>
         ) : null}
 
-        {tab === 'announcements' ? <AnnouncementsPanel items={announcements} /> : null}
+        {tab === 'announcements' ? (
+          <AnnouncementsPanel
+            items={announcements}
+            canPost={canManageBoard}
+            onPost={postAnnouncement}
+          />
+        ) : null}
 
         {tab === 'calloffs' ? (
           <section className="panel page-panel">
@@ -1192,6 +1298,15 @@ export default function DemoPage() {
               </button>
             </div>
           }
+        />
+      ) : null}
+      {emailSheetOpen ? (
+        <EmailAlertsSheet
+          email={viewerEmail}
+          enabled={viewerEmailEnabled}
+          lastDelivery={lastEmailDelivery}
+          onToggle={toggleViewerEmailAlerts}
+          onClose={() => setEmailSheetOpen(false)}
         />
       ) : null}
       {healthOpen ? (

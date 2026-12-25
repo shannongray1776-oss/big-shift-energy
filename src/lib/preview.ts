@@ -6,6 +6,7 @@ export interface PreviewStaff {
   role: Role
   kind: StaffKind
   agency: boolean
+  email?: string
 }
 
 export interface PreviewSession {
