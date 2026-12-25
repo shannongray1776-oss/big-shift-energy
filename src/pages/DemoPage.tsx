@@ -282,6 +282,7 @@ export default function DemoPage() {
     const built = buildNeedAlertMessages(fresh, emailAccounts, origin)
     const delivery = simulateDemoEmailDelivery(built.messages, built.skipped)
     setEmailLog(queueDemoEmailAlerts(delivery))
+    showToast(delivery.feedback)
   }, [dayNeeds, emailAccounts])
   const staffingActions = {
     onFill: (slot: NeedSlot) => setFillSlot(slot),
