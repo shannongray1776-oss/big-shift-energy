@@ -173,6 +173,7 @@ export default function DemoPage() {
   const [view, setView] = useState<DemoView>('admin')
   const [toast, setToast] = useState('')
   const [chatSeen, setChatSeen] = useState(false)
+  const [chatThreadOpen, setChatThreadOpen] = useState(false)
   const [urgentDraft, setUrgentDraft] = useState<NeedSlot | null>(null)
   const [printPto, setPrintPto] = useState<PtoRequest | null>(null)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -354,6 +355,7 @@ export default function DemoPage() {
     }
     setTab(next as DemoTab)
     if (next === 'chat') setChatSeen(true)
+    if (next !== 'chat') setChatThreadOpen(false)
   }
 
   function submitPto(input: {
@@ -897,7 +899,7 @@ export default function DemoPage() {
   const navActive = moreOpen ? 'more' : tab
 
   return (
-    <div className={`demo-shell hp-shell${tab === 'chat' ? ' chat-open' : ''}`}>
+    <div className={`demo-shell hp-shell${tab === 'chat' ? ' chat-open' : ''}${chatThreadOpen ? ' chat-thread-open' : ''}`}>
       {preview ? (
         <div className="preview-banner" data-testid="preview-banner">
           <span>{previewBannerText(preview.staff)}</span>
@@ -1167,11 +1169,12 @@ export default function DemoPage() {
             onPersona={setPersona}
             urgentNeeds={state.urgentNeeds}
             onPickup={readOnlyPreview ? () => undefined : pickupUrgentNeed}
+            onMobileThread={setChatThreadOpen}
           />
         ) : null}
         </main>
       </div>
-      <BottomNav items={bottomItems} active={navActive} onSelect={goTab} />
+      {tab === 'chat' && chatThreadOpen ? null : <BottomNav items={bottomItems} active={navActive} onSelect={goTab} />}
       {moreOpen ? (
         <MoreSheet
           items={moreItems}

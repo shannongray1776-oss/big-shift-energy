@@ -113,7 +113,9 @@ export default function DashboardHome({
             {chatPreview.length ? (
               chatPreview.slice(0, 3).map((item) => (
                 <article key={item.id}>
-                  <strong>{item.channel.replace(/-/g, ' ')}</strong>
+                  <strong>
+                    {item.sender.name} · {item.sender.role}
+                  </strong>
                   <p>{item.body}</p>
                 </article>
               ))

@@ -22,6 +22,9 @@ export type AbsenceKind = 'calloff' | 'ncns'
 export type ExtraHourKind = 'regular' | 'agency' | 'facility'
 export type ChatChannel = 'all-staffing' | 'shift-handoff' | 'call-offs-coverage'
 export type ChatPersona = 'adon' | 'scheduler' | 'regional' | 'supervisor'
+export type ChatCategory = 'facility' | 'position' | 'direct'
+export type ChatRoleBadge = 'Admin' | 'RN' | 'LPN' | 'CNA' | 'Agency'
+export type ChatFilter = 'all' | 'groups' | 'positions' | 'direct'
 export type DemoView = 'admin' | 'supervisor' | 'inhouse' | 'agency'
 export type PtoKind = 'PTO' | 'Unpaid Time Off'
 export type PtoStatus = 'pending' | 'approved' | 'declined'
@@ -74,10 +77,26 @@ export interface ExtraHoursEntry {
   note?: string
 }
 
+export interface ChatAccount {
+  id: string
+  name: string
+  role: ChatRoleBadge
+}
+
+export interface ChatThread {
+  id: string
+  category: ChatCategory
+  name: string
+  memberCount: number
+  peer?: ChatAccount
+}
+
 export interface ChatMessage {
   id: string
-  channel: ChatChannel
-  persona: ChatPersona
+  threadId: string
+  channel?: ChatChannel
+  persona?: ChatPersona
+  sender: ChatAccount
   body: string
   createdAt: string
   shiftTag?: string

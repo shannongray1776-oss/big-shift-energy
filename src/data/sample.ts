@@ -1,3 +1,4 @@
+import { normalizeChatMessage, personaAccount } from '../lib/chat'
 import { defaultCoverageState } from '../lib/coverage'
 import { applySeededApprovedPto, SEEDED_PTO_REQUESTS } from '../lib/pto'
 import { SEEDED_SHIFT_REQUESTS } from '../lib/shiftRequests'
@@ -30,7 +31,8 @@ export const SAMPLE_DATES: SampleDate[] = [
 ]
 
 export const DEMO_STORAGE_KEY = 'bse-demo-state-v7'
-export const CHAT_STORAGE_KEY = 'bse-demo-chat-v1'
+export const CHAT_STORAGE_KEY = 'bse-demo-chat-v2'
+export const CHAT_SEEN_KEY = 'bse-demo-chat-seen-v1'
 
 export interface FloatCandidate {
   name: string
@@ -265,50 +267,125 @@ export function createSeedState(): DemoState {
 export const SEEDED_CHAT: ChatMessage[] = [
   {
     id: 'chat-1',
+    threadId: 'call-offs-coverage',
     channel: 'call-offs-coverage',
     persona: 'supervisor',
+    sender: personaAccount('supervisor'),
     body: '2nd shift 2nd Floor: Irene Cho is the only LPN on the unit. We still need a second LPN for 3P–11P.',
     createdAt: '2026-12-21T14:42:00.000Z',
     shiftTag: '2nd Shift · 3P–11P',
   },
   {
     id: 'chat-2',
+    threadId: 'call-offs-coverage',
     channel: 'call-offs-coverage',
     persona: 'scheduler',
+    sender: personaAccount('scheduler'),
     body: 'Working the 2nd Floor LPN hole now. Maren Vogel from agency can take 3P–11P if we confirm by 2:15.',
     createdAt: '2026-12-21T14:51:00.000Z',
     shiftTag: '2nd Shift · 3P–11P',
   },
   {
     id: 'chat-3',
+    threadId: 'shift-handoff',
     channel: 'shift-handoff',
     persona: 'adon',
+    sender: personaAccount('adon'),
     body: 'House RN Maya Chen is covering days. Please keep night LPN hours on the radar — Monday night is sitting at 16h, one hour short of 17.',
     createdAt: '2026-12-21T15:08:00.000Z',
     shiftTag: 'Night Shift · 11P–7A',
   },
   {
     id: 'chat-4',
+    threadId: 'all-staffing',
     channel: 'all-staffing',
     persona: 'regional',
+    sender: personaAccount('regional'),
     body: 'Checking live PPD before dinner pass. Census is 84. If agency fills the evening LPN, confirm the hours land on today only.',
     createdAt: '2026-12-21T16:20:00.000Z',
   },
   {
     id: 'chat-5',
+    threadId: 'shift-handoff',
     channel: 'shift-handoff',
     persona: 'supervisor',
+    sender: personaAccount('supervisor'),
     body: 'Theo Marsh is unpaired on 3P–7P for 2nd Floor aides. If we cannot fill 7P–11P, that half stays a NEED.',
     createdAt: '2026-12-21T16:36:00.000Z',
     shiftTag: '2nd Shift · 3P–11P',
   },
   {
     id: 'chat-6',
+    threadId: 'all-staffing',
     channel: 'all-staffing',
     persona: 'scheduler',
+    sender: personaAccount('scheduler'),
     body: 'Casey Bloom is already on 1st Floor 7P–11P as agency. I will not double-book her for the LPN hole.',
     createdAt: '2026-12-21T16:44:00.000Z',
     shiftTag: '2nd Shift · 3P–11P',
+  },
+  {
+    id: 'chat-7',
+    threadId: 'group-rns',
+    sender: { id: 'maya-chen', name: 'Maya Chen', role: 'RN' },
+    body: 'House RN coverage is set for days. Night still needs a clean handoff on census and PPD.',
+    createdAt: '2026-12-21T17:02:00.000Z',
+  },
+  {
+    id: 'chat-8',
+    threadId: 'group-lpns',
+    sender: { id: 'dana-ruiz', name: 'Dana Ruiz', role: 'LPN' },
+    body: '1st Floor LPNs are paired. 2nd Floor evening still needs a second LPN if Irene stays solo.',
+    createdAt: '2026-12-21T17:10:00.000Z',
+  },
+  {
+    id: 'chat-9',
+    threadId: 'group-cnas',
+    sender: { id: 'keisha-brown', name: 'Keisha Brown', role: 'CNA' },
+    body: 'Aide halves on 1st Floor days are covered. Night aides should confirm the 11P–7A board before dinner.',
+    createdAt: '2026-12-21T17:18:00.000Z',
+  },
+  {
+    id: 'chat-10',
+    threadId: 'group-1st-day',
+    sender: { id: 'chris-okonkwo', name: 'Chris Okonkwo', role: 'LPN' },
+    body: '1st Floor 1st Shift is staffed. Please flag any late call-off before 6:45 AM.',
+    createdAt: '2026-12-21T11:20:00.000Z',
+  },
+  {
+    id: 'chat-11',
+    threadId: 'group-2nd-eve',
+    sender: { id: 'avery-brooks', name: 'Avery Brooks', role: 'LPN' },
+    body: '2nd Floor 2nd Shift still has the LPN NEED. I can stay late if coverage is confirmed.',
+    createdAt: '2026-12-21T18:05:00.000Z',
+  },
+  {
+    id: 'chat-12',
+    threadId: 'dm-maya-chen',
+    sender: { id: 'maya-chen', name: 'Maya Chen', role: 'RN' },
+    body: 'Can you confirm House RN coverage for tomorrow night before I leave?',
+    createdAt: '2026-12-21T18:22:00.000Z',
+  },
+  {
+    id: 'chat-13',
+    threadId: 'dm-dana-ruiz',
+    sender: { id: 'dana-ruiz', name: 'Dana Ruiz', role: 'LPN' },
+    body: 'I submitted PTO for Thursday 1st shift. Please let me know once it is reviewed.',
+    createdAt: '2026-12-21T18:30:00.000Z',
+  },
+  {
+    id: 'chat-14',
+    threadId: 'dm-keisha-brown',
+    sender: { id: 'keisha-brown', name: 'Keisha Brown', role: 'CNA' },
+    body: 'I can pick up the unpaired 11A–3P aide half if the NEED is still open.',
+    createdAt: '2026-12-21T18:36:00.000Z',
+  },
+  {
+    id: 'chat-15',
+    threadId: 'dm-casey-bloom',
+    sender: { id: 'casey-bloom', name: 'Casey Bloom', role: 'Agency' },
+    body: 'AllShifts confirmed me for 1st Floor 7P–11P. I will not double-book the LPN hole.',
+    createdAt: '2026-12-21T18:41:00.000Z',
   },
 ]
 
@@ -365,19 +442,36 @@ export function saveDemoState(state: DemoState): void {
 export function clearDemoState(): void {
   localStorage.removeItem(DEMO_STORAGE_KEY)
   localStorage.removeItem(CHAT_STORAGE_KEY)
+  localStorage.removeItem(CHAT_SEEN_KEY)
   localStorage.removeItem('bse-demo-announcements-v1')
 }
 
 export function loadChatMessages(): ChatMessage[] {
   try {
     const raw = localStorage.getItem(CHAT_STORAGE_KEY)
-    if (!raw) return SEEDED_CHAT
-    const parsed = JSON.parse(raw) as ChatMessage[]
-    if (!Array.isArray(parsed) || parsed.length === 0) return SEEDED_CHAT
-    return parsed
+    if (!raw) return SEEDED_CHAT.map((item) => ({ ...item, sender: { ...item.sender } }))
+    const parsed = JSON.parse(raw) as Array<Partial<ChatMessage>>
+    if (!Array.isArray(parsed) || parsed.length === 0) return SEEDED_CHAT.map((item) => ({ ...item, sender: { ...item.sender } }))
+    const normalized = parsed.map((item) => normalizeChatMessage(item)).filter((item): item is ChatMessage => Boolean(item))
+    return normalized.length ? normalized : SEEDED_CHAT.map((item) => ({ ...item, sender: { ...item.sender } }))
   } catch {
-    return SEEDED_CHAT
+    return SEEDED_CHAT.map((item) => ({ ...item, sender: { ...item.sender } }))
   }
+}
+
+export function loadSeenChatIds(): string[] {
+  try {
+    const raw = localStorage.getItem(CHAT_SEEN_KEY)
+    if (!raw) return SEEDED_CHAT.slice(0, 6).map((item) => item.id)
+    const parsed = JSON.parse(raw) as string[]
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+export function saveSeenChatIds(ids: string[]): void {
+  localStorage.setItem(CHAT_SEEN_KEY, JSON.stringify(ids))
 }
 
 export function saveChatMessages(messages: ChatMessage[]): void {

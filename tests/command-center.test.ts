@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createSeedState } from '../src/data/sample'
+import { SEEDED_CHAT, createSeedState } from '../src/data/sample'
+import { filterThreads, groupedThreads, lastMessageForThread } from '../src/lib/chat'
 import { complianceTrendForDate, weekStartSunday } from '../src/lib/complianceTrend'
 import { countMonthNeeds, datesInMonth, DEMO_MONTH } from '../src/lib/masterSchedule'
 import {
@@ -83,5 +84,18 @@ describe('preview as staff', () => {
     expect(previewHidesPto(agency)).toBe(true)
     expect(previewIsReadOnly({ active: true, staff: inHouse!, adminView: 'admin' })).toBe(true)
     expect(previewBannerText(inHouse!)).toBe(`Previewing as ${inHouse!.name} (${inHouse!.role}) · Exit Preview`)
+  })
+})
+
+describe('team chat categories', () => {
+  it('keeps facility, position, and direct threads in separate sections', () => {
+    const sections = groupedThreads('all')
+    expect(sections.map((item) => item.title)).toEqual(['Facility Channels', 'Position Groups', 'Direct Messages'])
+    expect(filterThreads('groups').every((item) => item.category === 'facility')).toBe(true)
+    expect(filterThreads('positions').every((item) => item.category === 'position')).toBe(true)
+    expect(filterThreads('direct').every((item) => item.category === 'direct')).toBe(true)
+    const dana = filterThreads('direct').find((item) => item.peer?.name === 'Dana Ruiz')
+    expect(dana?.peer?.role).toBe('LPN')
+    expect(lastMessageForThread(SEEDED_CHAT, 'dm-casey-bloom')?.sender.role).toBe('Agency')
   })
 })
