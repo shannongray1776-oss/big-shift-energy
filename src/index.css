@@ -3975,7 +3975,8 @@ textarea:focus-visible,
 }
 
 .landing-reel-card {
-  margin: 0;
+  margin: 0 auto;
+  width: min(100%, calc(min(42vh, 360px) * 16 / 9));
   background: var(--navy);
   border: 2px solid var(--gold);
   border-radius: 18px;
@@ -3986,6 +3987,7 @@ textarea:focus-visible,
 .landing-reel-card video {
   display: block;
   width: 100%;
+  height: auto;
   aspect-ratio: 16 / 9;
   background: #04182c;
 }

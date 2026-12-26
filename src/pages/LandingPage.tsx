@@ -252,10 +252,10 @@ export default function LandingPage() {
                 controls
                 playsInline
                 preload="metadata"
-                src="/bse-landing-reel.mp4"
+                src="/bse-landing-reel.mp4?v=2"
                 data-testid="landing-reel"
               />
-              <figcaption>28 seconds. Real facility receipts. Zero sales pitch.</figcaption>
+              <figcaption>29 seconds. Real facility receipts. Zero sales pitch.</figcaption>
             </figure>
           </div>
         </section>
