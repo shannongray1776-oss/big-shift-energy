@@ -1,0 +1,95 @@
+import { useState } from 'react'
+import {
+  previewAnnouncementEmail,
+  previewNeedEmail,
+  type EmailDeliveryResult,
+} from '../lib/emailAlerts'
+
+export default function EmailAlertsSheet({
+  email,
+  enabled,
+  lastDelivery,
+  onToggle,
+  onClose,
+}: {
+  email: string
+  enabled: boolean
+  lastDelivery: EmailDeliveryResult | null
+  onToggle: () => void
+  onClose: () => void
+}) {
+  const origin = typeof window === 'undefined' ? '' : window.location.origin
+  const [preview, setPreview] = useState<'need' | 'announcement' | null>(null)
+  const previewEmail = preview === 'announcement' ? previewAnnouncementEmail(origin) : previewNeedEmail(origin)
+
+  return (
+    <div className="sheet-backdrop email-alerts-backdrop" onClick={onClose}>
+      <div className="sheet email-alerts-sheet" data-testid="email-alerts-sheet" onClick={(event) => event.stopPropagation()}>
+        <header>
+          <div>
+            <p className="dash-section-kicker">Notifications</p>
+            <h2>Email Alerts</h2>
+          </div>
+          <button type="button" className="plain" onClick={onClose}>
+            Close
+          </button>
+        </header>
+        <section className="email-alerts-pref" data-testid="email-alerts-pref">
+          <div>
+            <strong>Email Alerts</strong>
+            <p className="muted">
+              {email
+                ? `Send announcement and open-shift emails to ${email}.`
+                : 'Add an email address to this account to receive announcement and open-shift emails.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            className={`email-alerts-toggle${enabled ? ' on' : ''}`}
+            data-testid="email-alerts-toggle"
+            disabled={!email}
+            onClick={onToggle}
+          >
+            {enabled ? 'On' : 'Off'}
+          </button>
+        </section>
+        {lastDelivery ? (
+          <p className="email-alert-feedback" data-testid="email-alert-status">
+            {lastDelivery.feedback}
+          </p>
+        ) : (
+          <p className="muted">Demo delivery is simulated on this page. No mail leaves the browser.</p>
+        )}
+        <section className="email-preview-panel" data-testid="email-preview-panel">
+          <strong>Branded email previews</strong>
+          <p className="muted">See the Big Shift Energy Open Shift NEED and Announcement templates.</p>
+          <div className="email-preview-actions">
+            <button
+              type="button"
+              className="btn btn-ghost btn-small"
+              data-testid="preview-need-email"
+              onClick={() => setPreview('need')}
+            >
+              Preview NEED email
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-small"
+              data-testid="preview-announcement-email"
+              onClick={() => setPreview('announcement')}
+            >
+              Preview announcement email
+            </button>
+          </div>
+          {preview ? (
+            <div className="email-preview-frame-wrap" data-testid="email-preview-frame">
+              <p className="email-preview-subject">{previewEmail.subject}</p>
+              <iframe title={`${preview} email preview`} className="email-preview-frame" srcDoc={previewEmail.html} />
+              <pre className="email-preview-text">{previewEmail.text}</pre>
+            </div>
+          ) : null}
+        </section>
+      </div>
+    </div>
+  )
+}

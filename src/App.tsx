@@ -13,6 +13,8 @@ export default function App() {
       <Route path="/join" element={<JoinPage audience="staff" />} />
       <Route path="/join/agency" element={<JoinPage audience="agency" />} />
       <Route path="/join/agency/:code" element={<JoinPage audience="agency" />} />
+      <Route path="/join/admin" element={<JoinPage audience="admin" />} />
+      <Route path="/join/admin/:code" element={<JoinPage audience="admin" />} />
       <Route path="/join/:code" element={<JoinPage audience="staff" />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

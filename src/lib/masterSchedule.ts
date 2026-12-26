@@ -356,6 +356,78 @@ export function isoToUtc(iso: string): number {
   return Date.UTC(year, month - 1, day)
 }
 
+export function nextMonthKey(month: string): string {
+  const [year, monthNumber] = month.split('-').map(Number)
+  const next = new Date(Date.UTC(year, monthNumber, 1))
+  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}`
+}
+
+export function monthLabel(month: string): string {
+  const [year, monthNumber] = month.split('-').map(Number)
+  return new Date(Date.UTC(year, monthNumber - 1, 1)).toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+}
+
+function weekdayFor(iso: string): number {
+  return new Date(`${iso}T12:00:00Z`).getUTCDay()
+}
+
+function matchWeekdaySource(targetDate: string, sourceDates: string[]): string {
+  const weekday = weekdayFor(targetDate)
+  const matches = sourceDates.filter((date) => weekdayFor(date) === weekday)
+  return matches[matches.length - 1] || sourceDates[sourceDates.length - 1] || targetDate
+}
+
+export function rolloverDemoMonth(
+  assignments: Assignment[],
+  censusByDate: Record<string, number>,
+  sourceMonth: string,
+  options: { mode?: 'carry' | 'blank'; excludeAgency?: boolean } = {},
+): {
+  targetMonth: string
+  assignments: Assignment[]
+  censusByDate: Record<string, number>
+  dates: string[]
+} {
+  const mode = options.mode === 'blank' ? 'blank' : 'carry'
+  const excludeAgency = options.excludeAgency !== false
+  const sourceDates = datesInMonth(sourceMonth)
+  const targetMonth = nextMonthKey(sourceMonth)
+  const targetDates = datesInMonth(targetMonth)
+  const latestCensus = censusByDate[sourceDates[sourceDates.length - 1] ?? ''] ?? STARTING_CENSUS
+  const nextCensus = { ...censusByDate }
+  const kept = assignments.filter((assignment) => !assignment.date.startsWith(`${targetMonth}-`))
+  const carried: Assignment[] = []
+  for (const date of targetDates) {
+    nextCensus[date] = latestCensus
+    if (mode === 'blank') continue
+    const sourceDate = matchWeekdaySource(date, sourceDates)
+    const sourceRows = assignments.filter((assignment) => assignment.date === sourceDate)
+    sourceRows.forEach((assignment, index) => {
+      if (excludeAgency && (assignment.kind === 'agency' || assignment.tag === 'Agency')) return
+      carried.push({
+        ...assignment,
+        id: `asg-roll-${date}-${index}`,
+        date,
+        calledOff: false,
+        ncns: false,
+        canceled: false,
+        pto: false,
+        ptoKind: undefined,
+      })
+    })
+  }
+  return {
+    targetMonth,
+    assignments: [...kept, ...carried],
+    censusByDate: nextCensus,
+    dates: targetDates,
+  }
+}
+
 export function datesInMonth(month: string): string[] {
   const [year, monthNumber] = month.split('-').map(Number)
   const dates: string[] = []

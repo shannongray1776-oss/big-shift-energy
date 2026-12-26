@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import AgencyCalculator from '../components/AgencyCalculator'
 import BrandMark from '../components/BrandMark'
@@ -14,39 +14,77 @@ import {
 } from '../lib/leads'
 
 const TABS = [
-  { id: 'board', title: 'Live Board', short: 'Board', hint: 'Who is on which unit', icon: '▦' },
-  { id: 'features', title: 'What It Does', short: 'Features', hint: 'Floor jobs, no fluff', icon: '✦' },
-  { id: 'calculator', title: 'Agency Savings', short: 'Savings', hint: 'Two shifts, real math', icon: '$' },
+  { id: 'story', title: 'My Story', short: 'Story', hint: 'ADON, 93 beds', icon: '✎' },
+  { id: 'problems', title: 'The Problems', short: 'Problems', hint: 'What broke the week', icon: '!' },
+  { id: 'solutions', title: 'Solutions', short: 'Fixes', hint: 'Dummy-proof floor jobs', icon: '✦' },
+  { id: 'benefits', title: 'Benefits', short: 'Wins', hint: 'When you use it right', icon: '✓' },
   { id: 'pricing', title: 'Pricing', short: 'Pricing', hint: 'Hallway-simple numbers', icon: '#' },
-  { id: 'faq', title: 'FAQ', short: 'FAQ', hint: 'Straight answers', icon: '?' },
 ] as const
 
 type LandingTab = (typeof TABS)[number]['id']
 
+const PROBLEMS = [
+  {
+    title: 'Time management that never clocks out',
+    body: '1st, 2nd, and Night Shift lived on paper sheets, clunky spreadsheets, and a phone that treated 2 AM like a staff meeting.',
+  },
+  {
+    title: 'Scheduling errors and missed half-shifts',
+    body: 'A 4-hour scrap looked covered until someone actually counted. Half-shifts vanished into the margins, and the hole showed up after dinner pass.',
+  },
+  {
+    title: 'Night coverage that looked fine until it was not',
+    body: 'One overlooked 17-hour Night LPN gap, one floor sitting at zero, and the night still looked staffed on a tired spreadsheet.',
+  },
+  {
+    title: 'Unlogged call-offs and group-text soup',
+    body: 'Call-offs lived in screenshots. 47-message threads buried the one useful sentence. State ratio drops waited until the surveyor was practically in the lot.',
+  },
+]
+
 const FEATURES = [
   {
-    title: 'Live PA §211.12 badges and 3.20 PPD',
-    body: 'Each shift header shows a live 28 Pa. Code § 211.12 ratio badge. The 3.20 PPD strip sits with census and live PPD, and both recalculate as soon as the board changes.',
+    title: 'Dummy-proof Daily Schedule',
+    body: 'Bright yellow NEED rows with + Fill, one-tap Actions ▾ for Call Off, NCNS, Cancel, Move, Switch Role, and Edit, plus canceled-row strikethrough. Zero spreadsheet formulas. If you can tap a button on your phone, you can run a 93-bed schedule.',
   },
   {
-    title: 'Full-month Open Shifts overview',
-    body: 'The Monthly Calendar shows the full-month open-shift total by RN, LPN, and CNA, plus a compact breakdown on every day cell.',
+    title: 'Live compliance and 3.20 PPD guardrails',
+    body: 'Automatic state ratio math, including per-floor Night LPN and 17-hour Night LPN checks, plus 24-hour 3.20 PPD. The Health Bar flags the miss before the shift starts, not after the clipboard comes out.',
   },
   {
-    title: 'Rapid-fire Shift Request approvals',
-    body: 'Pending pickup, swap, and extra-shift requests sit in a one-tap Approve / Decline queue. Approving places that nurse on the live grid and updates ratios, minimums, and PPD.',
+    title: 'Rapid-fire approvals and automated alerts',
+    body: 'Clear pending shift requests in seconds and watch them land on the live schedule. Automated email and push alerts go out for Announcements and urgent NEED shifts.',
   },
   {
-    title: 'Urgent Need and multi-agency workflow',
-    body: 'Pin an Urgent Need for internal pickup, then post leftover holes to AllShifts and Eshyft. Hourly sync cancels the duplicate once the shift is covered.',
+    title: 'Clean in-house, agency, and admin invite lanes',
+    body: 'Separate /join, /join/agency, and /join/admin links. Agency sees open shifts without ever seeing internal PTO. Approved time off still prints a one-tap HR PTO form.',
   },
   {
-    title: 'Call-offs stay on the sheet',
-    body: 'Call Off, NCNS, and Cancel keep the name visible. A NEED opens only when minimums drop. Restore puts the nurse back on the floor.',
+    title: 'Organized Team Chat and real visibility',
+    body: 'Channels stay categorized by Facility, Position Group, and Direct Message. Hours Breakdown is color-coded by RN, LPN, and CNA. Generate PDF stays one tap away.',
+  },
+]
+
+const BENEFITS = [
+  {
+    title: 'Fewer scheduling errors',
+    body: 'NEED rows, half-shift math, and live ratios do the counting so a missed hole does not wait until the floor is already short.',
   },
   {
-    title: 'Half-shifts count as 0.5',
-    body: 'Paired halves fill a full window and count as 0.5 FTE toward PA ratios. The board does that math so you are not adding 4-hour scraps at 6:10 AM.',
+    title: 'Hours back every week',
+    body: 'Approvals, call-offs, and the daily sheet stop living in three apps and a notes app named “DO NOT DELETE.”',
+  },
+  {
+    title: 'Faster fills without a 2 AM babysitting shift',
+    body: 'Urgent NEED alerts and open-shift pickup move coverage without you refreshing a group text from the parking lot.',
+  },
+  {
+    title: 'Cleaner survey readiness',
+    body: 'PPD, ratios, zone sheets, and the Call-Off Log stay current, so survey week is a print job instead of a scavenger hunt.',
+  },
+  {
+    title: 'Zero 45-minute sales calls',
+    body: 'Test the live demo yourself. I hate talking on the phone too.',
   },
 ]
 
@@ -85,20 +123,51 @@ function isLandingTab(value: string): value is LandingTab {
   return TABS.some((tab) => tab.id === value)
 }
 
-function tabFromHash(fallback: LandingTab = 'board'): LandingTab {
+function tabFromHash(fallback: LandingTab = 'story'): LandingTab {
   const hash = window.location.hash.replace('#', '')
   return isLandingTab(hash) ? hash : fallback
 }
 
+function ExpandBlock({
+  summary,
+  openLabel,
+  closeLabel = 'Show less',
+  testId,
+  children,
+}: {
+  summary: string
+  openLabel: string
+  closeLabel?: string
+  testId: string
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="landing-expand">
+      <p className="section-lead">{summary}</p>
+      <button
+        type="button"
+        className="see-more"
+        data-testid={testId}
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? closeLabel : openLabel}
+      </button>
+      {open ? <div className="landing-expand-body">{children}</div> : null}
+    </div>
+  )
+}
+
 export default function LandingPage() {
   const [leadInterest, setLeadInterest] = useState<LeadInterest | null>(null)
-  const [tab, setTab] = useState<LandingTab>(() => (typeof window === 'undefined' ? 'board' : tabFromHash()))
+  const [tab, setTab] = useState<LandingTab>(() => (typeof window === 'undefined' ? 'story' : tabFromHash()))
 
   useEffect(() => {
     const syncTab = () => {
       const hash = window.location.hash.replace('#', '')
       if (isLandingTab(hash)) setTab(hash)
-      else if (!hash) setTab('board')
+      else if (!hash) setTab('story')
     }
     syncTab()
     window.addEventListener('hashchange', syncTab)
@@ -183,67 +252,11 @@ export default function LandingPage() {
                 controls
                 playsInline
                 preload="metadata"
-                src="/bse-landing-reel.mp4"
+                src="/bse-landing-reel.mp4?v=2"
                 data-testid="landing-reel"
               />
-              <figcaption>28 seconds. Real facility receipts. Zero sales pitch.</figcaption>
+              <figcaption>29 seconds. Real facility receipts. Zero sales pitch.</figcaption>
             </figure>
-          </div>
-        </section>
-
-        <section className="landing-story" aria-label="The real story">
-          <div className="wrap">
-            <p className="eyebrow">The real story</p>
-            <h2>No sugarcoating.</h2>
-            <div className="story-grid">
-              <article>
-                <p>
-                  Let&apos;s be honest about what I actually carry: running clinical, infection control, wounds, staff
-                  development, unit management, clearing deficiencies mid-transition with no DON — and still throwing on
-                  scrubs to work the floor myself on evenings and weekends every time the building is short.
-                </p>
-              </article>
-              <article>
-                <p>
-                  Where did I finally snap? Time management and scheduling errors. Trying to hold 1st, 2nd, and 3rd shift
-                  together with paper sheets, clunky spreadsheets, and a phone that never shuts up. One missed half-shift,
-                  one overlooked 17-hour Night LPN gap, one unlogged call-off, or a ratio drop you don&apos;t catch until
-                  state is practically pulling into the lot — and your entire week is on fire. It wasn&apos;t a &quot;work
-                  harder&quot; problem. The tools were garbage.
-                </p>
-              </article>
-              <article>
-                <p>
-                  So I thought outside the box to survive. Instead of paying $800 a month for bloated corporate software
-                  designed by people who have never begged for a Sunday 2–10 pickup, I built Big Shift Energy for my own
-                  building first — and battle-tested it on real shifts.
-                </p>
-              </article>
-            </div>
-          </div>
-        </section>
-
-        <section className="proof-band" aria-label="The receipts">
-          <div className="wrap">
-            <p className="eyebrow">The receipts</p>
-            <div className="proof-strip proof-strip-4">
-              <div>
-                <strong>Live state ratios &amp; 3.20 PPD math</strong>
-                <span>Catch drops before state walks through the door.</span>
-              </div>
-              <div>
-                <strong>Rapid-fire shift approvals</strong>
-                <span>Clear pending requests in seconds and watch them land straight on the live schedule.</span>
-              </div>
-              <div>
-                <strong>One-tap chaos control</strong>
-                <span>Call Off, NCNS, Switch Role, separate In-House vs. Agency sign-up, and printable HR PTO forms.</span>
-              </div>
-              <div>
-                <strong>Zero 45-minute sales calls</strong>
-                <span>I hate talking on the phone too, so test the live demo yourself or spin up your building in 5 minutes.</span>
-              </div>
-            </div>
           </div>
         </section>
 
@@ -275,46 +288,105 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {tab === 'board' ? (
-          <section className="section landing-panel" id="board" role="tabpanel" aria-labelledby="tab-board">
+        {tab === 'story' ? (
+          <section className="section landing-panel" id="story" role="tabpanel" aria-labelledby="tab-story" data-testid="landing-story">
             <div className="wrap">
-              <p className="eyebrow">Live Board</p>
-              <h2>One look. Three shifts. No guessing.</h2>
-              <p className="section-lead">
-                Sample day at Oakridge Meadows. House RN, both floors, paired halves, live PA ratio badges, and the 3.20
-                PPD check. A NEED shows only when a building minimum is actually missed.
-              </p>
-              <ProductPreview />
-            </div>
-          </section>
-        ) : null}
-
-        {tab === 'features' ? (
-          <section className="section landing-panel" id="features" role="tabpanel" aria-labelledby="tab-features">
-            <div className="wrap">
-              <p className="eyebrow">What it does</p>
-              <h2>The jobs the floor actually runs.</h2>
-              <p className="section-lead">
-                Cover a hole. Check PA ratios. Scan the month for open shifts. Pin an Urgent Need or sync AllShifts and
-                Eshyft before lunch.
-              </p>
-              <div className="feature-grid">
-                {FEATURES.map((feature, index) => (
-                  <article className="feature-card" key={feature.title}>
-                    <p className="feature-index">0{index + 1}</p>
-                    <h3>{feature.title}</h3>
-                    <p>{feature.body}</p>
+              <p className="eyebrow">My story</p>
+              <h2>ADON, 93 beds, and a building that would not staff itself.</h2>
+              <ExpandBlock
+                summary="Clinical, infection control, wounds, staff development, unit management, and short evening shifts — I had to think outside the box to survive."
+                openLabel="Read full story"
+                testId="expand-story"
+              >
+                <div className="story-grid story-grid-1">
+                  <article>
+                    <h3>What I actually carried</h3>
+                    <p>
+                      Clearing deficiencies mid-transition with no DON, then throwing on scrubs for short evening and
+                      weekend shifts. No clipboard consultants. No spare DON in the wings. I built Big Shift Energy for my
+                      own building first, then battle-tested it on real shifts.
+                    </p>
                   </article>
-                ))}
-              </div>
+                </div>
+              </ExpandBlock>
             </div>
           </section>
         ) : null}
 
-        {tab === 'calculator' ? (
-          <section className="section landing-panel calculator-section" id="calculator" role="tabpanel" aria-labelledby="tab-calculator">
+        {tab === 'problems' ? (
+          <section className="section landing-panel" id="problems" role="tabpanel" aria-labelledby="tab-problems" data-testid="landing-problems">
             <div className="wrap">
-              <AgencyCalculator />
+              <p className="eyebrow">The problems</p>
+              <h2>The problems I was drowning in.</h2>
+              <ExpandBlock
+                summary="Time management, scheduling errors, missed half-shifts, and a phone that never learned office hours."
+                openLabel="See details"
+                testId="expand-problems"
+              >
+                <div className="problem-grid">
+                  {PROBLEMS.map((item) => (
+                    <article className="problem-card" key={item.title}>
+                      <h3>{item.title}</h3>
+                      <p>{item.body}</p>
+                    </article>
+                  ))}
+                </div>
+              </ExpandBlock>
+            </div>
+          </section>
+        ) : null}
+
+        {tab === 'solutions' ? (
+          <section className="section landing-panel" id="solutions" role="tabpanel" aria-labelledby="tab-solutions" data-testid="landing-solutions">
+            <div className="wrap">
+              <p className="eyebrow">Dummy-proof solutions</p>
+              <h2>Built so the floor can actually run it.</h2>
+              <ExpandBlock
+                summary="Daily Schedule, live ratios, approvals and alerts, invite lanes, and Team Chat — dummy-proof when used as built."
+                openLabel="Expand"
+                testId="expand-solutions"
+              >
+                <div className="feature-grid solution-grid">
+                  {FEATURES.map((feature, index) => (
+                    <article className="feature-card" key={feature.title}>
+                      <p className="feature-index">0{index + 1}</p>
+                      <h3>{feature.title}</h3>
+                      <p>{feature.body}</p>
+                    </article>
+                  ))}
+                </div>
+                <div className="landing-board-preview">
+                  <p className="eyebrow">Live Board</p>
+                  <h3>One look. Three shifts. No guessing.</h3>
+                  <ProductPreview />
+                </div>
+              </ExpandBlock>
+            </div>
+          </section>
+        ) : null}
+
+        {tab === 'benefits' ? (
+          <section className="section landing-panel" id="benefits" role="tabpanel" aria-labelledby="tab-benefits" data-testid="landing-benefits">
+            <div className="wrap">
+              <p className="eyebrow">The full benefits</p>
+              <h2>When you actually use it right.</h2>
+              <ExpandBlock
+                summary="Fewer scheduling errors, hours back every week, faster fills, and cleaner survey readiness."
+                openLabel="See details"
+                testId="expand-benefits"
+              >
+                <div className="benefit-grid">
+                  {BENEFITS.map((item) => (
+                    <article className="benefit-card" key={item.title}>
+                      <h3>{item.title}</h3>
+                      <p>{item.body}</p>
+                    </article>
+                  ))}
+                </div>
+                <div className="landing-board-preview">
+                  <AgencyCalculator />
+                </div>
+              </ExpandBlock>
             </div>
           </section>
         ) : null}
@@ -324,7 +396,11 @@ export default function LandingPage() {
             <div className="wrap">
               <p className="eyebrow">Pricing</p>
               <h2>Simple enough to explain in a hallway.</h2>
-              <p className="section-lead">Founding Pilot, Launch Plan ramp, or a lifetime multi-building discount.</p>
+              <ExpandBlock
+                summary="Founding Pilot, Launch Plan ramp, or a lifetime multi-building discount."
+                openLabel="See details"
+                testId="expand-pricing"
+              >
               <div className="price-grid">
                 <article className="price-card featured">
                   <p className="spotlight-badge">Only 5 Founding Spots — Free for 90 Days</p>
@@ -373,15 +449,6 @@ export default function LandingPage() {
                   </button>
                 </article>
               </div>
-            </div>
-          </section>
-        ) : null}
-
-        {tab === 'faq' ? (
-          <section className="section landing-panel" id="faq" role="tabpanel" aria-labelledby="tab-faq">
-            <div className="wrap">
-              <p className="eyebrow">FAQ</p>
-              <h2>Straight answers. Then we can talk.</h2>
               <div className="faq-list">
                 {FAQS.map((item) => (
                   <article className="faq-item" key={item.q}>
@@ -390,6 +457,7 @@ export default function LandingPage() {
                   </article>
                 ))}
               </div>
+              </ExpandBlock>
             </div>
           </section>
         ) : null}
@@ -398,13 +466,19 @@ export default function LandingPage() {
           <div className="wrap">
             <p className="eyebrow">Walkthrough</p>
             <h2>Skip the 45-minute sales call.</h2>
-            <div className="contact-grid">
-              <p className="section-lead">
-                Test the live demo, or leave your role, facility, and work email if you want a short setup note. Founding
-                Pilot: 90 days free, then $150/month for life.
-              </p>
-              <LeadCaptureForm idPrefix="contact" variant="page" defaultInterest={DEFAULT_LEAD_INTEREST} />
-            </div>
+            <ExpandBlock
+              summary="Test the live demo, or leave a short setup note. I hate talking on the phone too."
+              openLabel="Expand"
+              testId="expand-contact"
+            >
+              <div className="contact-grid">
+                <p className="section-lead">
+                  Leave your role, facility, and work email if you want a short setup note. Founding Pilot: 90 days free,
+                  then $150/month for life.
+                </p>
+                <LeadCaptureForm idPrefix="contact" variant="page" defaultInterest={DEFAULT_LEAD_INTEREST} />
+              </div>
+            </ExpandBlock>
           </div>
         </section>
       </main>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { formatCount } from '../lib/staffing'
+import { formatCount, formatHours } from '../lib/staffing'
 import type { PaPpdCompliance, PaShiftCompliance } from '../lib/paRatios'
 import type { Role } from '../lib/types'
 
@@ -55,7 +55,23 @@ export function PaShiftBadge({ compliance }: { compliance: PaShiftCompliance }) 
                 <span className="tabular">
                   {formatCount(compliance.staffed[role])} staffed / {formatCount(compliance.required[role])} required
                 </span>
-                {compliance.short[role] > 1e-9 ? (
+                {role === 'LPN' && compliance.nightLpn ? (
+                  compliance.nightLpn.met ? (
+                    <em className="ok">
+                      met · {formatHours(compliance.nightLpn.hours)}/{compliance.nightLpn.hoursGoal}h
+                    </em>
+                  ) : (
+                    <em>
+                      short
+                      {compliance.nightLpn.unitsMet
+                        ? ''
+                        : ` · 1st ${formatCount(compliance.nightLpn.floors['1st Floor'])}/1 · 2nd ${formatCount(compliance.nightLpn.floors['2nd Floor'])}/1`}
+                      {compliance.nightLpn.hoursMet
+                        ? ''
+                        : ` · ${formatHours(compliance.nightLpn.hours)}/${compliance.nightLpn.hoursGoal}h`}
+                    </em>
+                  )
+                ) : compliance.short[role] > 1e-9 ? (
                   <em>short {formatCount(compliance.short[role])}</em>
                 ) : (
                   <em className="ok">met</em>

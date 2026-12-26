@@ -3,7 +3,9 @@ export interface Announcement {
   title: string
   body: string
   pinned?: boolean
+  priority?: 'normal' | 'urgent'
   createdAt: string
+  emailAlertStatus?: string
 }
 
 export const ANNOUNCEMENT_STORAGE_KEY = 'bse-demo-announcements-v1'

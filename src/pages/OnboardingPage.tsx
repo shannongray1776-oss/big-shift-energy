@@ -298,7 +298,7 @@ export default function OnboardingPage() {
               <div>
                 <span>LPN</span>
                 <strong>
-                  1:{PA_LPN_RATIO['1']} / 1:{PA_LPN_RATIO['2']} / 1:{PA_LPN_RATIO['3']}
+                  1:{PA_LPN_RATIO['1']} / 1:{PA_LPN_RATIO['2']} / Night 1 per floor + 17h
                 </strong>
               </div>
               <div>
@@ -401,7 +401,7 @@ export default function OnboardingPage() {
           <section className="panel onboard-panel">
             <h2>Invite &amp; QR Flyer</h2>
             <p className="muted">
-              Print the breakroom flyer for in-house staff. Agency staff use a separate join link and AGENCY_JOIN_CODE.
+              Print the breakroom flyer for in-house staff. Agency staff use a separate join link and AGENCY_JOIN_CODE. Admins use /join/admin and ADMIN_JOIN_CODE.
             </p>
             <div className="join-code-pair no-print">
               <article className="invite-card" data-testid="onboarding-staff-code">

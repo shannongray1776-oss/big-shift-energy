@@ -1,4 +1,6 @@
 import {
+  FLOORS,
+  NIGHT_LPN_HOUR_MINIMUM,
   PA_PPD_MINIMUM,
   SHIFTS,
   activeAssignments,
@@ -6,10 +8,13 @@ import {
   formatCount,
   formatHours,
   formatPpd,
+  hoursForRole,
 } from './staffing'
-import type { Assignment, Role, RoleCounts, ShiftId } from './types'
+import type { Assignment, Floor, Role, RoleCounts, ShiftId } from './types'
 
 export const PA_RN_RATIO = 250
+export const PA_NIGHT_LPN_PER_UNIT = 1
+export const PA_NIGHT_LPN_UNITS = 2
 
 export const PA_LPN_RATIO: Record<ShiftId, number> = {
   '1': 25,
@@ -38,6 +43,16 @@ export interface PaSubstitution {
   amount: number
 }
 
+export interface NightLpnCoverage {
+  hours: number
+  hoursGoal: number
+  hoursMet: boolean
+  floors: Record<Floor, number>
+  unitsMet: boolean
+  met: boolean
+  perUnit: number
+}
+
 export interface PaShiftCompliance {
   shift: ShiftId
   census: number
@@ -49,6 +64,7 @@ export interface PaShiftCompliance {
   ok: boolean
   label: string
   detail: string
+  nightLpn?: NightLpnCoverage
 }
 
 export interface PaPpdCompliance {
@@ -72,7 +88,43 @@ export function requiredPaRn(census: number): number {
 }
 
 export function requiredPaLpn(census: number, shift: ShiftId): number {
+  if (shift === '3') return PA_NIGHT_LPN_PER_UNIT * PA_NIGHT_LPN_UNITS
   return roundFte(Math.max(census, 0) / PA_LPN_RATIO[shift])
+}
+
+export function nightLpnCoverage(assignments: Assignment[], date: string): NightLpnCoverage {
+  const nightLpns = activeAssignments(assignments, date, '3').filter((person) => person.role === 'LPN')
+  const floors = {
+    '1st Floor': countStaff(nightLpns.filter((person) => person.zone === '1st Floor')).LPN,
+    '2nd Floor': countStaff(nightLpns.filter((person) => person.zone === '2nd Floor')).LPN,
+  } as Record<Floor, number>
+  const hours = hoursForRole(nightLpns, 'LPN')
+  const unitsMet =
+    floors['1st Floor'] + 1e-9 >= PA_NIGHT_LPN_PER_UNIT && floors['2nd Floor'] + 1e-9 >= PA_NIGHT_LPN_PER_UNIT
+  const hoursMet = hours + 1e-9 >= NIGHT_LPN_HOUR_MINIMUM
+  return {
+    hours,
+    hoursGoal: NIGHT_LPN_HOUR_MINIMUM,
+    hoursMet,
+    floors,
+    unitsMet,
+    met: unitsMet && hoursMet,
+    perUnit: PA_NIGHT_LPN_PER_UNIT,
+  }
+}
+
+function nightLpnDetail(staffed: number, coverage: NightLpnCoverage): string {
+  const hours = `${formatHours(coverage.hours)}/${coverage.hoursGoal}h`
+  const hoursShort = coverage.hoursMet ? '' : ` (-${formatHours(coverage.hoursGoal - coverage.hours)}h)`
+  if (coverage.unitsMet) {
+    return `LPN ${formatCount(staffed)}/${PA_NIGHT_LPN_PER_UNIT * PA_NIGHT_LPN_UNITS} · ${hours}${hoursShort}`
+  }
+  const floors = FLOORS.map((floor) => {
+    const have = coverage.floors[floor]
+    const short = have + 1e-9 < PA_NIGHT_LPN_PER_UNIT ? ` (-${formatCount(PA_NIGHT_LPN_PER_UNIT - have)})` : ''
+    return `${floor === '1st Floor' ? '1st' : '2nd'} ${formatCount(have)}/1${short}`
+  }).join(' · ')
+  return `LPN ${floors} · ${hours}${hoursShort}`
 }
 
 export function requiredPaCna(census: number, shift: ShiftId): number {
@@ -110,6 +162,8 @@ export function evaluatePaShift(
   census: number,
 ): PaShiftCompliance {
   const staffed = staffedPaCounts(assignments, date, shift)
+  const statutoryLpn = roundFte(Math.max(census, 0) / PA_LPN_RATIO[shift])
+  const nightLpn = shift === '3' ? nightLpnCoverage(assignments, date) : undefined
   const required = requiredPaCounts(census, shift)
   const substitutions: PaSubstitution[] = []
 
@@ -117,14 +171,22 @@ export function evaluatePaShift(
   let rnSurplus = roundFte(Math.max(0, staffed.RN - required.RN))
   const rnShort = roundFte(Math.max(0, required.RN - staffed.RN))
 
-  const lpnGap = Math.max(0, required.LPN - staffed.LPN)
+  const lpnGap = nightLpn ? 0 : Math.max(0, required.LPN - staffed.LPN)
   const rnToLpn = applySubstitution(rnSurplus, lpnGap)
   if (rnToLpn.used > 0) substitutions.push({ from: 'RN', to: 'LPN', amount: rnToLpn.used })
   rnSurplus = rnToLpn.remainingSurplus
   const lpnCoveredDirect = Math.min(staffed.LPN, required.LPN)
-  const lpnCovered = roundFte(lpnCoveredDirect + rnToLpn.used)
-  const lpnShort = rnToLpn.remainingGap
-  let lpnSurplus = roundFte(Math.max(0, staffed.LPN - required.LPN) + rnSurplus)
+  const lpnCovered = nightLpn ? staffed.LPN : roundFte(lpnCoveredDirect + rnToLpn.used)
+  const lpnShort = nightLpn
+    ? nightLpn.met
+      ? 0
+      : roundFte(
+          Math.max(0, PA_NIGHT_LPN_PER_UNIT - nightLpn.floors['1st Floor']) +
+            Math.max(0, PA_NIGHT_LPN_PER_UNIT - nightLpn.floors['2nd Floor']) +
+            (nightLpn.hoursMet ? 0 : Math.max(0.1, nightLpn.hoursGoal - nightLpn.hours)),
+        )
+    : rnToLpn.remainingGap
+  let lpnSurplus = roundFte(Math.max(0, staffed.LPN - statutoryLpn) + rnSurplus)
 
   const cnaGap = Math.max(0, required.CNA - staffed.CNA)
   const rnToCna = applySubstitution(rnSurplus, cnaGap)
@@ -137,18 +199,28 @@ export function evaluatePaShift(
 
   const covered: RoleCounts = { RN: rnCovered, LPN: lpnCovered, CNA: cnaCovered }
   const short: RoleCounts = { RN: rnShort, LPN: lpnShort, CNA: cnaShort }
-  const ok = rnShort <= 1e-9 && lpnShort <= 1e-9 && cnaShort <= 1e-9
+  const ok = rnShort <= 1e-9 && lpnShort <= 1e-9 && cnaShort <= 1e-9 && (!nightLpn || nightLpn.met)
 
   const shortageBits = (['RN', 'LPN', 'CNA'] as Role[])
     .filter((role) => short[role] > 1e-9)
     .map((role) => `${role} short ${formatCount(short[role])}`)
+  if (nightLpn && !nightLpn.hoursMet) {
+    shortageBits.push(`Night LPN hours ${formatHours(nightLpn.hours)}/${nightLpn.hoursGoal}h`)
+  }
+  if (nightLpn && !nightLpn.unitsMet) {
+    shortageBits.push('Night LPN needs 1 per floor')
+  }
   const subBits = substitutions.map(
     (item) => `${item.from} → ${item.to} ${formatCount(item.amount)}`,
   )
 
+  const lpnDetail = nightLpn
+    ? nightLpnDetail(staffed.LPN, nightLpn)
+    : `LPN ${formatCount(staffed.LPN)}/${formatCount(required.LPN)} (1:${PA_LPN_RATIO[shift]})`
+
   const detail = [
     `RN ${formatCount(staffed.RN)}/${formatCount(required.RN)} (1:${PA_RN_RATIO})`,
-    `LPN ${formatCount(staffed.LPN)}/${formatCount(required.LPN)} (1:${PA_LPN_RATIO[shift]})`,
+    lpnDetail,
     `CNA ${formatCount(staffed.CNA)}/${formatCount(required.CNA)} (1:${PA_CNA_RATIO[shift]})`,
     subBits.length > 0 ? `Substitution: ${subBits.join(', ')}` : 'No substitution applied',
     ok ? 'PA §211.12 ratios met' : shortageBits.join(' · '),
@@ -165,6 +237,7 @@ export function evaluatePaShift(
     ok,
     label: ok ? 'PA §211.12 OK' : `PA short ${shortageBits.join(', ')}`,
     detail,
+    nightLpn,
   }
 }
 
