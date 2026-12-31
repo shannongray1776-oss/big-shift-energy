@@ -56,6 +56,9 @@ export interface Assignment {
   pto?: boolean
   ptoKind?: PtoKind
   tag?: CoverageTag
+  /** Live buildings can store HP-style entered hours, including 7.5h full shifts. */
+  hours?: number
+  agencyName?: string
 }
 
 export interface CallOffRecord {
@@ -67,6 +70,9 @@ export interface CallOffRecord {
   zone: Zone
   source: 'history' | 'live'
   kind?: AbsenceKind
+  reason?: string
+  hrNote?: string
+  agencyName?: string
 }
 
 export interface ExtraHoursEntry {

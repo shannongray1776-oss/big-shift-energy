@@ -54,6 +54,7 @@ export async function loadSnapshot(client: DbClient, facilityId: string, role: M
     invites,
     units,
     emailLog,
+    workspace,
   ] = await Promise.all([
     client.query(`SELECT * FROM assignments WHERE facility_id = $1 ORDER BY date, shift, name`, [facilityId]),
     client.query(`SELECT * FROM call_offs WHERE facility_id = $1`, [facilityId]),
@@ -74,6 +75,7 @@ export async function loadSnapshot(client: DbClient, facilityId: string, role: M
     client.query(`SELECT id, kind, payload, created_at FROM email_alert_log WHERE facility_id = $1 ORDER BY created_at DESC LIMIT 20`, [
       facilityId,
     ]),
+    client.query(`SELECT payload FROM facility_workspace WHERE facility_id = $1`, [facilityId]),
   ])
 
   const censusByDate: Record<string, number> = {}
@@ -130,6 +132,9 @@ export async function loadSnapshot(client: DbClient, facilityId: string, role: M
         zone: row.zone,
         source: row.source,
         kind: row.kind ?? undefined,
+        reason: row.reason ?? undefined,
+        hrNote: row.hr_note ?? undefined,
+        agencyName: row.agency_name ?? undefined,
       })),
       censusByDate,
       extraHours: extraHours.rows.map((row) => ({
@@ -159,6 +164,7 @@ export async function loadSnapshot(client: DbClient, facilityId: string, role: M
             shift: row.shift,
             zone: row.zone,
             note: row.note,
+            decisionNote: row.decision_note ?? '',
           })),
     },
     announcements: announcements.rows.map((row) => ({
@@ -182,6 +188,7 @@ export async function loadSnapshot(client: DbClient, facilityId: string, role: M
     })),
     inviteCodes,
     emailLog: emailLog.rows.map((row) => row.payload),
+    workspace: workspace.rows[0]?.payload ?? {},
   }
 }
 
@@ -211,6 +218,7 @@ export async function saveSnapshot(
     chat?: unknown[]
     inviteCodes?: { staff?: string; agency?: string; admin?: string }
     emailLog?: unknown[]
+    workspace?: Record<string, unknown>
   },
 ) {
   assertNoResidentFields(body)
@@ -279,8 +287,8 @@ export async function saveSnapshot(
     await client.query(`DELETE FROM call_offs WHERE facility_id = $1`, [facilityId])
     for (const item of state.callOffs as Record<string, unknown>[]) {
       await client.query(
-        `INSERT INTO call_offs (id, facility_id, name, role, date, shift, zone, source, kind)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        `INSERT INTO call_offs (id, facility_id, name, role, date, shift, zone, source, kind, reason, hr_note, agency_name)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
         [
           String(item.id),
           facilityId,
@@ -291,6 +299,9 @@ export async function saveSnapshot(
           String(item.zone ?? ''),
           String(item.source ?? 'live'),
           item.kind ?? null,
+          item.reason ?? null,
+          item.hrNote ?? null,
+          item.agencyName ?? null,
         ],
       )
     }
@@ -311,8 +322,8 @@ export async function saveSnapshot(
     for (const item of state.ptoRequests as Record<string, unknown>[]) {
       await client.query(
         `INSERT INTO pto_requests (
-           id, facility_id, kind, status, staff_name, role, start_date, end_date, shift, zone, note
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+           id, facility_id, kind, status, staff_name, role, start_date, end_date, shift, zone, note, decision_note
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
         [
           String(item.id),
           facilityId,
@@ -325,6 +336,7 @@ export async function saveSnapshot(
           String(item.shift ?? '1'),
           String(item.zone ?? '1st Floor'),
           String(item.note ?? ''),
+          String(item.decisionNote ?? ''),
         ],
       )
     }
@@ -426,5 +438,13 @@ export async function saveSnapshot(
         item,
       ])
     }
+  }
+
+  if (body.workspace && typeof body.workspace === 'object') {
+    await client.query(
+      `INSERT INTO facility_workspace (facility_id, payload) VALUES ($1,$2)
+       ON CONFLICT (facility_id) DO UPDATE SET payload = EXCLUDED.payload`,
+      [facilityId, body.workspace],
+    )
   }
 }

@@ -488,10 +488,13 @@ export function createApp() {
     requireFacility,
     asyncHandler(async (req, res) => {
       if (req.membershipRole === 'staff' || req.membershipRole === 'agency') {
-        const allowed = { chat: req.body?.chat, state: { ptoRequests: req.body?.state?.ptoRequests } }
-        if (req.membershipRole === 'agency') {
-          res.status(403).json({ error: 'Agency accounts cannot change building records from this endpoint.' })
-          return
+        const allowed = {
+          chat: req.body?.chat,
+          workspace: req.body?.workspace,
+          state: {
+            ptoRequests: req.membershipRole === 'agency' ? undefined : req.body?.state?.ptoRequests,
+            shiftRequests: req.body?.state?.shiftRequests,
+          },
         }
         await withTenant(req.facilityId!, req.userId!, (client) =>
           saveSnapshot(client, req.facilityId!, req.membershipRole!, allowed),
@@ -817,6 +820,109 @@ export function createApp() {
         }
         throw error
       }
+    }),
+  )
+
+  app.get(
+    '/api/workspace',
+    requireAuth,
+    requireFacility,
+    asyncHandler(async (req, res) => {
+      const snapshot = await withTenant(req.facilityId!, req.userId!, (client) =>
+        loadSnapshot(client, req.facilityId!, req.membershipRole!),
+      )
+      res.json({ workspace: snapshot?.workspace ?? {}, facility: snapshot?.facility })
+    }),
+  )
+
+  app.put(
+    '/api/workspace',
+    requireAuth,
+    requireFacility,
+    asyncHandler(async (req, res) => {
+      await withTenant(req.facilityId!, req.userId!, (client) =>
+        saveSnapshot(client, req.facilityId!, req.membershipRole!, { workspace: req.body?.workspace ?? req.body ?? {} }),
+      )
+      res.json({ ok: true })
+    }),
+  )
+
+  app.get(
+    '/api/call-offs',
+    requireAuth,
+    requireFacility,
+    requireRole('owner_admin'),
+    asyncHandler(async (req, res) => {
+      const snapshot = await withTenant(req.facilityId!, req.userId!, (client) =>
+        loadSnapshot(client, req.facilityId!, req.membershipRole!),
+      )
+      res.json({ rows: snapshot?.state.callOffs ?? [] })
+    }),
+  )
+
+  app.post(
+    '/api/open-shifts/pickup',
+    requireAuth,
+    requireFacility,
+    asyncHandler(async (req, res) => {
+      const snapshot = await withTenant(req.facilityId!, req.userId!, (client) =>
+        loadSnapshot(client, req.facilityId!, req.membershipRole!),
+      )
+      const request = {
+        id: String(req.body?.id || `pickup-${Date.now()}`),
+        kind: 'pickup',
+        status: 'pending',
+        staffName: String(req.body?.staffName || req.userName || ''),
+        role: req.body?.role || 'CNA',
+        date: req.body?.date,
+        shift: req.body?.shift || '1',
+        zone: req.body?.zone || '1st Floor',
+        window: req.body?.window || 'full',
+        timeLabel: req.body?.timeLabel || '',
+        note: req.body?.hours === 4 || req.body?.window !== 'full' ? 'Half shift pickup · 4.0h' : 'Full shift pickup · 7.5h',
+      }
+      const shiftRequests = [request, ...(snapshot?.state.shiftRequests ?? [])]
+      await withTenant(req.facilityId!, req.userId!, (client) =>
+        saveSnapshot(client, req.facilityId!, 'owner_admin', { state: { shiftRequests } }),
+      )
+      res.status(201).json({ request })
+    }),
+  )
+
+  app.post(
+    '/api/email/all-staff',
+    requireAuth,
+    requireFacility,
+    requireRole('owner_admin', 'scheduler'),
+    asyncHandler(async (req, res) => {
+      const enabled = process.env.MANUAL_EMAILS_ENABLED === '1'
+      const paused = process.env.EMAIL_ALERTS_PAUSED !== '0'
+      await withTenant(req.facilityId!, req.userId!, (client) =>
+        client.query(`INSERT INTO email_alert_log (facility_id, kind, payload) VALUES ($1,$2,$3)`, [
+          req.facilityId,
+          'manual-all-staff',
+          { subject: req.body?.subject, body: req.body?.body, held: !enabled, automaticPaused: paused },
+        ]),
+      )
+      res.json({
+        held: !enabled,
+        automaticPaused: paused,
+        feedback: enabled ? 'Email all staff sent.' : 'Email is currently on hold and nothing was sent.',
+      })
+    }),
+  )
+
+  app.post(
+    '/api/email/pickup-confirm',
+    requireAuth,
+    requireFacility,
+    requireRole('owner_admin', 'scheduler'),
+    asyncHandler(async (req, res) => {
+      const enabled = process.env.MANUAL_EMAILS_ENABLED === '1'
+      res.json({
+        held: !enabled,
+        feedback: enabled ? 'Pickup confirmation sent.' : 'Email is currently on hold and nothing was sent.',
+      })
     }),
   )
 

@@ -251,4 +251,55 @@ describeDb('auth, tenancy, and row-level security', () => {
     const hashed = await hashPassword('password-a-1')
     expect(hashed.startsWith('$argon2')).toBe(true)
   })
+
+  it('keeps parity workspace, pickups, call-offs, and email holds inside one building', async () => {
+    const saved = await ownerA.put('/api/workspace').set('X-Facility-Id', facilityA).send({
+      workspace: {
+        outage: { status: 'all_clear', headline: 'No facility outages reported', summary: 'Maple Ridge systems are operating normally.', impacts: [], prepSteps: [] },
+        notes: [{ id: 'note-a', date: '2026-12-31', body: 'Confirm House RN before 6:45 AM', urgent: true }],
+        rotations: [{ staffName: 'Riley Hart', role: 'CNA', week1: [{ weekday: 0, timeRange: '6A-2P', hours: 7.5 }], week2: [] }],
+      },
+    })
+    expect(saved.status).toBe(200)
+
+    const other = request.agent(app)
+    await other.post('/api/auth/login').send({ email: 'owner.b@example.com', password: 'password-b-2' })
+    const leak = await other.get('/api/workspace').set('X-Facility-Id', facilityA)
+    expect(leak.status).toBe(404)
+
+    const own = await ownerA.get('/api/workspace').set('X-Facility-Id', facilityA)
+    expect(own.status).toBe(200)
+    expect(own.body.workspace.notes[0].body).toMatch(/House RN/)
+    expect(JSON.stringify(own.body)).not.toMatch(/Huntingdon|HP Staffing|SolReviva/)
+
+    const pickup = await ownerA.post('/api/open-shifts/pickup').set('X-Facility-Id', facilityA).send({
+      staffName: 'Riley Hart',
+      role: 'CNA',
+      date: '2026-12-31',
+      shift: '1',
+      window: 'full',
+    })
+    expect(pickup.status).toBe(201)
+    expect(pickup.body.request.note).toMatch(/7\.5h/)
+
+    const stolenPickup = await other.post('/api/open-shifts/pickup').set('X-Facility-Id', facilityA).send({
+      staffName: 'Intruder',
+      role: 'CNA',
+      date: '2026-12-31',
+    })
+    expect(stolenPickup.status).toBe(404)
+
+    const calloffs = await ownerA.get('/api/call-offs').set('X-Facility-Id', facilityA)
+    expect(calloffs.status).toBe(200)
+    const otherCalloffs = await other.get('/api/call-offs').set('X-Facility-Id', facilityA)
+    expect(otherCalloffs.status).toBe(404)
+
+    const mail = await ownerA.post('/api/email/all-staff').set('X-Facility-Id', facilityA).send({
+      subject: 'Holiday huddle',
+      body: 'Confirm coverage',
+    })
+    expect(mail.status).toBe(200)
+    expect(mail.body.held).toBe(true)
+    expect(mail.body.automaticPaused).toBe(true)
+  })
 })
