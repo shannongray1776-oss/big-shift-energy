@@ -1,4 +1,4 @@
-import { AGENCIES } from '../lib/coverage'
+import { AGENCIES, agencyPortalLabel } from '../lib/coverage'
 import { SHIFTS, shiftLabel } from '../lib/staffing'
 import type {
   AgencyName,
@@ -54,7 +54,7 @@ export default function AgencySyncPanel({
   const openPosts = dayPosts.filter((post) => post.status === 'open')
 
   return (
-    <Modal title="Agency Sync · AllShifts + Eshyft" onClose={onClose} wide>
+    <Modal title="Agency Sync · your agency staffing portals" onClose={onClose} wide>
       <div className="agency-sync" data-testid="agency-sync-panel">
         <p className="muted">
           One-click posting for open NEED shifts, with standing call-off buffers and a live hourly pickup and
@@ -66,10 +66,10 @@ export default function AgencySyncPanel({
             Post open shifts to both
           </button>
           <button className="btn btn-ghost btn-small" type="button" onClick={() => onPostOpenDay(['AllShifts'])}>
-            Post to AllShifts
+            Post to {agencyPortalLabel('AllShifts')}
           </button>
           <button className="btn btn-ghost btn-small" type="button" onClick={() => onPostOpenDay(['Eshyft'])}>
-            Post to Eshyft
+            Post to {agencyPortalLabel('Eshyft')}
           </button>
           <button className="btn btn-ghost btn-small" type="button" data-testid="run-hourly-sync" onClick={onRunSync}>
             Run hourly sync
@@ -133,7 +133,7 @@ export default function AgencySyncPanel({
                         type="button"
                         onClick={() => onPostNeed(slot, [agency])}
                       >
-                        {agency}
+                        {agencyPortalLabel(agency)}
                       </button>
                     ))}
                     <button className="btn btn-primary btn-tiny" type="button" onClick={() => onPostNeed(slot, ['AllShifts', 'Eshyft'])}>
@@ -149,14 +149,14 @@ export default function AgencySyncPanel({
         <section>
           <h3>Posted NEED requests</h3>
           {needPosts.length === 0 ? (
-            <p className="muted">No AllShifts or Eshyft NEED posts for this day yet.</p>
+            <p className="muted">No agency portal NEED posts for this day yet.</p>
           ) : (
             <ul className="agency-post-list">
               {needPosts.map((post) => (
                 <li key={post.id} className={`agency-post ${post.status}`}>
                   <div>
                     <strong>
-                      {post.agency} · {post.role}
+                      {agencyPortalLabel(post.agency)} · {post.role}
                     </strong>
                     <p className="muted">
                       {shiftLabel(post.shift)} · {post.timeLabel} · {post.zone} · {post.status}
@@ -198,7 +198,7 @@ export default function AgencySyncPanel({
                 <li key={post.id} className={`agency-post ${post.status}`}>
                   <div>
                     <strong>
-                      {post.agency} · {post.role} buffer
+                      {agencyPortalLabel(post.agency)} · {post.role} buffer
                     </strong>
                     <p className="muted">
                       {shiftLabel(post.shift)} · {post.timeLabel} · {post.status}

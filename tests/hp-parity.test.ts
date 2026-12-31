@@ -214,9 +214,9 @@ describe('email alerts', () => {
       expect(payload.from).toBe(EMAIL_FROM)
       expect(payload.replyTo).toBe(EMAIL_REPLY_TO)
       expect(payload.html).toContain('BIG SHIFT ENERGY')
-      expect(payload.html).toContain('#07294A')
-      expect(payload.html).toContain('#D4A843')
-      expect(payload.html).toContain('Plus Jakarta Sans')
+      expect(payload.html).toContain('#0B192C')
+      expect(payload.html).toContain('#F4B942')
+      expect(payload.html).toContain('Space Grotesk')
       expect(payload.html).toContain('Inter')
       expect(payload.text).toContain(EMAIL_BRAND === 'Big Shift Energy' ? 'https://demo.test/demo?tab=' : '')
       expect(payload.html).not.toMatch(/Huntingdon|HP Staffing|SolReviva/i)
@@ -281,7 +281,7 @@ describe('email alerts', () => {
     for (const payload of [need, announcement]) {
       expect(payload.html).toContain('role="presentation"')
       expect(payload.html).toContain('BIG SHIFT ENERGY')
-      expect(payload.html).toContain('/brand/bse-icon.png')
+      expect(payload.html).toContain('/brand/app-icon.png')
       expect(payload.html).toContain('View ')
       expect(payload.html).toContain('You received this because email alerts are on')
       expect(payload.html).not.toMatch(/Huntingdon|HP Staffing|SolReviva/i)
@@ -528,29 +528,64 @@ function sampleMessage(to: string): EmailAlertMessage {
 }
 
 describe('landing page arc and copy guardrails', () => {
-  it('tells Story, Problems, Solutions, and Benefits without banned marketing terms', () => {
+  it('covers the redesigned public sections without banned marketing terms', () => {
     const source = readFileSync(new URL('../src/pages/LandingPage.tsx', import.meta.url), 'utf8')
     expect(source).toContain('data-testid="landing-story"')
     expect(source).toContain('data-testid="landing-problems"')
-    expect(source).toContain('data-testid="landing-solutions"')
+    expect(source).toContain('data-testid="landing-features"')
     expect(source).toContain('data-testid="landing-benefits"')
     expect(source).toContain('landing-reel')
     expect(source).toContain('src="/bse-landing-reel.mp4?v=2"')
     expect(source).toContain('controls')
     expect(source).toContain('playsInline')
     expect(source).toContain('preload="metadata"')
-    expect(source).toContain('Read full story')
-    expect(source).toContain('See details')
-    expect(source).toContain('testId="expand-solutions"')
-    expect(source).toContain('testId="expand-story"')
-    expect(source).not.toMatch(/tracker|tracking|Huntingdon|HP Staffing|SolReviva/i)
-    const story = source.slice(source.indexOf('landing-story'), source.indexOf('landing-problems'))
+    expect(source).toContain('Take control of your staffing. Before your staffing takes')
+    expect(source).toContain('shannon-gray-640.jpg')
+    expect(source).not.toMatch(/tracker|tracking|Huntingdon|HP Staffing|SolReviva|dummy-proof/i)
+    const storyStart = source.indexOf('landing-story')
+    const story = source.slice(storyStart, source.indexOf('id="implementation"'))
     expect(story).not.toMatch(/\bLPN\b/)
-    expect(source.indexOf('landing-reel')).toBeLessThan(source.indexOf('tile-nav-section'))
-    expect(source.indexOf('tile-nav-section')).toBeLessThan(source.indexOf('landing-story'))
+    expect(story).toContain('— Shannon Gray, ADON')
+    expect(story).toContain('Assistant Director of Nursing | Infection Prevention Certified')
+    expect(source).toContain('$199/mo')
+    expect(source).toContain('$1,990/yr')
+    expect(source).toContain('$100/mo')
+    expect(source).toContain('$99/mo')
+    expect(source).toContain('2 buildings = $299/mo')
+    expect(source).toContain('3 buildings = $399/mo')
+    expect(source).toContain('Multi-Facility')
+    expect(source).toContain('3 months free')
+    expect(source).toContain('Connects confirmations from your agency staffing portals.')
+    expect(source).not.toMatch(/\$105|\$225|\$159|20% off|Launch Plan|90 days free/)
+    expect(source).not.toMatch(/allshift|eshyft|shiftkey|incredible health/i)
+    expect(source.indexOf('id="hero"')).toBeLessThan(source.indexOf('landing-problems'))
+    expect(source.indexOf('landing-problems')).toBeLessThan(storyStart)
+    expect(source.indexOf('landing-reel')).toBeGreaterThan(storyStart)
     const demo = readFileSync(new URL('../src/pages/DemoPage.tsx', import.meta.url), 'utf8')
     expect(demo).not.toMatch(/bse-landing-reel|landing-reel|<video|pricing|SolReviva|\/onboarding|tracker|tracking/i)
     expect(demo).not.toMatch(/\$\d/)
     expect(demo).not.toMatch(/href=["']\/["']|to=["']\/["']/)
+    const publicCopy = [
+      '../src/pages/LandingPage.tsx',
+      '../src/pages/TermsPage.tsx',
+      '../src/pages/PrivacyPage.tsx',
+      '../src/pages/JoinPage.tsx',
+      '../src/components/DemoGuide.tsx',
+      '../src/components/AgencySyncPanel.tsx',
+      '../src/components/ShiftBoard.tsx',
+      '../src/data/sample.ts',
+      '../index.html',
+    ]
+      .map((file) => readFileSync(new URL(file, import.meta.url), 'utf8'))
+      .join('\n')
+    expect(publicCopy).not.toMatch(/Post to AllShifts|Post to Eshyft|such as AllShifts|AllShifts confirmed|Agency Sync · AllShifts/i)
+    expect(publicCopy).not.toMatch(/shiftkey|incredible health/i)
+    const terms = readFileSync(new URL('../src/pages/TermsPage.tsx', import.meta.url), 'utf8')
+    expect(terms).toContain('connects confirmations from')
+    expect(terms).toContain('your agency staffing portals')
+    expect(terms).not.toMatch(/allshift|eshyft/i)
+    const brand = readFileSync(new URL('../src/components/BrandMark.tsx', import.meta.url), 'utf8')
+    expect(brand).toContain('/brand/app-icon.png')
+    expect(brand).not.toContain('bse-icon')
   })
 })

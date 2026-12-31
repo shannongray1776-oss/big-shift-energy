@@ -14,9 +14,9 @@ export const LEAD_ROLES = [
 
 export const LEAD_INTERESTS = [
   '15-Min Walkthrough',
-  'Founding Facility (90 days free → $150/mo for life)',
-  'Early Adopter ($105/mo × 3 mo → $199/mo)',
-  'Multi-Facility Lifetime Discount (2+ buildings)',
+  'Founding Facility (3 months free → $150/mo for life)',
+  'Standard ($199/mo per building, 14-day trial)',
+  'Multi-Facility (personalized group pricing)',
 ] as const
 
 export type LeadRole = (typeof LEAD_ROLES)[number]
@@ -24,11 +24,11 @@ export type LeadInterest = (typeof LEAD_INTERESTS)[number]
 
 export const DEFAULT_LEAD_INTEREST: LeadInterest = '15-Min Walkthrough'
 export const FOUNDING_LEAD_INTEREST: LeadInterest =
-  'Founding Facility (90 days free → $150/mo for life)'
-export const EARLY_ADOPTER_LEAD_INTEREST: LeadInterest =
-  'Early Adopter ($105/mo × 3 mo → $199/mo)'
+  'Founding Facility (3 months free → $150/mo for life)'
+export const STANDARD_LEAD_INTEREST: LeadInterest =
+  'Standard ($199/mo per building, 14-day trial)'
 export const MULTI_FACILITY_LEAD_INTEREST: LeadInterest =
-  'Multi-Facility Lifetime Discount (2+ buildings)'
+  'Multi-Facility (personalized group pricing)'
 
 export const DEMO_LEAD_INTERESTS = ['15-Min Walkthrough', 'Multiple buildings'] as const
 export const DEMO_MULTI_FACILITY_INTEREST = 'Multiple buildings'
@@ -206,8 +206,8 @@ export async function submitLead(values: LeadFormValues, source = 'Website'): Pr
 
 export function modalTitleForInterest(interest: LeadInterest): string {
   if (interest === FOUNDING_LEAD_INTEREST) return 'Claim a Founding Spot'
-  if (interest === EARLY_ADOPTER_LEAD_INTEREST) return 'Talk through a building'
-  if (interest === MULTI_FACILITY_LEAD_INTEREST) return 'Ask about multiple buildings'
+  if (interest === STANDARD_LEAD_INTEREST) return 'Start a 14-day trial'
+  if (interest === MULTI_FACILITY_LEAD_INTEREST) return 'Build your plan'
   return 'Book a 15-Min Walkthrough'
 }
 

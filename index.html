@@ -2,28 +2,64 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="/favicon.ico?v=3" sizes="any" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=3" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=3" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
-    <link rel="manifest" href="/manifest.webmanifest?v=3" />
-    <meta name="theme-color" content="#07294A" />
+    <link rel="icon" href="/favicon.ico?v=c4" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=c4" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=c4" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=c4" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png?v=c4" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=c4" />
+    <link rel="manifest" href="/manifest.webmanifest?v=c4" />
+    <meta name="theme-color" content="#0B192C" />
     <meta name="apple-mobile-web-app-title" content="Big Shift Energy" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Big Shift Energy helps skilled nursing and assisted living teams run live floor staffing, PPD math, agency hours, call-off logging, and daily zone sheets or master monthly schedules."
+      content="Big Shift Energy is the staffing command center built specifically for skilled nursing and long-term care. Manage schedules, PPD, agency coverage, and team communication in one live workspace."
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Big Shift Energy" />
+    <meta property="og:title" content="Big Shift Energy — Staffing command center for skilled nursing" />
+    <meta
+      property="og:description"
+      content="Take control of your staffing. Built by nursing leadership. Designed for the floor. Actively used in long-term care."
+    />
+    <meta property="og:url" content="https://bigshiftenergy.app/" />
+    <meta property="og:image" content="https://bigshiftenergy.app/og-image.png?v=c4" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Big Shift Energy — Staffing command center for skilled nursing" />
+    <meta
+      name="twitter:description"
+      content="The staffing command center built specifically for skilled nursing and long-term care."
+    />
+    <meta name="twitter:image" content="https://bigshiftenergy.app/og-image.png?v=c4" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
-    <title>Big Shift Energy — Floor staffing for nursing homes</title>
+    <title>Big Shift Energy — Staffing command center for skilled nursing</title>
+    <style>
+      .boot-splash {
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #0b192c;
+        color: #f7f8fa;
+        font-family: Inter, sans-serif;
+      }
+      .boot-splash img {
+        width: 88px;
+        height: 88px;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot-splash" aria-hidden="true">
+        <img src="/brand/app-icon.png?v=c4" width="88" height="88" alt="" />
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
