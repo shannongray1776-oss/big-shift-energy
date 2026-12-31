@@ -91,8 +91,12 @@ const FAQS = [
     a: 'Yes. Multi-facility operators can run dedicated workspaces for each building. A centralized multi-facility dashboard is not part of the current product.',
   },
   {
-    q: 'What is included in the founding pilot?',
-    a: 'The first five eligible facilities receive 90 days free, white-glove onboarding, and help with the existing schedule template. After the pilot, the locked-in founding rate is $150 per facility per month.',
+    q: 'How does pricing work?',
+    a: 'The first building is $199 per month flat, not per user, with a 14-day free trial and a card required. Annual billing is $1,990 per building per year. Each additional building is $100 per month. Groups can request personalized Multi-Facility pricing. The AI Staffing Assistant is an optional $99 per building per month add-on.',
+  },
+  {
+    q: 'Who can join Founding Facilities?',
+    a: 'Founding Facilities are hand-picked and by invitation only. Invited buildings receive 3 months free, then $150 per building per month for life.',
   },
   {
     q: 'How does onboarding work?',
@@ -142,8 +146,8 @@ export default function LandingPage() {
                 <Link className="btn btn-primary" to="/demo">
                   Explore the Live Demo
                 </Link>
-                <PlanCheckoutButton plan="founding" className="btn btn-navy">
-                  Start Your Free Pilot
+                <PlanCheckoutButton plan="standard" className="btn btn-navy">
+                  Start 14-day trial
                 </PlanCheckoutButton>
               </div>
             </div>
@@ -494,24 +498,10 @@ export default function LandingPage() {
             </p>
             <div className="price-grid">
               <article className="price-card featured">
-                <p className="spotlight-badge">First five eligible facilities</p>
-                <h3>Founding Pilot</h3>
-                <p className="price">90 days free</p>
-                <p>Then $150 per facility per month at the locked-in founding rate.</p>
-                <ul>
-                  <li>White-glove onboarding</li>
-                  <li>Existing schedule template assistance</li>
-                  <li>Access to the supported staffing platform</li>
-                  <li>No obligation during the pilot period, subject to clearly stated terms</li>
-                </ul>
-                <PlanCheckoutButton plan="founding" className="btn btn-primary">
-                  Claim a Founding Spot
-                </PlanCheckoutButton>
-              </article>
-              <article className="price-card">
-                <h3>Launch Plan</h3>
-                <p className="price">$105 per facility per month</p>
-                <p>For the first three months. Then $199 per facility per month.</p>
+                <p className="spotlight-badge">Self-serve</p>
+                <h3>Standard</h3>
+                <p className="price">$199/mo</p>
+                <p>Flat per building, not per user. 14-day free trial, card required.</p>
                 <ul>
                   <li>Unlimited Admin and Floor Supervisor logins</li>
                   <li>Live PPD and configured staffing ratios</li>
@@ -519,25 +509,80 @@ export default function LandingPage() {
                   <li>Call-off log and zones or master monthly schedule PDFs</li>
                   <li>Shift requests, PTO review, announcements, and team chat</li>
                 </ul>
-                <PlanCheckoutButton plan="launch" className="btn btn-navy">
-                  Get Started
+                <PlanCheckoutButton plan="standard" className="btn btn-primary">
+                  Start 14-day trial
                 </PlanCheckoutButton>
               </article>
               <article className="price-card">
-                <h3>Multi-Facility Pricing</h3>
-                <p className="price">$225/mo</p>
-                <p>2 facilities for $225/month total, instead of $300 at the $150 founding comparison — saving $75/month.</p>
+                <h3>Annual</h3>
+                <p className="price">$1,990/yr</p>
+                <p>Per building. Two months free compared with monthly billing.</p>
                 <ul>
-                  <li>2 facilities covered</li>
-                  <li>Total monthly cost: $225</li>
-                  <li>Amount saved: $75/month against $300</li>
-                  <li>3+ buildings receive scaled discounts after a pricing conversation</li>
-                  <li>Eligibility is confirmed during inquiry</li>
+                  <li>Same Standard workspace for one building</li>
+                  <li>$1,990 per year instead of $2,388</li>
+                  <li>14-day free trial, card required</li>
+                </ul>
+                <PlanCheckoutButton plan="standard" className="btn btn-navy">
+                  Start 14-day trial
+                </PlanCheckoutButton>
+              </article>
+              <article className="price-card">
+                <h3>Additional buildings</h3>
+                <p className="price">$100/mo</p>
+                <p>Each additional building is $100 per month. The first building stays $199/mo flat.</p>
+                <ul>
+                  <li>2 buildings = $299/mo</li>
+                  <li>3 buildings = $399/mo</li>
+                  <li>Each building keeps its own workspace</li>
                 </ul>
                 <button className="btn btn-ghost" type="button" onClick={() => setLeadInterest(MULTI_FACILITY_LEAD_INTEREST)}>
-                  Discuss Multi-Facility Pricing
+                  Discuss multi-building
                 </button>
               </article>
+              <article className="price-card">
+                <h3>AI Staffing Assistant</h3>
+                <p className="price">$99/mo</p>
+                <p>Optional add-on, per building. Connects agency portal confirmations such as AllShifts and Eshyft.</p>
+                <ul>
+                  <li>Optional add-on to Standard or Annual</li>
+                  <li>Agency confirmation follow-up in the staffing workspace</li>
+                  <li>Does not replace facility review of agency fills</li>
+                </ul>
+                <button className="btn btn-ghost" type="button" onClick={() => setLeadInterest(DEFAULT_LEAD_INTEREST)}>
+                  Ask about the add-on
+                </button>
+              </article>
+              <article className="price-card">
+                <p className="spotlight-badge">By invitation</p>
+                <h3>Founding Facilities</h3>
+                <p className="price">3 months free</p>
+                <p>Hand-picked only. Then $150 per building per month for life.</p>
+                <ul>
+                  <li>Invitation required</li>
+                  <li>Hands-on onboarding for invited buildings</li>
+                  <li>Locked-in founding rate after the free period</li>
+                </ul>
+                <button className="btn btn-navy" type="button" onClick={() => setLeadInterest(FOUNDING_LEAD_INTEREST)}>
+                  Claim a Founding spot
+                </button>
+              </article>
+            </div>
+            <div className="multi-facility-line">
+              <div>
+                <h3>Multi-Facility</h3>
+                <p>
+                  Personalized pricing for groups based on their specific needs. Tell us how many buildings you run and
+                  we will build a plan with you.
+                </p>
+              </div>
+              <div className="hero-actions">
+                <button className="btn btn-primary" type="button" onClick={() => setLeadInterest(MULTI_FACILITY_LEAD_INTEREST)}>
+                  Build your plan
+                </button>
+                <a className="btn btn-ghost" href="mailto:shannon@bigshiftenergy.app">
+                  Contact us
+                </a>
+              </div>
             </div>
           </div>
         </section>
@@ -638,8 +683,8 @@ export default function LandingPage() {
               <Link className="btn btn-primary" to="/demo">
                 Explore the Live Demo
               </Link>
-              <PlanCheckoutButton plan="founding" className="btn btn-ghost">
-                Start Your Free Pilot
+              <PlanCheckoutButton plan="standard" className="btn btn-ghost">
+                Start 14-day trial
               </PlanCheckoutButton>
               <button className="btn btn-ghost" type="button" onClick={() => setLeadInterest(DEFAULT_LEAD_INTEREST)}>
                 Schedule a 15-Minute Walkthrough
@@ -658,9 +703,9 @@ export default function LandingPage() {
         <Link className="btn btn-primary" to="/demo">
           Live Demo
         </Link>
-        <button className="btn btn-ghost" type="button" onClick={() => setLeadInterest(FOUNDING_LEAD_INTEREST)}>
-          Free Pilot
-        </button>
+        <PlanCheckoutButton plan="standard" className="btn btn-ghost">
+          Start trial
+        </PlanCheckoutButton>
       </div>
 
       {leadInterest ? <WalkthroughModal interest={leadInterest} onClose={() => setLeadInterest(null)} /> : null}

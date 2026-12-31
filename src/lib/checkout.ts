@@ -1,10 +1,12 @@
 export const STRIPE_PAYMENT_LINKS = { foundingPilotUrl: '', launchPlanUrl: '' }
 export const LEGAL_ENTITY = 'SolReviva Longevity LLC'
 
-export type CheckoutPlan = 'founding' | 'launch'
+export type CheckoutPlan = 'founding' | 'standard'
 
-export const FOUNDING_PLAN_LABEL = 'Founding Pilot — 90 days free, then $150/mo for life'
-export const LAUNCH_PLAN_LABEL = 'Launch Plan — $105/mo × 3 mo, then $199/mo'
+export const FOUNDING_PLAN_LABEL =
+  'Founding Facilities — by invitation, 3 months free, then $150/mo for life'
+export const STANDARD_PLAN_LABEL =
+  'Standard — $199/mo per building, 14-day free trial, card required'
 
 export function isStripePaymentLink(url: string): boolean {
   return /^https:\/\/buy\.stripe\.com\/.+/i.test(url.trim())
@@ -24,9 +26,10 @@ export function checkoutHrefForPlan(plan: CheckoutPlan): string {
 }
 
 export function planFromQuery(value: string | null): CheckoutPlan {
-  return value === 'launch' ? 'launch' : 'founding'
+  if (value === 'founding') return 'founding'
+  return 'standard'
 }
 
 export function planLabel(plan: CheckoutPlan): string {
-  return plan === 'launch' ? LAUNCH_PLAN_LABEL : FOUNDING_PLAN_LABEL
+  return plan === 'founding' ? FOUNDING_PLAN_LABEL : STANDARD_PLAN_LABEL
 }

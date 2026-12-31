@@ -13,13 +13,17 @@ export default function TermsPage() {
           data is fictional and isolated from production facilities.
         </p>
         <p>
-          Founding Pilot: the first five eligible facilities may receive 90 days free, then $150 per facility per month
-          at the locked-in founding rate, subject to written terms confirmed during onboarding. There is no obligation
-          during the pilot period beyond those stated terms.
+          Standard: the first building is $199 per month flat, not per user. A 14-day free trial is available, and a card
+          is required. Annual billing is $1,990 per building per year. Each additional building is $100 per month.
+          Multi-Facility groups can request personalized pricing based on their specific needs.
         </p>
         <p>
-          Launch Plan: $105 per facility per month for the first three months, then $199 per facility per month.
-          Multi-facility pricing is confirmed during inquiry.
+          AI Staffing Assistant is an optional add-on at $99 per building per month. It connects agency portal
+          confirmations such as AllShifts and Eshyft.
+        </p>
+        <p>
+          Founding Facilities are hand-picked and by invitation only. Invited buildings receive 3 months free, then $150
+          per building per month for life, subject to written terms confirmed during onboarding.
         </p>
         <p>
           Big Shift Energy supports staffing oversight. It does not replace a facility’s duty to verify staffing

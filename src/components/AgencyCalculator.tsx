@@ -4,7 +4,6 @@ const BLENDED_AGENCY_RATE = 64
 const WEEKS_PER_MONTH = 4.33
 const SHIFTS_CUT = 2
 const HOURS_PER_SHIFT = 8
-const EARLY_ADOPTER_PRICE = 105
 const STANDARD_PRICE = 199
 
 const STRATEGY_CARDS = [
@@ -45,7 +44,6 @@ export default function AgencyCalculator() {
       monthlyHours,
       monthlySpend,
       monthlySavings,
-      roiVsEarly: monthlySavings / EARLY_ADOPTER_PRICE,
       roiVsStandard: monthlySavings / STANDARD_PRICE,
     }
   }, [weeklyHours])
@@ -99,8 +97,7 @@ export default function AgencyCalculator() {
             <span>Pays for itself</span>
             <strong data-testid="agency-roi">{figures.roiVsStandard.toFixed(1)}×</strong>
             <small>
-              {money(figures.monthlySavings)} vs. $105–$199/mo · {figures.roiVsEarly.toFixed(1)}× early adopter ·{' '}
-              {figures.roiVsStandard.toFixed(1)}× standard
+              {money(figures.monthlySavings)} vs. $199/mo · {figures.roiVsStandard.toFixed(1)}× standard
             </small>
           </article>
         </div>
