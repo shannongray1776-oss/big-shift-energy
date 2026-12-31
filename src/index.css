@@ -2951,6 +2951,92 @@ textarea:focus-visible,
   }
 }
 
+.print-hours-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.print-hours-col,
+.print-hours-daily {
+  border: 1px solid #c5d0dc;
+  min-width: 0;
+}
+.print-hours-col h2,
+.print-hours-daily h2 {
+  margin: 0;
+  background: #07294A;
+  color: white;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+.print-hours-col ul,
+.print-hours-daily ul {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  display: grid;
+  gap: 4px;
+}
+.print-hours-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.print-hours-line.tone-rn { background: #d9e6f5; color: #07294A; }
+.print-hours-line.tone-rn-agency { background: #fde8c8; color: #8a4b08; }
+.print-hours-line.tone-lpn { background: #dceaf8; color: #1d4e89; }
+.print-hours-line.tone-lpn-agency { background: #f8e0c4; color: #9a4d0f; }
+.print-hours-line.tone-cna { background: #dcefe3; color: #1f7a4d; }
+.print-hours-line.tone-cna-agency { background: #f6e2b8; color: #8a5a00; }
+.print-hours-total,
+.print-hours-split {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 4px 8px 6px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.print-hours-total { background: #07294A; color: white; }
+.print-hours-daily { margin-top: 12px; }
+.print-hours-note { margin: 8px 0 0; color: #4d6278; }
+.calloff-card-head {
+  display: grid;
+  gap: 2px;
+}
+.calloff-card-head span {
+  color: #4d6278;
+  font-weight: 700;
+}
+.calloff-log-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.calloff-entry {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #d5dee8;
+}
+.calloff-entry-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0;
+  font-weight: 700;
+}
+@media (max-width: 720px) {
+  .print-hours-columns { grid-template-columns: 1fr; }
+  .calloff-entry-line { flex-direction: column; gap: 2px; }
+}
+
 .print-page-hours {
   break-before: page;
   page-break-before: always;

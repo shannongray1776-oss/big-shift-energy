@@ -1,11 +1,10 @@
 import { PaPpdBadge } from './PaRatioBadge'
 import ClampedText from './ClampedText'
-import HoursBreakdownCard from './HoursBreakdownCard'
 import type { ComplianceTrend } from '../lib/complianceTrend'
 import type { Announcement } from '../lib/announcements'
 import type { PaPpdCompliance } from '../lib/paRatios'
 import { formatPpd } from '../lib/staffing'
-import type { Assignment, ChatMessage, DayMetrics, ExtraHoursEntry, NeedSlot } from '../lib/types'
+import type { ChatMessage, DayMetrics, NeedSlot } from '../lib/types'
 
 function ComplianceTrendCard({ trend }: { trend: ComplianceTrend }) {
   return (
@@ -27,9 +26,6 @@ export default function DashboardHome({
   trend,
   announcements,
   chatPreview,
-  assignments,
-  date,
-  extraHours,
   onOpenDaily,
   onOpenNotifications,
   onOpenAnnouncements,
@@ -44,9 +40,6 @@ export default function DashboardHome({
   trend: ComplianceTrend
   announcements: Announcement[]
   chatPreview: ChatMessage[]
-  assignments: Assignment[]
-  date: string
-  extraHours: ExtraHoursEntry[]
   onOpenDaily: () => void
   onOpenNotifications: () => void
   onOpenAnnouncements: () => void
@@ -86,7 +79,6 @@ export default function DashboardHome({
       <PaPpdBadge compliance={paPpd} />
 
       <ComplianceTrendCard trend={trend} />
-      <HoursBreakdownCard assignments={assignments} date={date} extraHours={extraHours} />
 
       <div className="dash-split dash-lower">
         <section className="dash-panel dash-panel-announcements">

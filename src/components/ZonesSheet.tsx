@@ -9,7 +9,21 @@ import {
   formatPpd,
   lastName,
 } from '../lib/staffing'
-import type { Assignment, BoardRow, ExtraHoursEntry, ShiftId, Zone } from '../lib/types'
+import type { Assignment, BoardRow, ExtraHoursEntry, ShiftHoursRow, ShiftId, Zone } from '../lib/types'
+
+function hoursLines(table: ShiftHoursRow[], shift?: ShiftId) {
+  const roles = ['RN', 'LPN', 'CNA'] as const
+  return roles.flatMap((role) => {
+    const row = table.find((item) => item.role === role)
+    const regular = shift ? (row?.byShift[shift].regular ?? 0) : (row?.total.regular ?? 0)
+    const agency = shift ? (row?.byShift[shift].agency ?? 0) : (row?.total.agency ?? 0)
+    const tone = role.toLowerCase()
+    return [
+      { key: `${role}-regular`, label: `Regular ${role} hours`, hours: regular, tone, agency: false },
+      { key: `${role}-agency`, label: `Agency ${role} hours`, hours: agency, tone: `${tone}-agency`, agency: true },
+    ]
+  })
+}
 
 function sheetName(row: BoardRow): string {
   if (row.kind === 'need' && row.need) return row.need.detail ?? `NEED ${row.need.role} ${row.need.timeLabel}`
@@ -180,32 +194,52 @@ export default function ZonesSheet({
             </div>
           </div>
         </header>
-        <table className="hours-table">
-          <thead>
-            <tr>
-              <th>Role</th>
-              {SHIFTS.map((shift) => (
-                <th key={shift.id}>{shift.label}</th>
-              ))}
-              <th>Day total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {metrics.hoursTable.map((row) => (
-              <tr key={row.role}>
-                <td>{row.role}</td>
-                {SHIFTS.map((shift) => (
-                  <td key={shift.id}>
-                    Regular {formatHours(row.byShift[shift.id].regular)} · Agency {formatHours(row.byShift[shift.id].agency)}
-                  </td>
-                ))}
-                <td>
-                  Regular {formatHours(row.total.regular)} · Agency {formatHours(row.total.agency)}
-                </td>
-              </tr>
+        <p className="print-hours-note">Entered hours only. Call-Off, NCNS, NEED, and Canceled rows count as 0. Half-shifts use the same hour math as PPD.</p>
+        <div className="print-hours-columns" data-testid="print-hours-columns">
+          {SHIFTS.map((shift) => {
+            const lines = hoursLines(metrics.hoursTable, shift.id)
+            const regular = lines.filter((line) => !line.agency).reduce((sum, line) => sum + line.hours, 0)
+            const agency = lines.filter((line) => line.agency).reduce((sum, line) => sum + line.hours, 0)
+            return (
+              <section key={shift.id} className="print-hours-col">
+                <h2>
+                  {shift.label} {shift.hours}
+                </h2>
+                <ul>
+                  {lines.map((line) => (
+                    <li key={line.key} className={`print-hours-line tone-${line.tone}`}>
+                      <span>{line.label}</span>
+                      <strong>{formatHours(line.hours)}</strong>
+                    </li>
+                  ))}
+                </ul>
+                <p className="print-hours-total">
+                  <span>Shift total</span>
+                  <strong>{formatHours(regular + agency)}</strong>
+                </p>
+                <p className="print-hours-split">
+                  <span>Regular {formatHours(regular)}</span>
+                  <span>Agency {formatHours(agency)}</span>
+                </p>
+              </section>
+            )
+          })}
+        </div>
+        <section className="print-hours-daily" data-testid="print-hours-daily">
+          <h2>Daily totals</h2>
+          <ul>
+            {hoursLines(metrics.hoursTable).map((line) => (
+              <li key={line.key} className={`print-hours-line tone-${line.tone}`}>
+                <span>{line.label}</span>
+                <strong>{formatHours(line.hours)}</strong>
+              </li>
             ))}
-          </tbody>
-        </table>
+          </ul>
+          <p className="print-hours-total">
+            <span>Whole house hours</span>
+            <strong>{formatHours(metrics.totalHours)}</strong>
+          </p>
+        </section>
       </article>
     </div>
   )

@@ -28,7 +28,10 @@ export interface LiveWorkspace {
   week1Sunday?: string
   emailPrefs?: Record<string, boolean>
   history?: { id: string; at: string; summary: string }[]
+  previousAssignments?: unknown
   attachments?: { id: string; name: string; mime: string; dataUrl: string }[]
+  rotationPreview?: string
+  rotationPreviewData?: unknown
 }
 
 const STATUS_LABEL = {
@@ -210,13 +213,21 @@ export function CallOffLogPanel({
       <div className="calloff-list">
         {grouped.map((group) => (
           <article className="calloff-card" key={group.key}>
-            <strong>{group.displayName}</strong>
-            <span>
-              {group.role} · {group.count}
-            </span>
+            <div className="calloff-card-head">
+              <strong>{group.displayName}</strong>
+              <span>
+                {group.role} · {group.count} event{group.count === 1 ? '' : 's'}
+              </span>
+            </div>
             {group.records.map((record) => (
-              <label key={record.id}>
-                {record.date} · {record.kind === 'ncns' ? 'NCNS' : 'Call-Off'} · {record.reason || 'No reason'}
+              <div className="calloff-entry" key={record.id}>
+                <p className="calloff-entry-line">
+                  <span>{record.role}</span>
+                  <span>{(record.hours ?? 7.5).toFixed(1)}h</span>
+                  <span>{record.date}</span>
+                  <span>{record.kind === 'ncns' ? 'NCNS' : 'Call-Off'}</span>
+                  <span>{record.reason || 'No reason'}</span>
+                </p>
                 <input
                   value={record.hrNote ?? ''}
                   placeholder="HR note"
@@ -231,12 +242,13 @@ export function CallOffLogPanel({
                 >
                   Undo / Remove
                 </button>
-              </label>
+              </div>
             ))}
           </article>
         ))}
       </div>
       <form
+        className="calloff-log-form"
         onSubmit={(event) => {
           event.preventDefault()
           if (!manual.name.trim() || !manual.date) return
@@ -331,13 +343,20 @@ export function MasterRotationPanel({
   month,
   week1Sunday,
   onChange,
+  onPreview,
+  previewText,
+  onApply,
 }: {
   rotations: MasterRotation[]
   month: string
   week1Sunday: string
   onChange: (rotations: MasterRotation[]) => void
+  onPreview?: (rotation: MasterRotation) => void
+  previewText?: string
+  onApply?: (rotation: MasterRotation) => void
 }) {
   const [name, setName] = useState('')
+  const [role, setRole] = useState('CNA')
   const [week, setWeek] = useState<1 | 2>(1)
   const [week1, setWeek1] = useState<number[]>([])
   const [week2, setWeek2] = useState<number[]>([])
@@ -384,13 +403,18 @@ export function MasterRotationPanel({
         ))}
       </div>
       <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Staff name" />
+      <select value={role} onChange={(event) => setRole(event.target.value)} aria-label="Rotation role">
+        <option>RN</option>
+        <option>LPN</option>
+        <option>CNA</option>
+      </select>
       <button
         type="button"
         className="btn btn-primary btn-small"
         onClick={() => {
           if (!name.trim()) return
           const toDays = (days: number[]) => days.map((weekday) => ({ weekday, timeRange: preset.timeRange, hours: preset.hours }))
-          onChange([{ staffName: name.trim(), role: 'CNA', week1: toDays(week1), week2: toDays(week2) }, ...rotations])
+          onChange([{ staffName: name.trim(), role, week1: toDays(week1), week2: toDays(week2) }, ...rotations])
         }}
       >
         Save rotation
@@ -399,8 +423,19 @@ export function MasterRotationPanel({
         <article key={rotation.staffName} className="calloff-card">
           <strong>{rotation.staffName}</strong>
           <p>{rotationSummary(rotation)}</p>
+          {onPreview ? (
+            <button type="button" className="btn btn-ghost btn-small" onClick={() => onPreview(rotation)}>
+              Preview apply
+            </button>
+          ) : null}
+          {onApply ? (
+            <button type="button" className="btn btn-primary btn-small" onClick={() => onApply(rotation)}>
+              Apply to live month
+            </button>
+          ) : null}
         </article>
       ))}
+      {previewText ? <p data-testid="rotation-preview">{previewText}</p> : null}
       {preview.length ? <p data-testid="rotation-preview">Preview {month}: {preview.join(', ')}</p> : null}
     </section>
   )
