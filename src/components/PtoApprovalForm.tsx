@@ -3,7 +3,7 @@ import { FACILITY_NAME, shiftLabel } from '../lib/staffing'
 import { ptoDateLabel } from '../lib/pto'
 import type { PtoRequest } from '../lib/types'
 
-export default function PtoApprovalForm({ request }: { request: PtoRequest }) {
+export default function PtoApprovalForm({ request, facilityName = FACILITY_NAME }: { request: PtoRequest; facilityName?: string }) {
   return (
     <article className="print-root pto-approval-form" data-testid="pto-approval-form">
       <header className="pto-form-head">
@@ -11,7 +11,7 @@ export default function PtoApprovalForm({ request }: { request: PtoRequest }) {
         <div>
           <p className="eyebrow">Big Shift Energy</p>
           <h2>PTO Request Approval Form</h2>
-          <p className="muted">{FACILITY_NAME}</p>
+          <p className="muted">{facilityName}</p>
         </div>
       </header>
 

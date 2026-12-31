@@ -28,6 +28,16 @@ import SwitchRoleModal from '../components/SwitchRoleModal'
 import TeamChat from '../components/TeamChat'
 import UrgentNeedBanner from '../components/UrgentNeedBanner'
 import ZonesSheet from '../components/ZonesSheet'
+import {
+  CallOffLogPanel,
+  ManualEmailPanel,
+  MasterRotationPanel,
+  OpenShiftsBoard,
+  OutageWatchCard,
+  StaffingNotesPanel,
+  type LiveWorkspace,
+  type OutageBrief,
+} from '../components/LiveParityPanels'
 import { loadAnnouncements, saveAnnouncements, type Announcement } from '../lib/announcements'
 import type { StoredJoinCodes } from '../lib/joinCodes'
 import type { ChatMessage } from '../lib/types'
@@ -48,6 +58,7 @@ import {
   type EmailDeliveryResult,
 } from '../lib/emailAlerts'
 import { clearJoinCodes } from '../lib/joinCodes'
+import { apiFetch } from '../lib/api'
 import { complianceTrendForDate } from '../lib/complianceTrend'
 import {
   previewBannerText,
@@ -167,11 +178,28 @@ const TABS: { id: DemoTab; label: string; views: DemoView[] }[] = [
   { id: 'calloffs', label: 'Call-Offs', views: ['admin'] },
 ]
 
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
 function demoToday(dates: string[]): string {
-  const iso = new Date().toISOString().slice(0, 10)
+  const iso = todayIso()
   if (dates.includes(iso)) return iso
   if (dates.includes('2026-12-25')) return '2026-12-25'
   return dates[0] ?? SAMPLE_DATES[0].iso
+}
+
+function monthKeyFromIso(iso: string): string {
+  return iso.slice(0, 7)
+}
+
+function adjacentMonthDates(month: string): string[] {
+  const [year, mon] = month.split('-').map(Number)
+  const prev = new Date(Date.UTC(year, mon - 2, 1))
+  const next = new Date(Date.UTC(year, mon, 1))
+  const prevKey = `${prev.getUTCFullYear()}-${String(prev.getUTCMonth() + 1).padStart(2, '0')}`
+  const nextKey = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}`
+  return [...datesInMonth(prevKey), ...datesInMonth(month), ...datesInMonth(nextKey)]
 }
 
 const VIEW_OPTIONS: { id: DemoView; label: string; testId: string }[] = [
@@ -198,14 +226,16 @@ export interface LiveAppSession {
     announcements: Announcement[]
     chat: ChatMessage[]
     inviteCodes: StoredJoinCodes
+    workspace: Record<string, unknown>
   }) => Promise<void>
+  initialWorkspace?: Record<string, unknown>
 }
 
 export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'live'; live?: LiveAppSession } = {}) {
   const isLive = mode === 'live' && Boolean(live)
   const [searchParams] = useSearchParams()
   const [state, setState] = useState<DemoState>(() => (isLive && live ? live.initialState : loadDemoState()))
-  const [date, setDate] = useState(() => demoToday(datesInMonth(DEMO_MONTH)))
+  const [date, setDate] = useState(() => (isLive ? todayIso() : demoToday(datesInMonth(DEMO_MONTH))))
   const [tab, setTab] = useState<DemoTab>(() => demoTabFromRequest(searchParams.get('tab')) || 'dashboard')
   const [floorFilter, setFloorFilter] = useState<FloorFilter>('all')
   const [mobileShift, setMobileShift] = useState<ShiftId>('1')
@@ -234,6 +264,10 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
   const [joinCodes, setJoinCodes] = useState<StoredJoinCodes | undefined>(() =>
     isLive && live ? live.initialJoinCodes : undefined,
   )
+  const [workspace, setWorkspace] = useState<LiveWorkspace>(() =>
+    isLive && live ? ((live.initialWorkspace ?? {}) as LiveWorkspace) : {},
+  )
+  const [emailHold, setEmailHold] = useState(true)
   const facilityName = isLive && live ? live.facilityName : FACILITY_NAME
   const facilityBeds = isLive && live ? live.beds : FACILITY_BEDS
   const [emailPrefs, setEmailPrefs] = useState<Record<string, boolean>>(() => loadEmailAlertPrefs())
@@ -242,7 +276,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
   const seenNeedKeys = useRef<Map<string, Set<string>> | null>(null)
   const emailSendStore = useRef(createLocalEmailSendStore())
 
-  const census = state.censusByDate[date] ?? STARTING_CENSUS
+  const census = state.censusByDate[date] ?? (isLive ? 0 : STARTING_CENSUS)
   const metrics = useMemo(
     () => dayMetrics(state.assignments, date, census, state.extraHours),
     [state.assignments, date, census, state.extraHours],
@@ -252,7 +286,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     [state.assignments, date, floorFilter],
   )
   const groupedCallOffs = useMemo(() => groupCallOffs(state.callOffs), [state.callOffs])
-  const calendarMonth = state.calendarMonth ?? DEMO_MONTH
+  const calendarMonth = state.calendarMonth ?? (isLive ? monthKeyFromIso(date) : DEMO_MONTH)
   const monthNeeds = useMemo(
     () => countMonthNeeds(state.assignments, datesInMonth(calendarMonth), state.censusByDate),
     [state.assignments, calendarMonth, state.censusByDate],
@@ -372,10 +406,11 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
         announcements,
         chat: chatMessages,
         inviteCodes: joinCodes ?? live.initialJoinCodes,
+        workspace: workspace as Record<string, unknown>,
       })
     }, 250)
     return () => window.clearTimeout(handle)
-  }, [state, announcements, chatMessages, joinCodes, isLive, live])
+  }, [state, announcements, chatMessages, joinCodes, workspace, isLive, live])
 
   useEffect(() => {
     if (!toast) return
@@ -394,6 +429,17 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
 
   function selectDate(next: string) {
     setDate(next)
+    if (isLive) {
+      setState((current) => ({
+        ...current,
+        calendarMonth: monthKeyFromIso(next),
+        censusByDate: {
+          ...current.censusByDate,
+          [next]: current.censusByDate[next] ?? 0,
+        },
+      }))
+      return
+    }
     setState((current) => ensureDateRoster(current, next))
   }
 
@@ -617,7 +663,10 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
   }
 
   function fillNeed(slot: NeedSlot, person: { name: string; tag: CoverageTag }) {
-    const assignment = assignmentFromNeed(slot, state.assignments, person, 'asg-fill')
+    const assignment = {
+      ...assignmentFromNeed(slot, state.assignments, person, 'asg-fill'),
+      hours: isLive ? (slot.window === 'full' ? 7.5 : 4) : undefined,
+    }
     setState((current) =>
       applyCoverageFill(
         current,
@@ -1019,13 +1068,13 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
   }
 
   function exportSheet() {
-    const csv = zoneSheetCsv(state.assignments, date, census, state.extraHours)
-    downloadTextFile(`oakridge-daily-staffing-sheet-${date}.csv`, csv, 'text/csv;charset=utf-8')
+    const csv = zoneSheetCsv(state.assignments, date, census, state.extraHours, facilityName)
+    downloadTextFile(`${isLive ? 'daily-staffing-sheet' : 'oakridge-daily-staffing-sheet'}-${date}.csv`, csv, 'text/csv;charset=utf-8')
     showToast('Daily staffing sheet downloaded.')
   }
 
-  const dateIds = state.calendarMonth ? datesInMonth(state.calendarMonth) : datesInMonth(DEMO_MONTH)
-  const today = demoToday(dateIds)
+  const dateIds = isLive ? adjacentMonthDates(calendarMonth) : state.calendarMonth ? datesInMonth(state.calendarMonth) : datesInMonth(DEMO_MONTH)
+  const today = isLive ? todayIso() : demoToday(dateIds)
   const showDashboard = visibleTabs.some((item) => item.id === 'dashboard')
   const railItems: NavItem[] = [
     ...(showDashboard ? [{ id: 'dashboard', label: 'Dashboard', fullLabel: 'Dashboard' }] : []),
@@ -1277,6 +1326,23 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
           </section>
         ) : null}
 
+        {isLive && (tab === 'dashboard' || !showDashboard) ? (
+          <OutageWatchCard
+            brief={
+              workspace.outage ?? {
+                status: 'all_clear',
+                headline: 'No facility outages reported',
+                summary: `${facilityName} systems are operating normally. This daily brief will update if weather, utilities, or building systems need attention.`,
+                impacts: [],
+                prepSteps: [],
+              }
+            }
+            facilityName={facilityName}
+            canEdit={view === 'admin' && !preview}
+            onSave={(brief: OutageBrief) => setWorkspace((current) => ({ ...current, outage: brief }))}
+          />
+        ) : null}
+
         {tab === 'dashboard' && showDashboard ? (
           <DashboardHome
             metrics={metrics}
@@ -1301,6 +1367,30 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
           />
         ) : null}
 
+        {isLive && (tab === 'requests' || tab === 'calendar') && (effectiveView === 'inhouse' || effectiveView === 'agency' || canManageBoard) ? (
+          <OpenShiftsBoard
+            needs={monthOpenNeeds}
+            staffRole=""
+            onRequest={(need, portion) => {
+              const request = {
+                id: `pickup-${Date.now()}`,
+                kind: 'pickup' as const,
+                status: 'pending' as const,
+                staffName: live?.facilityName ? 'Staff request' : 'Staff request',
+                role: need.role,
+                date: need.date,
+                shift: need.shift,
+                zone: need.zone,
+                window: (portion === 'full' ? 'full' : portion) as ShiftRequest['window'],
+                timeLabel: need.timeLabel,
+                note: portion === 'full' ? 'Full shift pickup · 7.5h' : 'Half shift pickup · 4.0h',
+              }
+              setState((current) => ({ ...current, shiftRequests: [request, ...current.shiftRequests] }))
+              showToast('Pickup request sent for approval.')
+            }}
+          />
+        ) : null}
+
         {tab === 'requests' && (canManageBoard || effectiveView === 'supervisor') ? (
           <section className="panel page-panel">
             <ShiftRequestQueue
@@ -1313,14 +1403,55 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
         ) : null}
 
         {tab === 'announcements' ? (
-          <AnnouncementsPanel
-            items={announcements}
-            canPost={canManageBoard}
-            onPost={postAnnouncement}
+          <>
+            <AnnouncementsPanel
+              items={announcements}
+              canPost={canManageBoard}
+              onPost={postAnnouncement}
+            />
+            {isLive && canManageBoard ? (
+              <ManualEmailPanel
+                hold={emailHold}
+                onEmailAll={(subject, body) => {
+                  void apiFetch('/api/email/all-staff', {
+                    method: 'POST',
+                    body: JSON.stringify({ subject, body }),
+                  }, live?.facilityId)
+                    .then((result) => {
+                      const payload = result as { held?: boolean; feedback?: string }
+                      setEmailHold(Boolean(payload.held))
+                      showToast(payload.feedback || 'Email all staff queued.')
+                    })
+                    .catch((err: Error) => showToast(err.message))
+                }}
+              />
+            ) : null}
+          </>
+        ) : null}
+
+        {isLive && tab === 'calloffs' ? (
+          <CallOffLogPanel records={state.callOffs} onChange={(callOffs) => setState((current) => ({ ...current, callOffs }))} />
+        ) : null}
+
+        {isLive && (tab === 'dashboard' || tab === 'board') ? (
+          <StaffingNotesPanel
+            date={date}
+            notes={workspace.notes ?? []}
+            canEdit={canManageBoard}
+            onChange={(notes) => setWorkspace((current) => ({ ...current, notes }))}
           />
         ) : null}
 
-        {tab === 'calloffs' ? (
+        {isLive && tab === 'accounts' ? (
+          <MasterRotationPanel
+            rotations={workspace.rotations ?? []}
+            month={calendarMonth}
+            week1Sunday={workspace.week1Sunday ?? '2026-12-27'}
+            onChange={(rotations) => setWorkspace((current) => ({ ...current, rotations }))}
+          />
+        ) : null}
+
+        {!isLive && tab === 'calloffs' ? (
           <section className="panel page-panel">
             <p className="dash-section-kicker">Attendance</p>
             <h2>Call-Off Log</h2>
@@ -1462,7 +1593,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
             </button>
           }
         >
-          <PtoApprovalForm request={printPto} />
+          <PtoApprovalForm request={printPto} facilityName={facilityName} />
         </Modal>
       ) : null}
 
@@ -1507,6 +1638,8 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
             weekday={selectedDate.weekday}
             census={census}
             extraHours={state.extraHours}
+            facilityName={facilityName}
+            notes={(workspace.notes ?? []).filter((note) => note.date === date)}
           />
         </Modal>
       ) : null}

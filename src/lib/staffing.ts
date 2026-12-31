@@ -66,8 +66,13 @@ export const SHIFTS: { id: ShiftId; label: string; short: string; hours: string 
 ]
 export const ROLES: Role[] = ['RN', 'LPN', 'CNA']
 
-export function hoursForLength(length: ShiftLength): number {
+export function hoursForLength(length: ShiftLength, hours?: number): number {
+  if (typeof hours === 'number' && Number.isFinite(hours)) return hours
   return length * FULL_SHIFT_HOURS
+}
+
+export function assignmentHours(assignment: Pick<Assignment, 'length' | 'hours'>): number {
+  return hoursForLength(assignment.length, assignment.hours)
 }
 
 export function windowLabel(shift: ShiftId, window: ShiftWindow): string {
@@ -199,7 +204,7 @@ export function countStaff(assignments: Assignment[]): RoleCounts {
 export function hoursForRole(assignments: Assignment[], role: Role): number {
   return assignments
     .filter((assignment) => assignment.role === role)
-    .reduce((sum, assignment) => sum + hoursForLength(assignment.length), 0)
+    .reduce((sum, assignment) => sum + assignmentHours(assignment), 0)
 }
 
 function emptySplit(): HoursSplit {
@@ -217,7 +222,7 @@ export function hoursTable(assignments: Assignment[], date: string): ShiftHoursR
 
     for (const assignment of activeAssignments(assignments, date)) {
       if (assignment.role !== role) continue
-      const hours = hoursForLength(assignment.length)
+      const hours = assignmentHours(assignment)
       byShift[assignment.shift][assignment.kind] += hours
       total[assignment.kind] += hours
     }
@@ -242,7 +247,7 @@ export function dayMetrics(
   let agencyHours = extras.agency
 
   for (const assignment of dayStaff) {
-    const hours = hoursForLength(assignment.length)
+    const hours = assignmentHours(assignment)
     totalHours += hours
     if (assignment.role === 'RN') rnHours += hours
     if (assignment.role === 'RN' || assignment.role === 'LPN') licensedHours += hours
@@ -695,10 +700,16 @@ export function lastName(name: string): string {
   return (parts[parts.length - 1] ?? name).toUpperCase()
 }
 
-export function zoneSheetCsv(assignments: Assignment[], date: string, census: number, extraHours: ExtraHoursEntry[] = []): string {
+export function zoneSheetCsv(
+  assignments: Assignment[],
+  date: string,
+  census: number,
+  extraHours: ExtraHoursEntry[] = [],
+  facilityName = FACILITY_NAME,
+): string {
   const metrics = dayMetrics(assignments, date, census, extraHours)
   const rows: string[][] = [
-    ['Facility', FACILITY_NAME],
+    ['Facility', facilityName],
     ['Date', date],
     ['Census', String(census)],
     ['Nursing Hours', formatHours(metrics.totalHours)],

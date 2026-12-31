@@ -19,6 +19,7 @@ interface SnapshotPayload {
   announcements: Announcement[]
   chat: ChatMessage[]
   inviteCodes: StoredJoinCodes
+  workspace?: Record<string, unknown>
 }
 
 function viewForRole(role: SessionPayload['facilities'][number]['role']): DemoView {
@@ -91,6 +92,7 @@ export default function AppPage() {
         initialAnnouncements: snapshot.announcements,
         initialChat: snapshot.chat,
         initialJoinCodes: snapshot.inviteCodes,
+        initialWorkspace: snapshot.workspace ?? {},
         onSwitchFacility: async (id) => {
           try {
             await apiFetch('/api/session/facility', { method: 'POST', body: JSON.stringify({ facilityId: id }) })

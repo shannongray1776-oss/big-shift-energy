@@ -2951,7 +2951,18 @@ textarea:focus-visible,
   }
 }
 
+.print-page-hours {
+  break-before: page;
+  page-break-before: always;
+  margin-top: 24px;
+}
+
 @media print {
+  .print-page-hours {
+    break-before: page;
+    page-break-before: always;
+    margin-top: 0;
+  }
   body * {
     visibility: hidden;
   }

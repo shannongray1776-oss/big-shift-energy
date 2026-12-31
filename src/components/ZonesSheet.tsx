@@ -76,6 +76,8 @@ export default function ZonesSheet({
   weekday,
   census,
   extraHours = [],
+  facilityName = FACILITY_NAME,
+  notes = [],
 }: {
   assignments: Assignment[]
   date: string
@@ -83,19 +85,23 @@ export default function ZonesSheet({
   weekday: string
   census: number
   extraHours?: ExtraHoursEntry[]
+  facilityName?: string
+  notes?: { id: string; body: string; shift?: string; urgent?: boolean }[]
 }) {
   const metrics = dayMetrics(assignments, date, census, extraHours)
+  const year = date.slice(0, 4)
 
   return (
     <div className="print-root zones-sheet">
+      <article className="print-page" data-testid="print-page-zones">
       <header className="zones-head">
         <div className="zones-brand">
           <BrandMark size={52} />
           <div>
-            <p className="zones-facility">{FACILITY_NAME}</p>
+            <p className="zones-facility">{facilityName}</p>
             <h2>Daily Staffing Sheet</h2>
             <p>
-              {weekday}, {dateLabel.replace(/^[A-Za-z]+ /, '')}, 2026
+              {weekday}, {dateLabel.replace(/^[A-Za-z]+ /, '')}, {year}
             </p>
           </div>
         </div>
@@ -145,8 +151,62 @@ export default function ZonesSheet({
 
       <section className="zones-notes">
         <h3>Staffing Communication Notes</h3>
-        <p>No staffing notes for this day.</p>
+        {notes.length ? (
+          <ul>
+            {notes.map((note) => (
+              <li key={note.id}>
+                {note.urgent ? 'Urgent · ' : ''}
+                {note.shift ? `${note.shift} · ` : ''}
+                {note.body}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>No staffing notes for this day.</p>
+        )}
       </section>
+      </article>
+
+      <article className="print-page print-page-hours" data-testid="print-page-hours">
+        <header className="zones-head">
+          <div className="zones-brand">
+            <BrandMark size={52} />
+            <div>
+              <p className="zones-facility">{facilityName}</p>
+              <h2>Hours by Shift and Role</h2>
+              <p>
+                {weekday}, {dateLabel.replace(/^[A-Za-z]+ /, '')}, {year}
+              </p>
+            </div>
+          </div>
+        </header>
+        <table className="hours-table">
+          <thead>
+            <tr>
+              <th>Role</th>
+              {SHIFTS.map((shift) => (
+                <th key={shift.id}>{shift.label}</th>
+              ))}
+              <th>Day total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {metrics.hoursTable.map((row) => (
+              <tr key={row.role}>
+                <td>{row.role}</td>
+                {SHIFTS.map((shift) => (
+                  <td key={shift.id}>
+                    Regular {formatHours(row.byShift[shift.id].regular)} · Agency {formatHours(row.byShift[shift.id].agency)}
+                  </td>
+                ))}
+                <td>
+                  Regular {formatHours(row.total.regular)} · Agency {formatHours(row.total.agency)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </article>
     </div>
   )
 }
