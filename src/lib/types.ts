@@ -11,6 +11,8 @@ export type DemoTab =
   | 'calendar'
   | 'dashboard'
   | 'calloffs'
+  | 'myschedule'
+  | 'openshifts'
   | 'chat'
   | 'pto'
   | 'accounts'
@@ -73,6 +75,7 @@ export interface CallOffRecord {
   reason?: string
   hrNote?: string
   agencyName?: string
+  hours?: number
 }
 
 export interface ExtraHoursEntry {
@@ -106,6 +109,7 @@ export interface ChatMessage {
   body: string
   createdAt: string
   shiftTag?: string
+  attachment?: { name: string; mime: string; dataUrl: string }
 }
 
 export interface UrgentNeed {
@@ -167,6 +171,7 @@ export interface PtoRequest {
   shift: ShiftId
   zone: Zone
   note: string
+  decisionNote?: string
 }
 
 export interface ShiftRequest {

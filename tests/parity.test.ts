@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { datesForRotationMonth, rotationSummary, weekIndexForDate } from '../src/lib/masterRotation'
+import { applyLiveNeedPolicy } from '../src/lib/needPolicy'
+import { applyRotationPreview, previewRotationApply } from '../src/lib/rotationApply'
+import { liveChatThreads } from '../src/lib/chat'
+import { passwordResetEmail, brandIconUrl } from '../server/src/mail'
 import { readFileSync } from 'node:fs'
 
 describe('HP parity helpers', () => {
@@ -47,5 +51,72 @@ describe('HP parity helpers', () => {
     expect(sheet).toContain('print-page-hours')
     expect(sheet).toContain('facilityName')
     expect(sheet).not.toMatch(/, 2026/)
+  })
+
+  it('strips NEED rows when the census shift ratio is already met', () => {
+    const assignments = [
+      { id: 'rn', name: 'House RN', role: 'RN' as const, zone: 'House' as const, shift: '1' as const, date: '2026-12-31', length: 1 as const, kind: 'regular' as const, calledOff: false, hours: 7.5 },
+      { id: 'lpn1', name: 'LPN One', role: 'LPN' as const, zone: '1st Floor' as const, shift: '1' as const, date: '2026-12-31', length: 1 as const, kind: 'regular' as const, calledOff: false, hours: 7.5 },
+      { id: 'lpn2', name: 'LPN Two', role: 'LPN' as const, zone: '2nd Floor' as const, shift: '1' as const, date: '2026-12-31', length: 1 as const, kind: 'regular' as const, calledOff: false, hours: 7.5 },
+      { id: 'lpn3', name: 'LPN Three', role: 'LPN' as const, zone: '1st Floor' as const, shift: '1' as const, date: '2026-12-31', length: 1 as const, kind: 'regular' as const, calledOff: false, hours: 7.5 },
+      { id: 'lpn4', name: 'LPN Four', role: 'LPN' as const, zone: '2nd Floor' as const, shift: '1' as const, date: '2026-12-31', length: 1 as const, kind: 'regular' as const, calledOff: false, hours: 7.5 },
+      ...Array.from({ length: 8 }, (_, index) => ({
+        id: `cna-${index}`,
+        name: `CNA ${index}`,
+        role: 'CNA' as const,
+        zone: (index < 4 ? '1st Floor' : '2nd Floor') as '1st Floor' | '2nd Floor',
+        shift: '1' as const,
+        date: '2026-12-31',
+        length: 1 as const,
+        kind: 'regular' as const,
+        calledOff: false,
+        hours: 7.5,
+      })),
+    ]
+    const boards = applyLiveNeedPolicy(assignments, '2026-12-31', 40, { rulesMode: 'pa' })
+    expect(boards[0]?.needs ?? []).toHaveLength(0)
+  })
+
+  it('applies a night rotation onto shift 3 and builds roster DMs', () => {
+    const preview = previewRotationApply({
+      rotation: {
+        staffName: 'Night CNA',
+        role: 'CNA',
+        week1: [{ weekday: 4, timeRange: '10P-6A', hours: 7.5 }],
+        week2: [],
+      },
+      assignments: [],
+      ptoRequests: [],
+      shiftRequests: [],
+      month: '2026-12',
+      today: '2026-12-31',
+      week1Sunday: '2026-12-27',
+    })
+    expect(preview.added[0]?.shift).toBe('3')
+    expect(applyRotationPreview([], preview)).toHaveLength(preview.added.length)
+    const threads = liveChatThreads([{ name: 'Riley Hart', role: 'CNA' }])
+    expect(threads.some((thread) => thread.peer?.name === 'Riley Hart')).toBe(true)
+    expect(threads.some((thread) => thread.name === 'Maya Chen')).toBe(false)
+  })
+
+  it('routes logos through BrandMark and the shared brand icon path', () => {
+    const files = [
+      '../src/pages/AppPage.tsx',
+      '../src/pages/LoginPage.tsx',
+      '../src/pages/ForgotPasswordPage.tsx',
+      '../src/pages/ResetPasswordPage.tsx',
+      '../src/pages/DemoPage.tsx',
+      '../src/components/BrandMark.tsx',
+      '../server/src/mail.ts',
+    ]
+    for (const file of files) {
+      const source = readFileSync(new URL(file, import.meta.url), 'utf8')
+      expect(source).not.toMatch(/hexagon|obsidian|bse-logo|3b-/i)
+    }
+    expect(readFileSync(new URL('../src/pages/AppPage.tsx', import.meta.url), 'utf8')).toContain('<BrandMark')
+    expect(readFileSync(new URL('../src/pages/LoginPage.tsx', import.meta.url), 'utf8')).toContain('<BrandMark')
+    expect(readFileSync(new URL('../src/components/BrandMark.tsx', import.meta.url), 'utf8')).toContain('/brand/bse-icon.png')
+    expect(brandIconUrl('https://example.test')).toBe('https://example.test/brand/bse-icon.png')
+    expect(passwordResetEmail('https://example.test/reset').html).toContain('/brand/bse-icon.png')
   })
 })

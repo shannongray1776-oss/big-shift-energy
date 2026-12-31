@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
+import BrandMark from '../components/BrandMark'
 import { apiFetch, type SessionPayload } from '../lib/api'
 import type { Announcement } from '../lib/announcements'
 import type { StoredJoinCodes } from '../lib/joinCodes'
@@ -14,6 +15,7 @@ interface SnapshotPayload {
     rulesMode: 'pa' | 'custom'
     beds: number
     billingStatus: string
+    customMinimums?: Record<string, unknown>
   }
   state: DemoState
   announcements: Announcement[]
@@ -34,6 +36,8 @@ export default function AppPage() {
   const [snapshot, setSnapshot] = useState<SnapshotPayload | null>(null)
   const [error, setError] = useState('')
   const [ready, setReady] = useState(false)
+  const [offline, setOffline] = useState(false)
+  const [syncNonce, setSyncNonce] = useState(0)
 
   async function load(facilityId?: string | null) {
     const me = await apiFetch<SessionPayload>('/api/auth/me')
@@ -53,9 +57,32 @@ export default function AppPage() {
       .finally(() => setReady(true))
   }, [])
 
+  useEffect(() => {
+    if (!session?.currentFacilityId) return
+    const timer = window.setInterval(() => {
+      load(session.currentFacilityId)
+        .then(() => {
+          setOffline((wasOffline) => {
+            if (wasOffline) setSyncNonce((value) => value + 1)
+            return false
+          })
+        })
+        .catch(() => setOffline(true))
+    }, 10000)
+    return () => window.clearInterval(timer)
+  }, [session?.currentFacilityId])
+
   if (!ready) {
     return (
       <div className="site-shell join-shell auth-safe">
+        <header className="site-header">
+          <div className="wrap site-header-inner">
+            <span className="brand">
+              <BrandMark size={27} />
+              <span>Big Shift Energy</span>
+            </span>
+          </div>
+        </header>
         <main className="wrap join-main">
           <p>Loading your building…</p>
         </main>
@@ -70,6 +97,14 @@ export default function AppPage() {
   if (!membership || !snapshot) {
     return (
       <div className="site-shell join-shell auth-safe">
+        <header className="site-header">
+          <div className="wrap site-header-inner">
+            <span className="brand">
+              <BrandMark size={27} />
+              <span>Big Shift Energy</span>
+            </span>
+          </div>
+        </header>
         <main className="wrap join-main">
           <h1>No building yet</h1>
           <p>Ask the building owner for an invite link, or finish facility setup when signup opens.</p>
@@ -80,12 +115,23 @@ export default function AppPage() {
   }
 
   return (
+    <>
+      {offline ? (
+        <div className="preview-banner" data-testid="reconnect-banner">
+          Connection lost. Reconnecting to this building…
+        </div>
+      ) : null}
     <DemoPage
+      key={`${membership.id}-${syncNonce}`}
       mode="live"
       live={{
         facilityId: membership.id,
         facilityName: snapshot.facility.name,
         beds: snapshot.facility.beds || 96,
+        rulesMode: snapshot.facility.rulesMode,
+        customMinimums: snapshot.facility.customMinimums,
+        userName: session.user.name,
+        staffRole: membership.staff_role === 'RN' || membership.staff_role === 'LPN' || membership.staff_role === 'CNA' ? membership.staff_role : undefined,
         view: viewForRole(membership.role),
         facilities: session.facilities.map((item) => ({ id: item.id, name: item.name })),
         initialState: snapshot.state,
@@ -110,5 +156,6 @@ export default function AppPage() {
         },
       }}
     />
+    </>
   )
 }

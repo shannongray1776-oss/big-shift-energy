@@ -11,6 +11,7 @@ export interface ApiFacilityMembership {
   beds?: number
   billing_status?: string
   role: 'owner_admin' | 'scheduler' | 'staff' | 'agency'
+  staff_role?: 'RN' | 'LPN' | 'CNA' | null
 }
 
 export interface SessionPayload {

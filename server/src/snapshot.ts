@@ -135,6 +135,7 @@ export async function loadSnapshot(client: DbClient, facilityId: string, role: M
         reason: row.reason ?? undefined,
         hrNote: row.hr_note ?? undefined,
         agencyName: row.agency_name ?? undefined,
+        hours: row.hours == null ? undefined : Number(row.hours),
       })),
       censusByDate,
       extraHours: extraHours.rows.map((row) => ({
@@ -185,6 +186,7 @@ export async function loadSnapshot(client: DbClient, facilityId: string, role: M
       body: row.body,
       createdAt: new Date(row.created_at).toISOString(),
       shiftTag: row.shift_tag ?? undefined,
+      attachment: row.attachment ?? undefined,
     })),
     inviteCodes,
     emailLog: emailLog.rows.map((row) => row.payload),
@@ -287,8 +289,8 @@ export async function saveSnapshot(
     await client.query(`DELETE FROM call_offs WHERE facility_id = $1`, [facilityId])
     for (const item of state.callOffs as Record<string, unknown>[]) {
       await client.query(
-        `INSERT INTO call_offs (id, facility_id, name, role, date, shift, zone, source, kind, reason, hr_note, agency_name)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+        `INSERT INTO call_offs (id, facility_id, name, role, date, shift, zone, source, kind, reason, hr_note, agency_name, hours)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
         [
           String(item.id),
           facilityId,
@@ -302,6 +304,7 @@ export async function saveSnapshot(
           item.reason ?? null,
           item.hrNote ?? null,
           item.agencyName ?? null,
+          item.hours ?? null,
         ],
       )
     }
@@ -395,8 +398,8 @@ export async function saveSnapshot(
     await client.query(`DELETE FROM chat_messages WHERE facility_id = $1`, [facilityId])
     for (const item of body.chat as Record<string, unknown>[]) {
       await client.query(
-        `INSERT INTO chat_messages (id, facility_id, thread_id, channel, persona, sender, body, created_at, shift_tag)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        `INSERT INTO chat_messages (id, facility_id, thread_id, channel, persona, sender, body, created_at, shift_tag, attachment)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
         [
           String(item.id),
           facilityId,
@@ -407,6 +410,7 @@ export async function saveSnapshot(
           String(item.body ?? ''),
           item.createdAt ?? new Date().toISOString(),
           item.shiftTag ?? null,
+          item.attachment ?? null,
         ],
       )
     }

@@ -6,7 +6,7 @@ import { generateAdminJoinCode, generateAgencyJoinCode, generateStaffJoinCode, n
 import { hashPassword, hashToken, normalizeEmail, randomToken, verifyPassword } from './crypto.js'
 import { pool, withBypass, withTenant, withUser, type DbClient } from './db.js'
 import { env } from './env.js'
-import { passwordResetEmail, sendAppEmail } from './mail.js'
+import { manualStaffEmail, passwordResetEmail, sendAppEmail } from './mail.js'
 import { loadFacility, loadSnapshot, saveSnapshot, type MembershipRole } from './snapshot.js'
 
 const COOKIE = 'bse_session'
@@ -138,7 +138,7 @@ async function issueSession(client: DbClient, userId: string, facilityId: string
 async function membershipsFor(userId: string) {
   return withUser(userId, async (client) => {
     const result = await client.query(
-      `SELECT f.id, f.name, f.state_code, f.beds, f.billing_status, m.role
+      `SELECT f.id, f.name, f.state_code, f.beds, f.billing_status, m.role, m.staff_role
        FROM facility_memberships m
        JOIN facilities f ON f.id = m.facility_id
        WHERE m.user_id = $1
@@ -897,17 +897,36 @@ export function createApp() {
     asyncHandler(async (req, res) => {
       const enabled = process.env.MANUAL_EMAILS_ENABLED === '1'
       const paused = process.env.EMAIL_ALERTS_PAUSED !== '0'
+      let sent = 0
+      if (enabled) {
+        const staff = await withTenant(req.facilityId!, req.userId!, async (client) => {
+          const result = await client.query(`SELECT email FROM staff WHERE facility_id = $1 AND active = true AND COALESCE(disabled, false) = false`, [
+            req.facilityId,
+          ])
+          return result.rows as { email: string | null }[]
+        })
+        const content = manualStaffEmail(String(req.body?.subject || 'Big Shift Energy'), String(req.body?.body || ''))
+        for (const person of staff) {
+          if (!person.email) continue
+          const result = await sendAppEmail({
+            to: person.email,
+            ...content,
+          })
+          if (result.sent || result.logged) sent += 1
+        }
+      }
       await withTenant(req.facilityId!, req.userId!, (client) =>
         client.query(`INSERT INTO email_alert_log (facility_id, kind, payload) VALUES ($1,$2,$3)`, [
           req.facilityId,
           'manual-all-staff',
-          { subject: req.body?.subject, body: req.body?.body, held: !enabled, automaticPaused: paused },
+          { subject: req.body?.subject, body: req.body?.body, held: !enabled, automaticPaused: paused, sent },
         ]),
       )
       res.json({
         held: !enabled,
         automaticPaused: paused,
-        feedback: enabled ? 'Email all staff sent.' : 'Email is currently on hold and nothing was sent.',
+        sent,
+        feedback: enabled ? `Email all staff sent to ${sent} account${sent === 1 ? '' : 's'}.` : 'Email is currently on hold and nothing was sent.',
       })
     }),
   )
@@ -919,10 +938,51 @@ export function createApp() {
     requireRole('owner_admin', 'scheduler'),
     asyncHandler(async (req, res) => {
       const enabled = process.env.MANUAL_EMAILS_ENABLED === '1'
+      let sent = 0
+      if (enabled && req.body?.email) {
+        const content = manualStaffEmail(
+          String(req.body?.subject || 'Shift pickup confirmation'),
+          String(req.body?.body || 'Your shift pickup was recorded.'),
+        )
+        const result = await sendAppEmail({ to: String(req.body.email), ...content })
+        if (result.sent || result.logged) sent = 1
+      }
       res.json({
         held: !enabled,
+        sent,
         feedback: enabled ? 'Pickup confirmation sent.' : 'Email is currently on hold and nothing was sent.',
       })
+    }),
+  )
+
+  app.post(
+    '/api/staff/:staffId/disable',
+    requireAuth,
+    requireFacility,
+    requireRole('owner_admin'),
+    asyncHandler(async (req, res) => {
+      const staffId = String(req.params.staffId || '')
+      await withTenant(req.facilityId!, req.userId!, (client) =>
+        client.query(`UPDATE staff SET disabled = $3, active = $4 WHERE facility_id = $1 AND id = $2`, [
+          req.facilityId,
+          staffId,
+          Boolean(req.body?.disabled),
+          !req.body?.disabled,
+        ]),
+      )
+      res.json({ ok: true })
+    }),
+  )
+
+  app.get(
+    '/api/revision',
+    requireAuth,
+    requireFacility,
+    asyncHandler(async (req, res) => {
+      const snapshot = await withTenant(req.facilityId!, req.userId!, (client) =>
+        loadSnapshot(client, req.facilityId!, req.membershipRole!),
+      )
+      res.json({ revision: JSON.stringify(snapshot?.state.assignments?.length ?? 0), snapshot })
     }),
   )
 

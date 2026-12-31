@@ -7,7 +7,7 @@ import {
   threadById,
   unreadCountForThread,
 } from '../lib/chat'
-import type { ChatFilter, ChatMessage, ChatPersona, ChatRoleBadge, UrgentNeed } from '../lib/types'
+import type { ChatAccount, ChatFilter, ChatMessage, ChatPersona, ChatRoleBadge, ChatThread, UrgentNeed } from '../lib/types'
 import UrgentNeedBanner from './UrgentNeedBanner'
 
 const FILTERS: { id: ChatFilter; label: string }[] = [
@@ -46,6 +46,9 @@ export default function TeamChat({
   onMobileThread,
   initialMessages,
   persistMessages,
+  threads,
+  liveAccount,
+  onRefresh,
 }: {
   persona: ChatPersona
   onPersona: (persona: ChatPersona) => void
@@ -54,6 +57,9 @@ export default function TeamChat({
   onMobileThread?: (open: boolean) => void
   initialMessages?: ChatMessage[]
   persistMessages?: (messages: ChatMessage[]) => void
+  threads?: ChatThread[]
+  liveAccount?: ChatAccount
+  onRefresh?: () => void
 }) {
   const [filter, setFilter] = useState<ChatFilter>('all')
   const [threadId, setThreadId] = useState('all-staffing')
@@ -61,13 +67,14 @@ export default function TeamChat({
   const [messages, setMessages] = useState<ChatMessage[]>(() => initialMessages ?? loadChatMessages())
   const [seenIds, setSeenIds] = useState<string[]>(() => (initialMessages ? [] : loadSeenChatIds()))
   const [draft, setDraft] = useState('')
+  const [pendingFile, setPendingFile] = useState<ChatMessage['attachment']>()
   const endRef = useRef<HTMLDivElement>(null)
 
   const seen = useMemo(() => new Set(seenIds), [seenIds])
-  const sections = useMemo(() => groupedThreads(filter), [filter])
-  const thread = threadById(threadId)
+  const sections = useMemo(() => groupedThreads(filter, threads), [filter, threads])
+  const thread = threadById(threadId, threads)
   const visible = useMemo(() => messages.filter((item) => item.threadId === threadId), [messages, threadId])
-  const current = personaAccount(persona)
+  const current = liveAccount ?? personaAccount(persona)
 
   useEffect(() => {
     if (persistMessages) persistMessages(messages)
@@ -104,18 +111,20 @@ export default function TeamChat({
   function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const body = draft.trim()
-    if (!body) return
+    if (!body && !pendingFile) return
     const next: ChatMessage = {
       id: `chat-${Date.now()}`,
       threadId,
       sender: current,
-      persona,
-      body,
+      persona: liveAccount ? undefined : persona,
+      body: body || pendingFile?.name || 'Attachment',
       createdAt: new Date().toISOString(),
+      attachment: pendingFile,
     }
     setMessages((currentMessages) => [...currentMessages, next])
     setSeenIds((currentIds) => [...currentIds, next.id])
     setDraft('')
+    setPendingFile(undefined)
   }
 
   const threadTitle = thread.category === 'direct' ? thread.peer?.name ?? thread.name : thread.name
@@ -133,16 +142,22 @@ export default function TeamChat({
             <p className="chat-kicker dash-section-kicker">Staff messages</p>
             <h2>Team Chat</h2>
           </div>
-          <label className="persona-switch">
-            Viewing as
-            <select value={persona} onChange={(event) => onPersona(event.target.value as ChatPersona)}>
-              {PERSONAS.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} · {item.role}
-                </option>
-              ))}
-            </select>
-          </label>
+          {liveAccount ? (
+            <button className="btn btn-ghost btn-small" type="button" onClick={() => onRefresh?.()}>
+              Refresh
+            </button>
+          ) : (
+            <label className="persona-switch">
+              Viewing as
+              <select value={persona} onChange={(event) => onPersona(event.target.value as ChatPersona)}>
+                {PERSONAS.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} · {item.role}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
         <div className="chat-filter-chips" role="tablist" aria-label="Chat categories">
           {FILTERS.map((item) => (
@@ -223,6 +238,15 @@ export default function TeamChat({
                 {message.shiftTag ? <span className="status-tag">{message.shiftTag}</span> : null}
               </div>
               <p>{message.body}</p>
+              {message.attachment ? (
+                message.attachment.mime.startsWith('image/') ? (
+                  <img src={message.attachment.dataUrl} alt={message.attachment.name} style={{ maxWidth: '100%', borderRadius: 8 }} />
+                ) : (
+                  <a href={message.attachment.dataUrl} download={message.attachment.name}>
+                    {message.attachment.name}
+                  </a>
+                )
+              ) : null}
             </article>
           ))}
           <div ref={endRef} />
@@ -238,6 +262,24 @@ export default function TeamChat({
             placeholder={`Message ${threadTitle} as ${current.name}`}
             onChange={(event) => setDraft(event.target.value)}
           />
+          {liveAccount ? (
+            <label className="btn btn-ghost btn-small">
+              Attach
+              <input
+                type="file"
+                hidden
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  if (!file) return
+                  if (file.size > 500_000) return
+                  const reader = new FileReader()
+                  reader.onload = () =>
+                    setPendingFile({ name: file.name, mime: file.type || 'application/octet-stream', dataUrl: String(reader.result || '') })
+                  reader.readAsDataURL(file)
+                }}
+              />
+            </label>
+          ) : null}
           <button className="btn btn-primary btn-small" type="submit" data-testid="chat-send">
             Send
           </button>

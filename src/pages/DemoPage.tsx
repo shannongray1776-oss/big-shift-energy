@@ -28,6 +28,7 @@ import SwitchRoleModal from '../components/SwitchRoleModal'
 import TeamChat from '../components/TeamChat'
 import UrgentNeedBanner from '../components/UrgentNeedBanner'
 import ZonesSheet from '../components/ZonesSheet'
+import { LiveExtrasPanel } from '../components/LiveExtrasPanel'
 import {
   CallOffLogPanel,
   ManualEmailPanel,
@@ -41,6 +42,7 @@ import {
 import { loadAnnouncements, saveAnnouncements, type Announcement } from '../lib/announcements'
 import type { StoredJoinCodes } from '../lib/joinCodes'
 import type { ChatMessage } from '../lib/types'
+import { liveChatThreads } from '../lib/chat'
 import { demoTabFromRequest } from '../lib/demoTabs'
 import {
   buildAnnouncementAlertMessages,
@@ -59,6 +61,8 @@ import {
 } from '../lib/emailAlerts'
 import { clearJoinCodes } from '../lib/joinCodes'
 import { apiFetch } from '../lib/api'
+import { applyLiveNeedPolicy } from '../lib/needPolicy'
+import { applyRotationPreview, previewRotationApply } from '../lib/rotationApply'
 import { complianceTrendForDate } from '../lib/complianceTrend'
 import {
   previewBannerText,
@@ -213,6 +217,10 @@ export interface LiveAppSession {
   facilityId: string
   facilityName: string
   beds: number
+  rulesMode?: 'pa' | 'custom'
+  customMinimums?: Record<string, unknown>
+  userName?: string
+  staffRole?: 'RN' | 'LPN' | 'CNA'
   view: DemoView
   facilities: { id: string; name: string }[]
   initialState: DemoState
@@ -267,6 +275,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
   const [workspace, setWorkspace] = useState<LiveWorkspace>(() =>
     isLive && live ? ((live.initialWorkspace ?? {}) as LiveWorkspace) : {},
   )
+  const lastAssignments = useRef(state.assignments)
   const [emailHold, setEmailHold] = useState(true)
   const facilityName = isLive && live ? live.facilityName : FACILITY_NAME
   const facilityBeds = isLive && live ? live.beds : FACILITY_BEDS
@@ -282,8 +291,14 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     [state.assignments, date, census, state.extraHours],
   )
   const boards = useMemo(
-    () => buildDayBoards(state.assignments, date, floorFilter),
-    [state.assignments, date, floorFilter],
+    () =>
+      isLive
+        ? applyLiveNeedPolicy(state.assignments, date, census, {
+            rulesMode: live?.rulesMode ?? 'pa',
+            customMinimums: live?.customMinimums as { houseRn?: number; lpn?: Partial<Record<'1' | '2' | '3', number>>; cna?: Partial<Record<'1' | '2' | '3', number>> },
+          }, floorFilter)
+        : buildDayBoards(state.assignments, date, floorFilter),
+    [state.assignments, date, floorFilter, isLive, census, live?.rulesMode, live?.customMinimums],
   )
   const groupedCallOffs = useMemo(() => groupCallOffs(state.callOffs), [state.callOffs])
   const calendarMonth = state.calendarMonth ?? (isLive ? monthKeyFromIso(date) : DEMO_MONTH)
@@ -331,7 +346,16 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
   const viewerEmailId = viewerEmailAccount?.id ?? 'demo-admin'
   const viewerEmailEnabled = emailPrefs[viewerEmailId] !== false
   const lastEmailDelivery = emailLog[0] ?? null
-  const visibleTabs = TABS.filter((item) => item.views.includes(effectiveView))
+  const staffPortal = isLive && (effectiveView === 'inhouse' || effectiveView === 'agency')
+  const visibleTabs = [
+    ...TABS.filter((item) => item.views.includes(effectiveView) || (isLive && item.id === 'chat')),
+    ...(staffPortal
+      ? [
+          { id: 'myschedule' as const, label: 'My Schedule', views: ['inhouse', 'agency'] as DemoView[] },
+          { id: 'openshifts' as const, label: 'Open Shifts', views: ['inhouse', 'agency'] as DemoView[] },
+        ]
+      : []),
+  ]
   const canManageBoard = !preview && (view === 'admin' || view === 'supervisor')
   const isAgencyView = effectiveView === 'agency' || previewHidesPto(preview?.staff)
   const readOnlyPreview = previewIsReadOnly(preview)
@@ -411,6 +435,21 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     }, 250)
     return () => window.clearTimeout(handle)
   }, [state, announcements, chatMessages, joinCodes, workspace, isLive, live])
+
+  useEffect(() => {
+    if (!isLive) return
+    if (lastAssignments.current === state.assignments) return
+    const previous = lastAssignments.current
+    lastAssignments.current = state.assignments
+    setWorkspace((current) => ({
+      ...current,
+      previousAssignments: previous,
+      history: [
+        { id: `hist-${Date.now()}`, at: new Date().toISOString(), summary: 'Schedule updated' },
+        ...((current.history as { id: string; at: string; summary: string }[] | undefined) ?? []),
+      ].slice(0, 20),
+    }))
+  }, [state.assignments, isLive])
 
   useEffect(() => {
     if (!toast) return
@@ -571,17 +610,30 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     showToast(`${request.kind} request submitted for ${request.staffName}.`)
   }
 
-  function approvePto(request: PtoRequest) {
+  function approvePto(request: PtoRequest, decisionNote?: string) {
     if (preview) return
-    setState((current) => applyApprovedPto(current, request))
+    setState((current) => applyApprovedPto(current, { ...request, decisionNote: decisionNote ?? request.decisionNote }))
     if (request.startDate !== date) selectDate(request.startDate)
     setTab('board')
     showToast(`${request.staffName} ${request.kind} approved. Board, PA ratios, open shifts, and live PPD updated.`)
   }
 
-  function declinePto(request: PtoRequest) {
-    setState((current) => declinePtoRequest(current, request.id))
+  function declinePto(request: PtoRequest, decisionNote?: string) {
+    setState((current) => ({
+      ...declinePtoRequest(current, request.id),
+      ptoRequests: declinePtoRequest(current, request.id).ptoRequests.map((item) =>
+        item.id === request.id ? { ...item, decisionNote: decisionNote ?? item.decisionNote } : item,
+      ),
+    }))
     showToast(`${request.staffName} ${request.kind} declined.`)
+  }
+
+  function cancelPto(request: PtoRequest) {
+    setState((current) => ({
+      ...current,
+      ptoRequests: current.ptoRequests.filter((item) => item.id !== request.id),
+    }))
+    showToast(`${request.staffName} canceled the pending time-off request.`)
   }
 
   function switchRole(assignmentId: string, role: Role, zone: Zone) {
@@ -1041,6 +1093,8 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
       zone: assignment.zone,
       source: 'live',
       kind,
+      hours: assignment.hours ?? (assignment.length === 0.5 ? 4 : 7.5),
+      agencyName: assignment.agencyName,
     }
     setState((current) => ({
       ...current,
@@ -1058,13 +1112,22 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     )
   }
 
-  function updateCensus(nextCensus: number) {
-    setState((current) => ({
-      ...current,
-      censusByDate: { ...current.censusByDate, [date]: nextCensus },
-    }))
+  function updateCensus(nextCensus: number, following = false) {
+    setState((current) => {
+      const censusByDate = { ...current.censusByDate, [date]: nextCensus }
+      if (following) {
+        for (const iso of dateIds) {
+          if (iso >= date) censusByDate[iso] = nextCensus
+        }
+      }
+      return { ...current, censusByDate }
+    })
     setModal(null)
-    showToast(`Census updated to ${nextCensus} for this day only. PPD recalculated.`)
+    showToast(
+      following
+        ? `Census updated to ${nextCensus} for this day and following days.`
+        : `Census updated to ${nextCensus} for this day only. PPD recalculated.`,
+    )
   }
 
   function exportSheet() {
@@ -1088,10 +1151,11 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
       : []),
     ...(effectiveView === 'admin' && !preview ? [{ id: 'accounts', label: 'Accounts', fullLabel: 'Accounts', testId: 'tab-accounts', railTestId: 'rail-accounts' }] : []),
     { id: 'announcements', label: 'News', fullLabel: 'Announcements', testId: 'tab-announcements', railTestId: 'rail-announcements' },
-    ...(effectiveView === 'admin' || effectiveView === 'supervisor'
+    ...(effectiveView === 'admin' || effectiveView === 'supervisor' || isLive
       ? [{ id: 'chat', label: 'Chat', fullLabel: 'Team Chat', badge: chatSeen ? '' : '•', testId: 'tab-chat', railTestId: 'rail-chat' }]
       : []),
     ...(effectiveView === 'admin' && !preview ? [{ id: 'calloffs', label: 'Call-Offs', fullLabel: 'Call-Offs' }] : []),
+    ...(staffPortal ? [{ id: 'myschedule', label: 'My Schedule', fullLabel: 'My Schedule' }, { id: 'openshifts', label: 'Open Shifts', fullLabel: 'Open Shifts' }] : []),
   ]
   const bottomItems: NavItem[] = showDashboard
     ? [
@@ -1104,6 +1168,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     : [
         { id: 'board', label: 'Daily' },
         { id: 'calendar', label: 'Monthly' },
+        ...(staffPortal ? [{ id: 'openshifts', label: 'Open' }] : []),
         ...(!isAgencyView
           ? [{ id: 'pto', label: 'PTO', badge: pendingPto.length || '', testId: 'tab-pto' }]
           : [{ id: 'announcements', label: 'News' }]),
@@ -1114,10 +1179,11 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     ...(!isAgencyView ? [{ id: 'pto', label: 'PTO', fullLabel: 'PTO Requests', badge: pendingPto.length || '', testId: 'more-pto' }] : []),
     ...(effectiveView === 'admin' && !preview ? [{ id: 'accounts', label: 'Accounts', fullLabel: 'Accounts', testId: 'more-accounts' }] : []),
     { id: 'announcements', label: 'News', fullLabel: 'Announcements', testId: 'more-announcements' },
-    ...(effectiveView === 'admin' || effectiveView === 'supervisor'
+    ...(effectiveView === 'admin' || effectiveView === 'supervisor' || isLive
       ? [{ id: 'chat', label: 'Chat', fullLabel: 'Team Chat', badge: chatSeen ? '' : '•', testId: 'more-chat' }]
       : []),
     ...(effectiveView === 'admin' && !preview ? [{ id: 'calloffs', label: 'Call-Offs', fullLabel: 'Call-Offs' }] : []),
+    ...(staffPortal ? [{ id: 'myschedule', label: 'Mine', fullLabel: 'My Schedule' }] : []),
   ]
   const navActive = moreOpen ? 'more' : tab
 
@@ -1354,9 +1420,6 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
             trend={trend}
             announcements={announcements}
             chatPreview={chatPreview}
-            assignments={state.assignments}
-            date={date}
-            extraHours={state.extraHours}
             onOpenDaily={() => setTab('board')}
             onOpenNotifications={() => setTab(pendingPto.length ? 'pto' : 'requests')}
             onOpenAnnouncements={() => setTab('announcements')}
@@ -1367,16 +1430,16 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
           />
         ) : null}
 
-        {isLive && (tab === 'requests' || tab === 'calendar') && (effectiveView === 'inhouse' || effectiveView === 'agency' || canManageBoard) ? (
+        {isLive && (tab === 'openshifts' || tab === 'requests') && (staffPortal || canManageBoard) ? (
           <OpenShiftsBoard
             needs={monthOpenNeeds}
-            staffRole=""
+            staffRole={live?.staffRole ?? ''}
             onRequest={(need, portion) => {
               const request = {
                 id: `pickup-${Date.now()}`,
                 kind: 'pickup' as const,
                 status: 'pending' as const,
-                staffName: live?.facilityName ? 'Staff request' : 'Staff request',
+                staffName: live?.userName || 'Staff request',
                 role: need.role,
                 date: need.date,
                 shift: need.shift,
@@ -1443,12 +1506,86 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
         ) : null}
 
         {isLive && tab === 'accounts' ? (
+          <LiveExtrasPanel
+            facilityId={live?.facilityId ?? ''}
+            month={calendarMonth}
+            assignments={state.assignments}
+            date={date}
+            census={census}
+            onDeleteMonth={() => {
+              setState((current) => ({
+                ...current,
+                assignments: current.assignments.filter((item) => !item.date.startsWith(calendarMonth)),
+                callOffs: current.callOffs.filter((item) => !item.date.startsWith(calendarMonth)),
+              }))
+              showToast(`Deleted ${calendarMonth} from this building.`)
+            }}
+            history={(workspace.history as { id: string; summary: string }[] | undefined) ?? []}
+            onUndo={() => {
+              const previous = workspace.previousAssignments as typeof state.assignments | undefined
+              if (!previous) return
+              setState((current) => ({ ...current, assignments: previous }))
+              showToast('Last schedule change undone.')
+            }}
+          />
+        ) : null}
+
+        {isLive && tab === 'accounts' ? (
           <MasterRotationPanel
             rotations={workspace.rotations ?? []}
             month={calendarMonth}
             week1Sunday={workspace.week1Sunday ?? '2026-12-27'}
             onChange={(rotations) => setWorkspace((current) => ({ ...current, rotations }))}
+            previewText={workspace.rotationPreview as string | undefined}
+            onPreview={(rotation) => {
+              const preview = previewRotationApply({
+                rotation,
+                assignments: state.assignments,
+                ptoRequests: state.ptoRequests,
+                shiftRequests: state.shiftRequests,
+                month: calendarMonth,
+                today: todayIso(),
+                week1Sunday: workspace.week1Sunday ?? '2026-12-27',
+              })
+              setWorkspace((current) => ({
+                ...current,
+                rotationPreview: `Add ${preview.added.length}, remove ${preview.removed.length}, keep ${preview.keptPickups.length} pickups, skip PTO ${preview.ptoSkipped.join(', ') || 'none'}.`,
+                rotationPreviewData: preview,
+              }))
+            }}
+            onApply={(rotation) => {
+              const preview = previewRotationApply({
+                rotation,
+                assignments: state.assignments,
+                ptoRequests: state.ptoRequests,
+                shiftRequests: state.shiftRequests,
+                month: calendarMonth,
+                today: todayIso(),
+                week1Sunday: workspace.week1Sunday ?? '2026-12-27',
+              })
+              setState((current) => ({ ...current, assignments: applyRotationPreview(current.assignments, preview) }))
+              showToast(`Master rotation applied for ${rotation.staffName}.`)
+            }}
           />
+        ) : null}
+
+        {staffPortal && tab === 'myschedule' ? (
+          <section className="panel page-panel" data-testid="my-schedule">
+            <p className="dash-section-kicker">Staff portal</p>
+            <h2>My Schedule</h2>
+            <ul>
+              {state.assignments
+                .filter((item) => item.name === (live?.userName ?? '') && item.date >= todayIso())
+                .slice(0, 14)
+                .map((item) => (
+                  <li key={item.id}>
+                    {item.date} · {item.role} · {item.zone} · shift {item.shift}
+                    {item.agencyName ? ` · ${item.agencyName}` : ''}
+                    {item.tag ? ` · ${item.tag}` : ''}
+                  </li>
+                ))}
+            </ul>
+          </section>
         ) : null}
 
         {!isLive && tab === 'calloffs' ? (
@@ -1495,6 +1632,17 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
             onSubmit={submitPto}
             onApprove={approvePto}
             onDecline={declinePto}
+            onCancel={isLive ? cancelPto : undefined}
+            coveragePreview={
+              isLive
+                ? (request) => {
+                    const covering = state.assignments.filter(
+                      (item) => item.date === request.startDate && item.shift === request.shift && item.name !== request.staffName && !item.calledOff && !item.canceled,
+                    ).length
+                    return `Coverage preview: ${covering} other staff remain on ${request.startDate} shift ${request.shift} if this request is approved.`
+                  }
+                : undefined
+            }
             readOnly={readOnlyPreview}
             onPrint={(request) => {
               setPrintPto(request)
@@ -1522,6 +1670,33 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
             onMobileThread={setChatThreadOpen}
             initialMessages={isLive ? chatMessages : undefined}
             persistMessages={isLive ? setChatMessages : undefined}
+            threads={
+              isLive
+                ? liveChatThreads(
+                    staffDirectoryFromAssignments(state.assignments).map((person) => ({
+                      name: person.name,
+                      role: person.role,
+                      agency: person.agency,
+                    })),
+                  )
+                : undefined
+            }
+            liveAccount={
+              isLive
+                ? {
+                    id: live?.userName || 'staff',
+                    name: live?.userName || 'Staff',
+                    role: effectiveView === 'agency' ? 'Agency' : effectiveView === 'inhouse' ? live?.staffRole ?? 'CNA' : 'Admin',
+                  }
+                : undefined
+            }
+            onRefresh={
+              isLive
+                ? () => {
+                    showToast('Team Chat refreshed from this building.')
+                  }
+                : undefined
+            }
           />
         ) : null}
         </main>
@@ -1617,6 +1792,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
           facilityName={facilityName}
           onClose={() => setModal(null)}
           onSave={updateCensus}
+          allowFollowing={isLive}
         />
       ) : null}
 
@@ -2122,20 +2298,23 @@ function CensusModal({
   facilityName,
   onClose,
   onSave,
+  allowFollowing = false,
 }: {
   current: number
   beds: number
   facilityName: string
   onClose: () => void
-  onSave: (census: number) => void
+  onSave: (census: number, following?: boolean) => void
+  allowFollowing?: boolean
 }) {
   const [value, setValue] = useState(String(current))
+  const [following, setFollowing] = useState(false)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const next = Number(value)
     if (!Number.isFinite(next) || next < 1 || next > beds) return
-    onSave(Math.round(next))
+    onSave(Math.round(next), following)
   }
 
   return (
@@ -2155,6 +2334,11 @@ function CensusModal({
         <p className="muted" style={{ marginTop: 10 }}>
           This updates today only. Historical dates stay unchanged. PPD recalculates immediately. {facilityName === FACILITY_NAME ? `Sample building capacity is ${beds}.` : `Building capacity is ${beds}.`}
         </p>
+        {allowFollowing ? (
+          <label>
+            <input type="checkbox" checked={following} onChange={(event) => setFollowing(event.target.checked)} /> Apply to this day and following days
+          </label>
+        ) : null}
         <div className="form-actions">
           <button className="btn btn-primary" type="submit">
             Save census
