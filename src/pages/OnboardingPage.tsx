@@ -1,11 +1,11 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import BrandMark from '../components/BrandMark'
+import BrandWordmark from '../components/BrandWordmark'
 import LegalFooter from '../components/LegalFooter'
 import StaffJoinFlyer from '../components/StaffJoinFlyer'
 import {
   FOUNDING_PLAN_LABEL,
-  LAUNCH_PLAN_LABEL,
+  STANDARD_PLAN_LABEL,
   planFromQuery,
   planLabel,
   stripeUrlForPlan,
@@ -170,9 +170,8 @@ export default function OnboardingPage() {
       </a>
       <header className="site-header">
         <div className="wrap site-header-inner">
-          <Link className="brand" to="/">
-            <BrandMark size={27} />
-            <span>Big Shift Energy</span>
+          <Link className="brand" to="/" aria-label="Big Shift Energy home">
+            <BrandWordmark variant="horizontal" tone="dark" />
           </Link>
           <nav className="nav-links" aria-label="Onboarding">
             <Link className="btn btn-ghost btn-small" to="/demo">
@@ -265,18 +264,18 @@ export default function OnboardingPage() {
             </div>
             <div className="plan-pick">
               <PlanCard
-                plan="founding"
-                selected={draft.plan === 'founding'}
-                title="Founding Pilot"
-                body={FOUNDING_PLAN_LABEL}
-                onSelect={() => update('plan', 'founding')}
+                plan="standard"
+                selected={draft.plan === 'standard'}
+                title="Standard"
+                body={STANDARD_PLAN_LABEL}
+                onSelect={() => update('plan', 'standard')}
               />
               <PlanCard
-                plan="launch"
-                selected={draft.plan === 'launch'}
-                title="Launch Plan"
-                body={LAUNCH_PLAN_LABEL}
-                onSelect={() => update('plan', 'launch')}
+                plan="founding"
+                selected={draft.plan === 'founding'}
+                title="Founding Facilities"
+                body={FOUNDING_PLAN_LABEL}
+                onSelect={() => update('plan', 'founding')}
               />
             </div>
           </section>
@@ -477,8 +476,7 @@ export default function OnboardingPage() {
       <footer className="site-footer">
         <div className="wrap footer-inner">
           <div className="brand">
-            <BrandMark size={27} />
-            <span>Big Shift Energy</span>
+            <BrandWordmark variant="horizontal" tone="dark" />
           </div>
           <LegalFooter />
         </div>

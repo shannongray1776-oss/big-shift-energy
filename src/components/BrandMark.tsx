@@ -9,12 +9,12 @@ export default function BrandMark({ size = 27, title = 'Big Shift Energy', wordm
     <>
       <img
         className="brand-mark"
-        src="/brand/bse-icon.png?v=3"
+        src="/brand/app-icon.png?v=c4"
         width={size}
         height={size}
         alt={wordmark ? '' : title}
       />
-      {wordmark ? <span className="brand-wordmark">{title}</span> : null}
+      {wordmark ? <span className="brand-wordmark-text">{title}</span> : null}
     </>
   )
 }

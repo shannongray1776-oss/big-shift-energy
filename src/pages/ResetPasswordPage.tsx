@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import BrandMark from '../components/BrandMark'
+import BrandWordmark from '../components/BrandWordmark'
 import { apiFetch } from '../lib/api'
 
 export default function ResetPasswordPage() {
@@ -29,8 +29,7 @@ export default function ResetPasswordPage() {
       <header className="site-header">
         <div className="wrap site-header-inner">
           <span className="brand">
-            <BrandMark size={27} />
-            <span>Big Shift Energy</span>
+            <BrandWordmark variant="horizontal" tone="dark" />
           </span>
         </div>
       </header>

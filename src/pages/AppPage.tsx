@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import BrandMark from '../components/BrandMark'
-import { apiFetch, type SessionPayload } from '../lib/api'
+import BrandWordmark from '../components/BrandWordmark'
+import ComingSoon from '../components/ComingSoon'
+import { apiAvailable, apiFetch, type SessionPayload } from '../lib/api'
 import type { Announcement } from '../lib/announcements'
 import type { StoredJoinCodes } from '../lib/joinCodes'
 import type { ChatMessage, DemoState, DemoView } from '../lib/types'
@@ -38,6 +39,7 @@ export default function AppPage() {
   const [ready, setReady] = useState(false)
   const [offline, setOffline] = useState(false)
   const [syncNonce, setSyncNonce] = useState(0)
+  const [apiReady, setApiReady] = useState<boolean | null>(null)
 
   async function load(facilityId?: string | null) {
     const me = await apiFetch<SessionPayload>('/api/auth/me')
@@ -52,9 +54,16 @@ export default function AppPage() {
   }
 
   useEffect(() => {
-    load()
-      .catch(() => setSession(null))
-      .finally(() => setReady(true))
+    void apiAvailable().then((available) => {
+      setApiReady(available)
+      if (!available) {
+        setReady(true)
+        return
+      }
+      load()
+        .catch(() => setSession(null))
+        .finally(() => setReady(true))
+    })
   }, [])
 
   useEffect(() => {
@@ -72,14 +81,13 @@ export default function AppPage() {
     return () => window.clearInterval(timer)
   }, [session?.currentFacilityId])
 
-  if (!ready) {
+  if (!ready || apiReady === null) {
     return (
       <div className="site-shell join-shell auth-safe">
         <header className="site-header">
           <div className="wrap site-header-inner">
             <span className="brand">
-              <BrandMark size={27} />
-              <span>Big Shift Energy</span>
+              <BrandWordmark variant="horizontal" tone="dark" />
             </span>
           </div>
         </header>
@@ -89,6 +97,8 @@ export default function AppPage() {
       </div>
     )
   }
+
+  if (!apiReady) return <ComingSoon />
 
   if (!session) return <Navigate to="/login" replace />
 
@@ -100,8 +110,7 @@ export default function AppPage() {
         <header className="site-header">
           <div className="wrap site-header-inner">
             <span className="brand">
-              <BrandMark size={27} />
-              <span>Big Shift Energy</span>
+              <BrandWordmark variant="horizontal" tone="dark" />
             </span>
           </div>
         </header>

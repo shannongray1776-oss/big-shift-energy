@@ -109,7 +109,7 @@ export interface ScheduleUploadSummary {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export function emptyOnboardingDraft(plan: CheckoutPlan = 'founding'): OnboardingDraft {
+export function emptyOnboardingDraft(plan: CheckoutPlan = 'standard'): OnboardingDraft {
   return {
     facilityName: '',
     state: PA_STATE_LABEL,

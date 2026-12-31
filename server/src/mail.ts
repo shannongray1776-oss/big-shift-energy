@@ -50,7 +50,7 @@ export async function sendAppEmail(input: {
 }
 
 export function brandIconUrl(origin = env.appUrl): string {
-  return `${origin.replace(/\/$/, '')}/brand/bse-icon.png`
+  return `${origin.replace(/\/$/, '')}/brand/app-icon.png?v=c4`
 }
 
 export function brandedEmailHtml(bodyHtml: string, origin = env.appUrl): string {

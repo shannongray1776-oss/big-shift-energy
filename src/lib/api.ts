@@ -45,7 +45,10 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, facility
 export async function apiAvailable(): Promise<boolean> {
   try {
     const response = await fetch(apiUrl('/api/health'), { credentials: 'include' })
-    return response.ok
+    const type = response.headers.get('content-type') || ''
+    if (!response.ok || !type.includes('application/json')) return false
+    const data = (await response.json().catch(() => null)) as { ok?: boolean } | null
+    return Boolean(data?.ok)
   } catch {
     return false
   }

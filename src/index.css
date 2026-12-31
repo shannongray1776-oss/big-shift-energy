@@ -1,37 +1,38 @@
 :root {
-  --navy: #07294A;
-  --navy-2: #123E66;
-  --gold: #D4A843;
-  --gold-2: #E5B84B;
-  --gold-3: #F3D37A;
-  --canvas: #f4f7fa;
-  --canvas-2: #eef3f8;
-  --ink: #07294A;
-  --ink-2: #07294A;
-  --muted: #4d6278;
+  --navy: #0B192C;
+  --navy-2: #15263C;
+  --gold: #F4B942;
+  --gold-2: #F4B942;
+  --gold-3: #F4B942;
+  --canvas: #F7F8FA;
+  --canvas-2: #EEF1F5;
+  --ink: #0B192C;
+  --ink-2: #0B192C;
+  --muted: #52647A;
   --line: #d5dee8;
   --card: #ffffff;
-  --bg: #f4f7fa;
-  --plum: #07294A;
-  --plum-2: #123E66;
-  --plum-hover: #0a3358;
-  --plum-soft: #eef3f8;
-  --emerald: #067647;
-  --emerald-soft: #dcfae6;
-  --amber: #b54708;
+  --bg: #F7F8FA;
+  --plum: #0B192C;
+  --plum-2: #15263C;
+  --plum-hover: #15263C;
+  --plum-soft: #EEF1F5;
+  --emerald: #16866D;
+  --emerald-soft: #e5f5f0;
+  --amber: #F4B942;
   --amber-soft: #fef0c7;
-  --rose: #b42318;
+  --rose: #D64444;
   --rose-soft: #fde8e6;
-  --red: #b42318;
+  --red: #D64444;
   --red-bg: #fde8e6;
   --amber-bg: #fef0c7;
-  --green: #067647;
-  --green-bg: #dcfae6;
-  --slate: #4d6278;
+  --green: #16866D;
+  --green-bg: #e5f5f0;
+  --info: #3979C3;
+  --slate: #52647A;
   --white: #ffffff;
-  --shadow: 0 4px 14px rgba(7, 41, 74, 0.10);
+  --shadow: 0 4px 14px rgba(11, 25, 44, 0.10);
   --radius: 12px;
-  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --header-h: 108px;
   --bottom-h: 68px;
@@ -139,9 +140,8 @@ p {
   position: sticky;
   top: 0;
   z-index: 12;
-  background: rgba(7, 41, 74, 0.96);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(212, 168, 67, 0.28);
+  background: #0B192C;
+  border-bottom: 1px solid rgba(244, 185, 66, 0.28);
   color: white;
 }
 
@@ -181,7 +181,7 @@ p {
   height: 27px;
   flex: 0 0 auto;
   border-radius: 6px;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .brand-wordmark {
@@ -3138,10 +3138,10 @@ textarea:focus-visible,
   position: sticky;
   top: 0;
   z-index: 40;
-  background: linear-gradient(180deg, #07294A 0%, #0a3358 100%);
+  background: #0B192C;
   color: white;
   padding: calc(8px + var(--safe-top)) 10px 8px;
-  box-shadow: 0 8px 20px rgba(7, 41, 74, 0.18);
+  box-shadow: 0 8px 20px rgba(11, 25, 44, 0.18);
 }
 
 .hp-header-row {
@@ -3159,6 +3159,14 @@ textarea:focus-visible,
   min-width: 0;
   flex: 1 1 auto;
   flex-wrap: wrap;
+}
+
+.hp-wordmark {
+  display: block;
+  height: 28px;
+  width: auto;
+  max-width: 168px;
+  object-fit: contain;
 }
 
 .hp-brand .brand-wordmark,
@@ -3333,7 +3341,7 @@ textarea:focus-visible,
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   gap: 2px;
-  background: #07294A;
+  background: #0B192C;
   padding: 6px 4px calc(6px + var(--safe-bottom));
   box-shadow: 0 -8px 20px rgba(7, 41, 74, 0.18);
 }
@@ -3747,6 +3755,11 @@ textarea:focus-visible,
   .hp-view-switch,
   .hp-icon-btn {
     display: none;
+  }
+
+  .hp-wordmark {
+    height: 24px;
+    max-width: 140px;
   }
 
   .hp-brand .brand-wordmark {

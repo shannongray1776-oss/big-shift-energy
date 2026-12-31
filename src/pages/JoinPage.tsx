@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import BrandMark from '../components/BrandMark'
+import BrandWordmark from '../components/BrandWordmark'
 import { apiAvailable, apiFetch } from '../lib/api'
 import {
   ADMIN_JOIN_CODE,
@@ -16,8 +16,6 @@ import {
 import { ROLES } from '../lib/staffing'
 import type { Role } from '../lib/types'
 
-const AGENCIES = ['AllShifts', 'Eshyft', 'Other agency'] as const
-
 export default function JoinPage({ audience }: { audience: JoinAudience }) {
   const navigate = useNavigate()
   const { code = '' } = useParams()
@@ -31,7 +29,7 @@ export default function JoinPage({ audience }: { audience: JoinAudience }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [role, setRole] = useState<Role>('CNA')
-  const [agency, setAgency] = useState<(typeof AGENCIES)[number]>('AllShifts')
+  const [agency, setAgency] = useState('')
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
 
@@ -88,6 +86,10 @@ export default function JoinPage({ audience }: { audience: JoinAudience }) {
       : isAgency
         ? isAgencyJoinCode(nextCode, stored.agency)
         : isStaffJoinCode(nextCode, stored.staff)
+    if (isAgency && !agency.trim()) {
+      setError('Enter your agency name.')
+      return
+    }
     if (!valid) {
       setError(`Enter a valid ${codeLabel}.`)
       return
@@ -100,9 +102,8 @@ export default function JoinPage({ audience }: { audience: JoinAudience }) {
     <div className="site-shell join-shell auth-safe">
       <header className="site-header">
         <div className="wrap site-header-inner">
-          <Link className="brand" to="/">
-            <BrandMark size={27} />
-            <span>Big Shift Energy</span>
+          <Link className="brand" to="/" aria-label="Big Shift Energy home">
+            <BrandWordmark variant="horizontal" tone="dark" />
           </Link>
         </div>
       </header>
@@ -117,7 +118,7 @@ export default function JoinPage({ audience }: { audience: JoinAudience }) {
             <p>
               {name.trim()}
               {isAdmin ? ' · Admin' : ` · ${role}`}
-              {isAgency ? ` · ${agency}` : isAdmin ? '' : ' · In-house'}
+              {isAgency ? ` · ${agency.trim()}` : isAdmin ? '' : ' · In-house'}
             </p>
             <p className="muted">
               {isAdmin
@@ -167,16 +168,14 @@ export default function JoinPage({ audience }: { audience: JoinAudience }) {
               )}
               {isAgency ? (
                 <div className="field">
-                  <label htmlFor="join-agency">Agency</label>
-                  <select
+                  <label htmlFor="join-agency">Agency name</label>
+                  <input
                     id="join-agency"
                     value={agency}
-                    onChange={(event) => setAgency(event.target.value as (typeof AGENCIES)[number])}
-                  >
-                    {AGENCIES.map((item) => (
-                      <option key={item}>{item}</option>
-                    ))}
-                  </select>
+                    onChange={(event) => setAgency(event.target.value)}
+                    placeholder="Your agency"
+                    required
+                  />
                 </div>
               ) : null}
               <div className="field full">

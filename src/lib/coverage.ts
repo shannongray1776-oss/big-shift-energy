@@ -15,6 +15,20 @@ import type {
 
 export const AGENCIES: AgencyName[] = ['AllShifts', 'Eshyft']
 
+const AGENCY_PORTAL_LABELS: Record<AgencyName, string> = {
+  AllShifts: 'Agency portal 1',
+  Eshyft: 'Agency portal 2',
+}
+
+export function agencyPortalLabel(agency: string): string {
+  if (agency === 'AllShifts' || agency === 'Eshyft') return AGENCY_PORTAL_LABELS[agency]
+  return agency
+}
+
+export function agencyPortalList(agencies: readonly string[]): string {
+  return agencies.map(agencyPortalLabel).join(' + ')
+}
+
 export const DEFAULT_BUFFERS: Record<ShiftId, ShiftBufferConfig> = {
   '1': { enabled: true, lpn: 1, cna: 2 },
   '2': { enabled: true, lpn: 1, cna: 2 },
@@ -51,7 +65,7 @@ export function defaultCoverageState(): Pick<
         id: 'sync-seed-1',
         at: '2026-12-21T13:00:00.000Z',
         kind: 'sync',
-        message: 'Hourly AllShifts + Eshyft sync ready. Standing buffers default to +1 LPN and +2 CNAs per shift.',
+        message: 'Hourly agency portal sync ready. Standing buffers default to +1 LPN and +2 CNAs per shift.',
       },
     ],
   }

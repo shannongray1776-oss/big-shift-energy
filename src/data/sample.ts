@@ -394,7 +394,7 @@ export const SEEDED_CHAT: ChatMessage[] = [
     id: 'chat-15',
     threadId: 'dm-casey-bloom',
     sender: { id: 'casey-bloom', name: 'Casey Bloom', role: 'Agency' },
-    body: 'AllShifts confirmed me for 1st Floor 7P–11P. I will not double-book the LPN hole.',
+    body: 'My agency portal confirmed me for 1st Floor 7P–11P. I will not double-book the LPN hole.',
     createdAt: '2026-12-21T18:41:00.000Z',
   },
 ]

@@ -3,7 +3,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title || 'Big Shift Energy', {
       body: payload.body || '',
-      icon: '/brand/bse-icon.png',
+      icon: '/brand/app-icon.png',
     }),
   )
 })

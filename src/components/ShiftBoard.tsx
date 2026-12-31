@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { PaShiftBadge } from './PaRatioBadge'
 import { CANCELED_BADGE, canceledRowClass, restoreActionLabel } from '../lib/canceledStaff'
+import { agencyPortalLabel } from '../lib/coverage'
 import { isOffDuty, SHIFTS } from '../lib/staffing'
 import type { PaShiftCompliance } from '../lib/paRatios'
 import type { AgencyName, Assignment, BoardRow, NeedSlot, RoleBlock, ShiftBoard, ShiftId, ZoneBlock } from '../lib/types'
@@ -270,7 +271,7 @@ function NeedMenu({ slot, actions }: { slot: NeedSlot; actions: StaffingActions 
                     actions.onPostAgency?.(slot, ['AllShifts'])
                   }}
                 >
-                  Post to AllShifts
+                  Post to {agencyPortalLabel('AllShifts')}
                 </button>
                 <button
                   type="button"
@@ -281,7 +282,7 @@ function NeedMenu({ slot, actions }: { slot: NeedSlot; actions: StaffingActions 
                     actions.onPostAgency?.(slot, ['Eshyft'])
                   }}
                 >
-                  Post to Eshyft
+                  Post to {agencyPortalLabel('Eshyft')}
                 </button>
                 <button
                   type="button"

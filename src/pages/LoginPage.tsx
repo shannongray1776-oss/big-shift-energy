@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import BrandMark from '../components/BrandMark'
-import { apiFetch, type SessionPayload } from '../lib/api'
+import BrandWordmark from '../components/BrandWordmark'
+import ComingSoon from '../components/ComingSoon'
+import { apiAvailable, apiFetch, type SessionPayload } from '../lib/api'
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -9,6 +10,11 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [apiReady, setApiReady] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    void apiAvailable().then(setApiReady)
+  }, [])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -27,13 +33,14 @@ export default function LoginPage() {
     }
   }
 
+  if (apiReady === false) return <ComingSoon />
+
   return (
     <div className="site-shell join-shell auth-safe">
       <header className="site-header">
         <div className="wrap site-header-inner">
           <span className="brand">
-            <BrandMark size={27} />
-            <span>Big Shift Energy</span>
+            <BrandWordmark variant="horizontal" tone="dark" />
           </span>
         </div>
       </header>
