@@ -1,508 +1,666 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import AgencyCalculator from '../components/AgencyCalculator'
-import BrandMark from '../components/BrandMark'
+import BrandWordmark from '../components/BrandWordmark'
 import LeadCaptureForm from '../components/LeadCaptureForm'
-import LegalFooter from '../components/LegalFooter'
-import ProductPreview from '../components/ProductPreview'
+import { DashboardPreview, MonthlyPreview, SchedulePreview } from '../components/MarketingPreviews'
+import PublicFooter from '../components/PublicFooter'
+import PublicHeader from '../components/PublicHeader'
 import WalkthroughModal from '../components/WalkthroughModal'
 import { checkoutHrefForPlan, stripeUrlForPlan, type CheckoutPlan } from '../lib/checkout'
 import {
   DEFAULT_LEAD_INTEREST,
+  FOUNDING_LEAD_INTEREST,
   MULTI_FACILITY_LEAD_INTEREST,
   type LeadInterest,
 } from '../lib/leads'
 
-const TABS = [
-  { id: 'story', title: 'My Story', short: 'Story', hint: 'ADON, 93 beds', icon: '✎' },
-  { id: 'problems', title: 'The Problems', short: 'Problems', hint: 'What broke the week', icon: '!' },
-  { id: 'solutions', title: 'Solutions', short: 'Fixes', hint: 'Dummy-proof floor jobs', icon: '✦' },
-  { id: 'benefits', title: 'Benefits', short: 'Wins', hint: 'When you use it right', icon: '✓' },
-  { id: 'pricing', title: 'Pricing', short: 'Pricing', hint: 'Hallway-simple numbers', icon: '#' },
-] as const
-
-type LandingTab = (typeof TABS)[number]['id']
-
 const PROBLEMS = [
-  {
-    title: 'Time management that never clocks out',
-    body: '1st, 2nd, and Night Shift lived on paper sheets, clunky spreadsheets, and a phone that treated 2 AM like a staff meeting.',
-  },
-  {
-    title: 'Scheduling errors and missed half-shifts',
-    body: 'A 4-hour scrap looked covered until someone actually counted. Half-shifts vanished into the margins, and the hole showed up after dinner pass.',
-  },
-  {
-    title: 'Night coverage that looked fine until it was not',
-    body: 'One overlooked 17-hour Night LPN gap, one floor sitting at zero, and the night still looked staffed on a tired spreadsheet.',
-  },
-  {
-    title: 'Unlogged call-offs and group-text soup',
-    body: 'Call-offs lived in screenshots. 47-message threads buried the one useful sentence. State ratio drops waited until the surveyor was practically in the lot.',
-  },
+  { title: 'Last-minute call-offs', body: 'A 5:40 AM text can undo a night of planning before the first med pass starts.' },
+  { title: 'Unfilled shifts', body: 'Open holes hide in group chats until the floor is already short.' },
+  { title: 'Manual PPD calculations', body: 'Census changes, hours move, and someone is still rebuilding the math by hand.' },
+  { title: 'Staffing ratio deficiencies', body: 'A shift can look covered until RN, LPN, CNA, or night-hour checks are counted separately.' },
+  { title: 'Excessive agency utilization', body: 'Agency fills the gap, then nobody can see how much of the building is running on outside hours.' },
+  { title: 'Scheduling discrepancies', body: 'The paper sheet, the spreadsheet, and the floor are rarely looking at the same day.' },
+  { title: 'Communication breakdowns', body: 'The useful sentence gets buried under screenshots, call-backs, and half-updated threads.' },
+  { title: 'Administrative reporting demands', body: 'Survey week still turns into a scavenger hunt for zones or master monthly schedule printouts.' },
+  { title: 'Limited operational visibility', body: 'Leadership cannot see census, PPD, agency hours, and open shifts in one live picture.' },
 ]
 
-const FEATURES = [
+const AUDIENCES = [
   {
-    title: 'Dummy-proof Daily Schedule',
-    body: 'Bright yellow NEED rows with + Fill, one-tap Actions ▾ for Call Off, NCNS, Cancel, Move, Switch Role, and Edit, plus canceled-row strikethrough. Zero spreadsheet formulas. If you can tap a button on your phone, you can run a 93-bed schedule.',
+    title: 'Administrators and Executive Leadership',
+    body: 'Gain visibility into staffing trends, agency utilization, and operational performance.',
   },
   {
-    title: 'Live compliance and 3.20 PPD guardrails',
-    body: 'Automatic state ratio math, including per-floor Night LPN and 17-hour Night LPN checks, plus 24-hour 3.20 PPD. The Health Bar flags the miss before the shift starts, not after the clipboard comes out.',
+    title: 'Directors and Assistant Directors of Nursing',
+    body: 'Monitor staffing needs, review staffing calculations, coordinate coverage, and reduce administrative complexity.',
   },
   {
-    title: 'Rapid-fire approvals and automated alerts',
-    body: 'Clear pending shift requests in seconds and watch them land on the live schedule. Automated email and push alerts go out for Announcements and urgent NEED shifts.',
+    title: 'Regional Clinical Leadership',
+    body: 'Gain clearer insight into facility staffing operations. Each building keeps its own dedicated workspace.',
   },
   {
-    title: 'Clean in-house, agency, and admin invite lanes',
-    body: 'Separate /join, /join/agency, and /join/admin links. Agency sees open shifts without ever seeing internal PTO. Approved time off still prints a one-tap HR PTO form.',
+    title: 'RN Supervisors and Unit Managers',
+    body: 'Access current staffing information, identify shortages, and coordinate changes directly from the floor.',
   },
   {
-    title: 'Organized Team Chat and real visibility',
-    body: 'Channels stay categorized by Facility, Position Group, and Direct Message. Hours Breakdown is color-coded by RN, LPN, and CNA. Generate PDF stays one tap away.',
-  },
-]
-
-const BENEFITS = [
-  {
-    title: 'Fewer scheduling errors',
-    body: 'NEED rows, half-shift math, and live ratios do the counting so a missed hole does not wait until the floor is already short.',
+    title: 'Staffing Coordinators',
+    body: 'Maintain organized schedules, process coverage requests, manage staffing changes, and identify upcoming needs.',
   },
   {
-    title: 'Hours back every week',
-    body: 'Approvals, call-offs, and the daily sheet stop living in three apps and a notes app named “DO NOT DELETE.”',
+    title: 'Nursing Employees',
+    body: 'Access schedules, request shifts, communicate with leadership, and receive important updates.',
   },
   {
-    title: 'Faster fills without a 2 AM babysitting shift',
-    body: 'Urgent NEED alerts and open-shift pickup move coverage without you refreshing a group text from the parking lot.',
-  },
-  {
-    title: 'Cleaner survey readiness',
-    body: 'PPD, ratios, zone sheets, and the Call-Off Log stay current, so survey week is a print job instead of a scavenger hunt.',
-  },
-  {
-    title: 'Zero 45-minute sales calls',
-    body: 'Test the live demo yourself. I hate talking on the phone too.',
+    title: 'Agency Personnel',
+    body: 'Access designated staffing opportunities and relevant information through appropriately restricted accounts.',
   },
 ]
 
 const FAQS = [
   {
-    q: 'Is this another generic scheduling app?',
-    a: 'No. It is built for the nursing-home grind: zone sheets, master monthly schedules, half-shifts, agency, call-offs, and the PPD math surveyors ask about.',
+    q: 'Is Big Shift Energy specifically designed for nursing homes?',
+    a: 'Yes. It is a staffing command center for skilled nursing and long-term care: daily schedules, PPD, ratios, agency hours, call-off logs, and zones or master monthly schedule printouts.',
   },
   {
-    q: 'Can a floor supervisor use it on a phone?',
-    a: 'Yes. Supervisors can move staff, add coverage, and log call-offs from the floor. Admins keep census, agency hours, PPD, the Call-Off Log, and team chat.',
+    q: 'Do we need to replace our payroll system?',
+    a: 'No. Big Shift Energy is designed to complement existing facility systems. It does not require an organization to replace payroll or clinical software.',
   },
   {
-    q: 'Do we have to throw out payroll?',
-    a: 'No. Payroll can stay where it is. This is the live floor picture, before the shift gets away from you.',
+    q: 'Can supervisors access the platform from their phones?',
+    a: 'Yes. Supervisors can review staffing, move coverage, and log call-offs from a phone. The web app is mobile-friendly and can be installed to a home screen.',
   },
   {
-    q: 'What does the founding pilot include?',
-    a: 'Five founding spots. 90 days free, white-glove setup on your schedule template, zero obligation. Then $150/month for life.',
+    q: 'Can we use our existing master schedule?',
+    a: 'Yes. Facilities can upload a master schedule or start from a ready-made template, then roll the monthly schedule forward.',
   },
   {
-    q: 'What is the Launch Plan?',
-    a: 'The first 25 buyers pay $105/month per facility for 3 months, then $199/month per facility. Unlimited Admin and Floor Supervisor logins, live PPD and state ratios, regular vs. agency hours, the Call-Off Log, and one-click zone sheet and master schedule PDFs.',
+    q: 'Can agency staff access the platform?',
+    a: 'Yes. Agency accounts use a separate join path and see designated staffing opportunities without in-house PTO details.',
   },
   {
-    q: 'Do you discount multi-building groups?',
-    a: 'Yes. 2 facilities are $225/month total instead of $300, saving $75/month for life. 3+ buildings get scaled lifetime discounts.',
+    q: 'Can employees request open shifts?',
+    a: 'Yes. Employees can request pickups, swaps, and additional shifts. Leadership reviews those requests before the live board changes.',
   },
   {
-    q: 'Is the live demo using real resident or staff data?',
-    a: 'No. Oakridge Meadows is a fictional 96-bed building. The names are invented.',
+    q: 'Does the platform support facility-specific staffing requirements?',
+    a: 'Yes. Census-dependent calculations and configurable staffing minimums can reflect the building’s own RN, LPN, CNA, floor, and night-hour expectations.',
+  },
+  {
+    q: 'Can we use Big Shift Energy across multiple facilities?',
+    a: 'Yes. Multi-facility operators can run dedicated workspaces for each building. A centralized multi-facility dashboard is not part of the current product.',
+  },
+  {
+    q: 'What is included in the founding pilot?',
+    a: 'The first five eligible facilities receive 90 days free, white-glove onboarding, and help with the existing schedule template. After the pilot, the locked-in founding rate is $150 per facility per month.',
+  },
+  {
+    q: 'How does onboarding work?',
+    a: 'A facility can start setup online: plan, ratios and floor minimums, master schedule, then in-house and agency join codes. Founding buildings also get hands-on template help.',
+  },
+  {
+    q: 'Can we export our staffing information?',
+    a: 'Yes. Supported exports include daily staffing sheets, zones or master monthly schedule printouts, monthly Excel exports, call-off reports, hours breakdowns, and agency utilization summaries.',
+  },
+  {
+    q: 'Does the public demo contain real employee information?',
+    a: 'No. Oakridge Meadows is a fictional 96-bed building. The names, census, and messages are invented.',
+  },
+  {
+    q: 'Is the mobile application available?',
+    a: 'Android application submitted to the Google Play Store. Availability coming soon, pending approval. iPhone users can open the supported web application or add it to the home screen. An Apple App Store application has not been released.',
   },
 ]
 
-function isLandingTab(value: string): value is LandingTab {
-  return TABS.some((tab) => tab.id === value)
-}
-
-function tabFromHash(fallback: LandingTab = 'story'): LandingTab {
-  const hash = window.location.hash.replace('#', '')
-  return isLandingTab(hash) ? hash : fallback
-}
-
-function ExpandBlock({
-  summary,
-  openLabel,
-  closeLabel = 'Show less',
-  testId,
-  children,
-}: {
-  summary: string
-  openLabel: string
-  closeLabel?: string
-  testId: string
-  children: ReactNode
-}) {
-  const [open, setOpen] = useState(false)
-  return (
-    <div className="landing-expand">
-      <p className="section-lead">{summary}</p>
-      <button
-        type="button"
-        className="see-more"
-        data-testid={testId}
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        {open ? closeLabel : openLabel}
-      </button>
-      {open ? <div className="landing-expand-body">{children}</div> : null}
-    </div>
-  )
-}
-
 export default function LandingPage() {
   const [leadInterest, setLeadInterest] = useState<LeadInterest | null>(null)
-  const [tab, setTab] = useState<LandingTab>(() => (typeof window === 'undefined' ? 'story' : tabFromHash()))
-
-  useEffect(() => {
-    const syncTab = () => {
-      const hash = window.location.hash.replace('#', '')
-      if (isLandingTab(hash)) setTab(hash)
-      else if (!hash) setTab('story')
-    }
-    syncTab()
-    window.addEventListener('hashchange', syncTab)
-    return () => window.removeEventListener('hashchange', syncTab)
-  }, [])
-
-  function openLead(interest: LeadInterest) {
-    setLeadInterest(interest)
-  }
-
-  function selectTab(next: LandingTab) {
-    setTab(next)
-    if (window.location.hash !== `#${next}`) {
-      window.history.replaceState(null, '', `#${next}`)
-    }
-  }
 
   return (
-    <div className="site-shell">
+    <div className="site-shell marketing-shell">
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <header className="site-header">
-        <div className="wrap site-header-inner">
-          <Link className="brand" to="/">
-            <BrandMark size={27} />
-            <span>Big Shift Energy</span>
-          </Link>
-          <nav className="nav-links" aria-label="Primary">
-            {TABS.map((item) => (
-              <a
-                key={item.id}
-                href={`#${item.id}`}
-                className={tab === item.id ? 'is-active' : undefined}
-                aria-current={tab === item.id ? 'page' : undefined}
-                onClick={(event) => {
-                  event.preventDefault()
-                  selectTab(item.id)
-                }}
-              >
-                {item.title}
-              </a>
-            ))}
-            <Link className="btn btn-ghost btn-small" to="/demo">
-              Live Demo
-            </Link>
-            <Link className="btn btn-primary btn-small" to="/onboarding">
-              Start setup
-            </Link>
-          </nav>
-        </div>
-      </header>
+      <PublicHeader current="home" />
 
       <main id="main">
-        <section className="hero">
+        <section className="hero marketing-hero" id="hero">
+          <div className="wrap hero-grid">
+            <div>
+              <p className="eyebrow">Staffing command center for skilled nursing</p>
+              <h1>
+                Take control of your staffing. Before your staffing takes <span className="amber-word">control</span> of
+                you.
+              </h1>
+              <p className="hero-copy">
+                Big Shift Energy is the staffing command center built specifically for skilled nursing and long-term
+                care. Manage schedules, monitor staffing ratios and PPD, coordinate agency coverage, log call-offs, and
+                keep your entire team connected — without the spreadsheets, endless group texts, and unnecessary
+                administrative chaos.
+              </p>
+              <p className="brand-statement">Built by nursing leadership. Designed for the floor. Actively used in long-term care.</p>
+              <div className="hero-actions">
+                <Link className="btn btn-primary" to="/demo">
+                  Explore the Live Demo
+                </Link>
+                <PlanCheckoutButton plan="founding" className="btn btn-navy">
+                  Start Your Free Pilot
+                </PlanCheckoutButton>
+              </div>
+            </div>
+            <DashboardPreview />
+          </div>
+        </section>
+
+        <section className="section ivory-section" id="problems" data-testid="landing-problems">
           <div className="wrap">
-            <p className="eyebrow">Built by an ADON for the floor</p>
-            <h1>Built by an ADON with a brain too smart for her own good — and zero patience left for 2 AM scheduling chaos.</h1>
-            <p className="hero-copy">
-              No tech bros. No clipboard consultants. Just a nursing leader who had to think outside the box to survive a
-              93-bed facility, got sick of drowning in scheduling errors and endless group texts, and built the exact
-              command center she wished existed.
+            <p className="eyebrow">The problem</p>
+            <h2>Staffing a nursing home shouldn’t require a second full-time job.</h2>
+            <p className="section-lead">
+              Long-term care leaders are expected to manage resident care, regulatory compliance, employee concerns,
+              admissions, operational emergencies, and staffing — frequently at the same time.
             </p>
-            <div className="hero-actions">
-              <Link className="btn btn-primary" to="/demo">
-                Try Interactive Demo
-              </Link>
-              <Link className="btn btn-navy" to="/onboarding">
-                Start setup
-              </Link>
-              <button className="btn btn-ghost" type="button" onClick={() => openLead(DEFAULT_LEAD_INTEREST)}>
-                Book a 15-Min Walkthrough
-              </button>
+            <p className="section-lead">
+              Yet many facilities are still relying on disconnected spreadsheets, paper schedules, group texts, phone
+              calls, and manual staffing calculations to keep their buildings running.
+            </p>
+            <div className="problem-grid">
+              {PROBLEMS.map((item) => (
+                <article className="problem-card" key={item.title}>
+                  <h3>{item.title}</h3>
+                  <p>{item.body}</p>
+                </article>
+              ))}
+            </div>
+            <p className="closing-statement">
+              The problem isn’t that nursing leaders aren’t working hard enough. It’s that they’re working with tools
+              that weren’t designed for the realities of long-term care.
+            </p>
+          </div>
+        </section>
+
+        <section className="section" id="product" data-testid="landing-product">
+          <div className="wrap">
+            <p className="eyebrow">Product</p>
+            <h2>One platform. One live staffing picture.</h2>
+            <p className="section-lead">
+              Big Shift Energy brings the moving pieces of long-term care staffing into one connected operational
+              workspace. From the nursing office to the floor, everyone has access to the information they need to make
+              faster, more informed decisions.
+            </p>
+            <div className="feature-block">
+              <div>
+                <h3>Live Staffing Dashboard</h3>
+                <p>
+                  Monitor census, staffing hours, PPD, configured staffing indicators, open shifts, agency utilization,
+                  facility announcements, and notifications within one centralized workspace.
+                </p>
+              </div>
+              <DashboardPreview />
             </div>
           </div>
         </section>
 
-        <section className="landing-reel-section" aria-label="Landing reel">
+        <section className="section ivory-section" id="features" data-testid="landing-features">
           <div className="wrap">
-            <figure className="landing-reel-card">
-              <video
-                controls
-                playsInline
-                preload="metadata"
-                src="/bse-landing-reel.mp4?v=2"
-                data-testid="landing-reel"
-              />
-              <figcaption>29 seconds. Real facility receipts. Zero sales pitch.</figcaption>
+            <p className="eyebrow">Features</p>
+            <h2>The floor jobs, in one operational workspace.</h2>
+
+            <article className="feature-block">
+              <div>
+                <h3>Daily Schedule Management</h3>
+                <p>Manage staffing by shift, position, and floor.</p>
+                <ul>
+                  <li>Add staff, adjust entered hours, and move assignments</li>
+                  <li>Process call-offs and review canceled shifts</li>
+                  <li>Identify unfilled positions</li>
+                  <li>Filter by floor, shift, agency status, and nursing position</li>
+                  <li>Search for employees and use the Needs Only filter</li>
+                </ul>
+              </div>
+              <SchedulePreview />
+            </article>
+
+            <article className="feature-copy">
+              <h3>Staffing Intelligence</h3>
+              <p>
+                Census-dependent staffing calculations and configurable staffing minimums identify PPD shortfalls,
+                shift-specific shortages, position-specific deficiencies, RN / LPN / CNA indicators, fractional hour
+                gaps, and floor-specific coverage needs.
+              </p>
+              <p>
+                Projected staffing hours, entered hours, and verified actual worked hours stay distinct. The software
+                supports oversight. It does not independently guarantee regulatory compliance.
+              </p>
+            </article>
+
+            <article className="feature-block">
+              <div>
+                <h3>Monthly Schedule Management</h3>
+                <ul>
+                  <li>Interactive monthly coverage calendars and daily PPD indicators</li>
+                  <li>Open shifts by date, plus needs by position and shift</li>
+                  <li>Remaining staffing needs from the current date forward</li>
+                  <li>Master schedule uploads and monthly schedule rollover</li>
+                  <li>Excel exports and printable daily staffing sheets</li>
+                  <li>Print output as zones or master monthly schedule</li>
+                </ul>
+              </div>
+              <MonthlyPreview />
+            </article>
+
+            <div className="feature-grid">
+              <article className="feature-card">
+                <h3>Agency Management</h3>
+                <p>
+                  Distinguish agency staffing from in-house staffing. Review agency hours, in-house hours, utilization
+                  percentages, coverage opportunities, and agency-specific access permissions.
+                </p>
+              </article>
+              <article className="feature-card">
+                <h3>Call-Off and Attendance Management</h3>
+                <p>
+                  Employee attendance summaries, call-off logs, no-call/no-show documentation, chronological incident
+                  logs, date-based filtering, and CSV reports support administrative oversight, HR coordination, and
+                  internal quality improvement.
+                </p>
+              </article>
+              <article className="feature-card">
+                <h3>Shift Requests and PTO</h3>
+                <p>
+                  Centralized workflows for shift pickups, swaps, additional shift requests, paid and unpaid time-off
+                  requests, administrative review, and request history.
+                </p>
+              </article>
+              <article className="feature-card">
+                <h3>Team Communication</h3>
+                <p>
+                  Facility announcements, organized team messaging, supported push notifications, and important staffing
+                  updates keep the building on the same page.
+                </p>
+              </article>
+              <article className="feature-card">
+                <h3>Administrative Oversight</h3>
+                <p>
+                  Staff roster management, user account management, role-based access, notifications and change review,
+                  available review and undo controls, and administrative reports.
+                </p>
+              </article>
+              <article className="feature-card">
+                <h3>Reporting and Exports</h3>
+                <p>
+                  Daily staffing sheets, zones or master monthly schedule printouts, monthly Excel exports, call-off
+                  reports, staffing hours breakdowns, and agency utilization summaries.
+                </p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section className="section" id="story" data-testid="landing-story">
+          <div className="wrap founder-wrap">
+            <p className="eyebrow">Our story</p>
+            <h2>I didn’t set out to build a software company. I set out to make my own job manageable.</h2>
+            <div className="founder-story">
+              <p>
+                I’m Shannon Gray, Assistant Director of Nursing working in long-term care.
+              </p>
+              <p>
+                Like many nursing leaders, my responsibilities rarely fit neatly into a job description. Between clinical
+                oversight, infection prevention, wound care, staff development, regulatory compliance, and the everyday
+                realities of running a 93-bed nursing facility, staffing became one more responsibility that demanded an
+                unreasonable amount of time and attention.
+              </p>
+              <p>
+                I was constantly navigating spreadsheets, last-minute call-offs, agency coordination, staffing ratios,
+                schedule changes, and endless messages trying to keep everyone on the same page.
+              </p>
+              <p>What frustrated me most wasn’t the work itself. It was how unnecessarily complicated the tools made it.</p>
+              <p>
+                I didn’t need another generic scheduling platform. I needed something that understood how a nursing home
+                actually operates.
+              </p>
+              <p>
+                Something that could tell me where I was short, what my staffing numbers looked like, which shifts needed
+                coverage, and how changes affected the bigger picture — without requiring me to open five spreadsheets or
+                make ten phone calls.
+              </p>
+              <p>So, I built it.</p>
+              <p>
+                Big Shift Energy started as a practical solution to a problem I was experiencing every single day. It
+                wasn’t designed in a boardroom by people trying to imagine what nursing leaders might need. It was built
+                from inside a working nursing facility, shaped by real staffing challenges, real operational demands, and
+                the people responsible for keeping the building running.
+              </p>
+              <p>
+                And honestly, I was tired of solving the same problems over and over again with tools that made them
+                harder than they needed to be.
+              </p>
+              <p>
+                Today, the software is actively being used in a skilled nursing facility, where its functionality
+                continues to evolve alongside real-world needs.
+              </p>
+              <p>
+                My goal is simple: give nursing leaders better tools, give employees better communication, and give
+                healthcare organizations better visibility into their operations.
+              </p>
+              <p>
+                Because the people responsible for caring for everyone else deserve technology that actually makes their
+                lives easier.
+              </p>
+              <p className="founder-close">Built by nursing leadership. For nursing leadership.</p>
+              <p className="founder-signoff">— Shannon Gray, ADON</p>
+            </div>
+
+            <figure className="founder-profile">
+              <picture>
+                <source
+                  type="image/avif"
+                  srcSet="/founder/shannon-gray-390.avif 390w, /founder/shannon-gray-640.avif 640w, /founder/shannon-gray-941.avif 941w"
+                  sizes="(max-width: 720px) 88vw, 420px"
+                />
+                <source
+                  type="image/webp"
+                  srcSet="/founder/shannon-gray-390.webp 390w, /founder/shannon-gray-640.webp 640w, /founder/shannon-gray-941.webp 941w"
+                  sizes="(max-width: 720px) 88vw, 420px"
+                />
+                <img
+                  src="/founder/shannon-gray-640.jpg"
+                  srcSet="/founder/shannon-gray-390.jpg 390w, /founder/shannon-gray-640.jpg 640w, /founder/shannon-gray-941.jpg 941w"
+                  sizes="(max-width: 720px) 88vw, 420px"
+                  width={640}
+                  height={1137}
+                  loading="lazy"
+                  decoding="async"
+                  alt="Shannon Gray, founder of Big Shift Energy and Assistant Director of Nursing at a 93-bed facility"
+                />
+              </picture>
+              <figcaption>
+                <strong>Shannon Gray</strong>
+                <span>Founder of Big Shift Energy</span>
+                <span>Assistant Director of Nursing | Infection Prevention Certified</span>
+              </figcaption>
             </figure>
           </div>
         </section>
 
-        <section className="tile-nav-section" aria-label="Jump to a section">
+        <section className="section navy-section" id="implementation">
           <div className="wrap">
-            <div className="nav-tiles" role="tablist" aria-label="Landing sections">
-              {TABS.map((item) => (
-                <button
-                  key={item.id}
-                  className={`nav-tile${tab === item.id ? ' is-active' : ''}`}
-                  type="button"
-                  role="tab"
-                  id={`tab-${item.id}`}
-                  aria-selected={tab === item.id}
-                  aria-controls={item.id}
-                  onClick={() => selectTab(item.id)}
-                >
-                  <span className="nav-tile-icon" aria-hidden="true">
-                    {item.icon}
-                  </span>
-                  <strong>
-                    <span className="nav-tile-title">{item.title}</span>
-                    <span className="nav-tile-short">{item.short}</span>
-                  </strong>
-                  <span className="nav-tile-hint">{item.hint}</span>
-                </button>
+            <p className="eyebrow">Real-world implementation</p>
+            <h2>Built in the real world. Not just for it.</h2>
+            <p className="section-lead">
+              Big Shift Energy is actively being used in a skilled nursing facility, where the platform continues to
+              evolve around the operational demands of long-term care.
+            </p>
+            <p className="section-lead">
+              Unlike solutions developed around hypothetical workflows, Big Shift Energy has been shaped by the everyday
+              staffing challenges experienced by nursing leadership, supervisors, and healthcare employees.
+            </p>
+            <ul className="plain-list">
+              <li>Active facility implementation</li>
+              <li>Real-world product development</li>
+              <li>Continuous improvement based on operational needs</li>
+              <li>Facility-specific branding</li>
+              <li>Dedicated facility workspaces</li>
+              <li>Support for administrative and floor-level workflows</li>
+            </ul>
+            <p className="section-lead">
+              Live operational information, employee identities, private communications, and confidential facility
+              details stay out of the public site. Future verified testimonials and measurable results will be added only
+              when they can be published accurately.
+            </p>
+          </div>
+        </section>
+
+        <section className="section ivory-section" id="audiences">
+          <div className="wrap">
+            <p className="eyebrow">Who it’s built for</p>
+            <h2>Different responsibilities. One connected staffing platform.</h2>
+            <div className="audience-grid">
+              {AUDIENCES.map((item) => (
+                <article className="audience-card" key={item.title}>
+                  <h3>{item.title}</h3>
+                  <p>{item.body}</p>
+                </article>
               ))}
             </div>
           </div>
         </section>
 
-        {tab === 'story' ? (
-          <section className="section landing-panel" id="story" role="tabpanel" aria-labelledby="tab-story" data-testid="landing-story">
-            <div className="wrap">
-              <p className="eyebrow">My story</p>
-              <h2>ADON, 93 beds, and a building that would not staff itself.</h2>
-              <ExpandBlock
-                summary="Clinical, infection control, wounds, staff development, unit management, and short evening shifts — I had to think outside the box to survive."
-                openLabel="Read full story"
-                testId="expand-story"
-              >
-                <div className="story-grid story-grid-1">
-                  <article>
-                    <h3>What I actually carried</h3>
-                    <p>
-                      Clearing deficiencies mid-transition with no DON, then throwing on scrubs for short evening and
-                      weekend shifts. No clipboard consultants. No spare DON in the wings. I built Big Shift Energy for my
-                      own building first, then battle-tested it on real shifts.
-                    </p>
-                  </article>
-                </div>
-              </ExpandBlock>
-            </div>
-          </section>
-        ) : null}
-
-        {tab === 'problems' ? (
-          <section className="section landing-panel" id="problems" role="tabpanel" aria-labelledby="tab-problems" data-testid="landing-problems">
-            <div className="wrap">
-              <p className="eyebrow">The problems</p>
-              <h2>The problems I was drowning in.</h2>
-              <ExpandBlock
-                summary="Time management, scheduling errors, missed half-shifts, and a phone that never learned office hours."
-                openLabel="See details"
-                testId="expand-problems"
-              >
-                <div className="problem-grid">
-                  {PROBLEMS.map((item) => (
-                    <article className="problem-card" key={item.title}>
-                      <h3>{item.title}</h3>
-                      <p>{item.body}</p>
-                    </article>
-                  ))}
-                </div>
-              </ExpandBlock>
-            </div>
-          </section>
-        ) : null}
-
-        {tab === 'solutions' ? (
-          <section className="section landing-panel" id="solutions" role="tabpanel" aria-labelledby="tab-solutions" data-testid="landing-solutions">
-            <div className="wrap">
-              <p className="eyebrow">Dummy-proof solutions</p>
-              <h2>Built so the floor can actually run it.</h2>
-              <ExpandBlock
-                summary="Daily Schedule, live ratios, approvals and alerts, invite lanes, and Team Chat — dummy-proof when used as built."
-                openLabel="Expand"
-                testId="expand-solutions"
-              >
-                <div className="feature-grid solution-grid">
-                  {FEATURES.map((feature, index) => (
-                    <article className="feature-card" key={feature.title}>
-                      <p className="feature-index">0{index + 1}</p>
-                      <h3>{feature.title}</h3>
-                      <p>{feature.body}</p>
-                    </article>
-                  ))}
-                </div>
-                <div className="landing-board-preview">
-                  <p className="eyebrow">Live Board</p>
-                  <h3>One look. Three shifts. No guessing.</h3>
-                  <ProductPreview />
-                </div>
-              </ExpandBlock>
-            </div>
-          </section>
-        ) : null}
-
-        {tab === 'benefits' ? (
-          <section className="section landing-panel" id="benefits" role="tabpanel" aria-labelledby="tab-benefits" data-testid="landing-benefits">
-            <div className="wrap">
-              <p className="eyebrow">The full benefits</p>
-              <h2>When you actually use it right.</h2>
-              <ExpandBlock
-                summary="Fewer scheduling errors, hours back every week, faster fills, and cleaner survey readiness."
-                openLabel="See details"
-                testId="expand-benefits"
-              >
-                <div className="benefit-grid">
-                  {BENEFITS.map((item) => (
-                    <article className="benefit-card" key={item.title}>
-                      <h3>{item.title}</h3>
-                      <p>{item.body}</p>
-                    </article>
-                  ))}
-                </div>
-                <div className="landing-board-preview">
-                  <AgencyCalculator />
-                </div>
-              </ExpandBlock>
-            </div>
-          </section>
-        ) : null}
-
-        {tab === 'pricing' ? (
-          <section className="section landing-panel" id="pricing" role="tabpanel" aria-labelledby="tab-pricing">
-            <div className="wrap">
-              <p className="eyebrow">Pricing</p>
-              <h2>Simple enough to explain in a hallway.</h2>
-              <ExpandBlock
-                summary="Founding Pilot, Launch Plan ramp, or a lifetime multi-building discount."
-                openLabel="See details"
-                testId="expand-pricing"
-              >
-              <div className="price-grid">
-                <article className="price-card featured">
-                  <p className="spotlight-badge">Only 5 Founding Spots — Free for 90 Days</p>
-                  <h3>Founding Pilot</h3>
-                  <p className="price-kicker">Limited pilot spots</p>
-                  <p className="price">Free for 90 days</p>
-                  <p>Then $150/month for life — locked-in founding rate.</p>
-                  <ul>
-                    <li>Full white-glove setup using your schedule template</li>
-                    <li>Zero obligation</li>
-                    <li>Same live board, PPD math, and zone sheets &amp; master monthly schedules</li>
-                    <li>Built for the first buildings willing to run it on the floor</li>
-                  </ul>
-                  <PlanCheckoutButton plan="founding" className="btn btn-primary">
-                    Claim a founding spot
-                  </PlanCheckoutButton>
-                </article>
-                <article className="price-card">
-                  <h3>Launch Plan</h3>
-                  <p className="price-kicker">First 25 buyers</p>
-                  <p className="price">$105/mo</p>
-                  <p>First 3 months per facility, then $199/month per facility.</p>
-                  <ul>
-                    <li>Unlimited Admin and Floor Supervisor logins</li>
-                    <li>Live PPD and state ratios</li>
-                    <li>Regular vs. agency hours breakdown</li>
-                    <li>Call-off log and one-click daily zone sheet &amp; master schedule PDFs</li>
-                  </ul>
-                  <PlanCheckoutButton plan="launch" className="btn btn-navy">
-                    Start Launch Plan
-                  </PlanCheckoutButton>
-                </article>
-                <article className="price-card">
-                  <h3>Multi-Facility Lifetime Discount</h3>
-                  <p className="price-kicker">2+ buildings</p>
-                  <p className="price">$225/mo</p>
-                  <p>2 facilities for $225/month total, instead of $300 — saving $75/month for life.</p>
-                  <ul>
-                    <li>Lifetime multi-building discount</li>
-                    <li>Scaled lifetime discounts for 3+ buildings</li>
-                    <li>Same floor tools in every building</li>
-                    <li>Pricing that stays easy to audit</li>
-                  </ul>
-                  <button className="btn btn-ghost" type="button" onClick={() => openLead(MULTI_FACILITY_LEAD_INTEREST)}>
-                    Ask about multiple buildings
-                  </button>
-                </article>
-              </div>
-              <div className="faq-list">
-                {FAQS.map((item) => (
-                  <article className="faq-item" key={item.q}>
-                    <h3>{item.q}</h3>
-                    <p>{item.a}</p>
-                  </article>
-                ))}
-              </div>
-              </ExpandBlock>
-            </div>
-          </section>
-        ) : null}
-
-        <section className="section contact-compact" id="contact">
+        <section className="section" id="demo" data-testid="landing-demo">
           <div className="wrap">
-            <p className="eyebrow">Walkthrough</p>
-            <h2>Skip the 45-minute sales call.</h2>
-            <ExpandBlock
-              summary="Test the live demo, or leave a short setup note. I hate talking on the phone too."
-              openLabel="Expand"
-              testId="expand-contact"
-            >
-              <div className="contact-grid">
-                <p className="section-lead">
-                  Leave your role, facility, and work email if you want a short setup note. Founding Pilot: 90 days free,
-                  then $150/month for life.
-                </p>
-                <LeadCaptureForm idPrefix="contact" variant="page" defaultInterest={DEFAULT_LEAD_INTEREST} />
-              </div>
-            </ExpandBlock>
+            <p className="eyebrow">Live interactive demo</p>
+            <h2>Don’t take our word for it. Take the controls.</h2>
+            <p className="section-lead">
+              Explore a fully interactive sample facility and experience how Big Shift Energy supports everyday staffing
+              operations.
+            </p>
+            <p className="section-lead">
+              No sales call. No registration required to explore the public demo. Just the ability to see how it works.
+            </p>
+            <div className="hero-actions">
+              <Link className="btn btn-primary" to="/demo">
+                Launch Interactive Demo
+              </Link>
+            </div>
+            <figure className="landing-reel-card" data-testid="landing-reel">
+              <video
+                controls
+                playsInline
+                preload="metadata"
+                poster="/video-poster.png?v=c3"
+                src="/bse-landing-reel.mp4?v=2"
+              >
+                Your browser does not support embedded video. Open the live demo to explore the product.
+              </video>
+              <figcaption>
+                Product walkthrough. Captions are limited in the current reel; the interactive demo remains the full
+                product tour. Audio does not play automatically.
+              </figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section className="section ivory-section" id="why" data-testid="landing-benefits">
+          <div className="wrap">
+            <p className="eyebrow">Why Big Shift Energy</p>
+            <h2>Healthcare staffing isn’t generic. Your software shouldn’t be either.</h2>
+            <ul className="differentiator-list">
+              <li>Developed by an active nursing leader</li>
+              <li>Designed specifically around long-term care workflows</li>
+              <li>Actively used in a real-world skilled nursing environment</li>
+              <li>Census-dependent staffing intelligence</li>
+              <li>Shift and floor-specific visibility</li>
+              <li>Centralized scheduling and communication</li>
+              <li>Agency and in-house staffing separation</li>
+              <li>Accessible supervisory workflows</li>
+              <li>Administrative review and reporting</li>
+              <li>Straightforward pricing</li>
+            </ul>
+            <p className="section-lead">
+              Big Shift Energy is designed to complement existing facility systems rather than require an organization to
+              replace its entire payroll or clinical software infrastructure. No unsupported integration claims are made
+              here.
+            </p>
+          </div>
+        </section>
+
+        <section className="section" id="pricing">
+          <div className="wrap">
+            <p className="eyebrow">Pricing</p>
+            <h2>Straightforward pricing. No unnecessary complications.</h2>
+            <p className="section-lead">
+              Healthcare organizations deserve practical staffing tools with predictable pricing. Big Shift Energy is
+              designed to deliver meaningful operational value without unnecessarily complicated software contracts.
+            </p>
+            <div className="price-grid">
+              <article className="price-card featured">
+                <p className="spotlight-badge">First five eligible facilities</p>
+                <h3>Founding Pilot</h3>
+                <p className="price">90 days free</p>
+                <p>Then $150 per facility per month at the locked-in founding rate.</p>
+                <ul>
+                  <li>White-glove onboarding</li>
+                  <li>Existing schedule template assistance</li>
+                  <li>Access to the supported staffing platform</li>
+                  <li>No obligation during the pilot period, subject to clearly stated terms</li>
+                </ul>
+                <PlanCheckoutButton plan="founding" className="btn btn-primary">
+                  Claim a Founding Spot
+                </PlanCheckoutButton>
+              </article>
+              <article className="price-card">
+                <h3>Launch Plan</h3>
+                <p className="price">$105 per facility per month</p>
+                <p>For the first three months. Then $199 per facility per month.</p>
+                <ul>
+                  <li>Unlimited Admin and Floor Supervisor logins</li>
+                  <li>Live PPD and configured staffing ratios</li>
+                  <li>Regular vs. agency hours</li>
+                  <li>Call-off log and zones or master monthly schedule PDFs</li>
+                  <li>Shift requests, PTO review, announcements, and team chat</li>
+                </ul>
+                <PlanCheckoutButton plan="launch" className="btn btn-navy">
+                  Get Started
+                </PlanCheckoutButton>
+              </article>
+              <article className="price-card">
+                <h3>Multi-Facility Pricing</h3>
+                <p className="price">$225/mo</p>
+                <p>2 facilities for $225/month total, instead of $300 at the $150 founding comparison — saving $75/month.</p>
+                <ul>
+                  <li>2 facilities covered</li>
+                  <li>Total monthly cost: $225</li>
+                  <li>Amount saved: $75/month against $300</li>
+                  <li>3+ buildings receive scaled discounts after a pricing conversation</li>
+                  <li>Eligibility is confirmed during inquiry</li>
+                </ul>
+                <button className="btn btn-ghost" type="button" onClick={() => setLeadInterest(MULTI_FACILITY_LEAD_INTEREST)}>
+                  Discuss Multi-Facility Pricing
+                </button>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section className="section ivory-section" id="mobile">
+          <div className="wrap">
+            <p className="eyebrow">Mobile accessibility</p>
+            <h2>Staffing doesn’t stop when you leave the office.</h2>
+            <p className="section-lead">
+              Whether you’re managing coverage from the nursing office, coordinating a call-off from home, or checking
+              staffing directly from the floor, Big Shift Energy is designed to keep your team connected.
+            </p>
+            <ul className="plain-list">
+              <li>Mobile-friendly access</li>
+              <li>Supported push notifications</li>
+              <li>Installable application functionality</li>
+              <li>Facility announcements</li>
+              <li>Scheduling updates</li>
+              <li>Open-shift notifications</li>
+              <li>Cross-device communication</li>
+            </ul>
+            <p className="section-lead">
+              Android application submitted to the Google Play Store. Availability coming soon, pending approval.
+            </p>
+            <p className="section-lead">
+              iPhone access is through the supported web application or the home-screen installation process. An Apple
+              App Store application has not been released.
+            </p>
+          </div>
+        </section>
+
+        <section className="section" id="trust">
+          <div className="wrap">
+            <p className="eyebrow">Security, privacy, and enterprise credibility</p>
+            <h2>Clear access. Clear ownership. No inflated claims.</h2>
+            <div className="feature-grid">
+              <article className="feature-card">
+                <h3>Role-based access</h3>
+                <p>Admin, supervisor, in-house, and agency accounts see the workflows that belong to their role.</p>
+              </article>
+              <article className="feature-card">
+                <h3>Facility-specific environments</h3>
+                <p>Each building keeps a dedicated workspace and its own join paths.</p>
+              </article>
+              <article className="feature-card">
+                <h3>Account management</h3>
+                <p>Administrators manage staff rosters, user accounts, and invite links from Accounts.</p>
+              </article>
+              <article className="feature-card">
+                <h3>Employee information protection</h3>
+                <p>Public pages and the demo use fictional sample data. Production staff details stay inside the facility workspace.</p>
+              </article>
+              <article className="feature-card">
+                <h3>Administrative change review</h3>
+                <p>Leadership can review requests, inspect changes, and use available undo controls.</p>
+              </article>
+              <article className="feature-card">
+                <h3>Data ownership and export</h3>
+                <p>Facilities can export staffing sheets, schedules, call-off reports, and hours summaries.</p>
+              </article>
+            </div>
+            <p className="section-lead">
+              Questions about implementation, security, or organizational deployment:{' '}
+              <a href="mailto:shannon@bigshiftenergy.app">shannon@bigshiftenergy.app</a>. Read the{' '}
+              <Link to="/privacy">privacy policy</Link> and <Link to="/terms">terms of service</Link>.
+            </p>
+            <p className="section-lead">
+              Big Shift Energy supports staffing oversight and operational decision-making. It does not replace a
+              facility’s responsibility to independently verify its staffing requirements and regulatory compliance.
+            </p>
+          </div>
+        </section>
+
+        <section className="section ivory-section" id="faq">
+          <div className="wrap">
+            <p className="eyebrow">FAQ</p>
+            <h2>Direct answers for nursing leadership.</h2>
+            <div className="faq-list">
+              {FAQS.map((item) => (
+                <article className="faq-item" key={item.q}>
+                  <h3>{item.q}</h3>
+                  <p>{item.a}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="section navy-section final-cta" id="contact">
+          <div className="wrap">
+            <BrandWordmark variant="stacked" tone="dark" />
+            <h2>You have a building to run. Let staffing be one less thing fighting you.</h2>
+            <p className="section-lead">
+              See what happens when your schedules, staffing indicators, agency coordination, and team communication
+              finally work together.
+            </p>
+            <div className="hero-actions">
+              <Link className="btn btn-primary" to="/demo">
+                Explore the Live Demo
+              </Link>
+              <PlanCheckoutButton plan="founding" className="btn btn-ghost">
+                Start Your Free Pilot
+              </PlanCheckoutButton>
+              <button className="btn btn-ghost" type="button" onClick={() => setLeadInterest(DEFAULT_LEAD_INTEREST)}>
+                Schedule a 15-Minute Walkthrough
+              </button>
+            </div>
+            <div className="contact-grid">
+              <LeadCaptureForm idPrefix="contact" variant="page" defaultInterest={DEFAULT_LEAD_INTEREST} />
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="site-footer">
-        <div className="wrap footer-inner">
-          <div className="brand">
-            <BrandMark size={27} />
-            <span>Big Shift Energy</span>
-          </div>
-          <div className="footer-copy">
-            <p>Sample demo data only. Oakridge Meadows is a fictional facility.</p>
-            <LegalFooter />
-          </div>
-        </div>
-      </footer>
+      <PublicFooter />
 
       <div className="mobile-cta">
         <Link className="btn btn-primary" to="/demo">
-          Try demo
+          Live Demo
         </Link>
-        <Link className="btn btn-ghost" to="/onboarding">
-          Start setup
-        </Link>
+        <button className="btn btn-ghost" type="button" onClick={() => setLeadInterest(FOUNDING_LEAD_INTEREST)}>
+          Free Pilot
+        </button>
       </div>
 
       {leadInterest ? <WalkthroughModal interest={leadInterest} onClose={() => setLeadInterest(null)} /> : null}

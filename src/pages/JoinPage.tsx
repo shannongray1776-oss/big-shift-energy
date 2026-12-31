@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import BrandMark from '../components/BrandMark'
+import BrandWordmark from '../components/BrandWordmark'
 import {
   ADMIN_JOIN_CODE,
   AGENCY_JOIN_CODE,
@@ -71,9 +71,8 @@ export default function JoinPage({ audience }: { audience: JoinAudience }) {
     <div className="site-shell join-shell auth-safe">
       <header className="site-header">
         <div className="wrap site-header-inner">
-          <Link className="brand" to="/">
-            <BrandMark size={27} />
-            <span>Big Shift Energy</span>
+          <Link className="brand" to="/" aria-label="Big Shift Energy home">
+            <BrandWordmark variant="horizontal" tone="dark" />
           </Link>
         </div>
       </header>

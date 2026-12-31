@@ -13,8 +13,9 @@ import {
   SideRail,
   type NavItem,
 } from '../components/AppChrome'
-import BrandMark from '../components/BrandMark'
+import BrandWordmark from '../components/BrandWordmark'
 import DashboardHome from '../components/DashboardHome'
+import DemoGuide from '../components/DemoGuide'
 import EmailAlertsSheet from '../components/EmailAlertsSheet'
 import FillShiftModal from '../components/FillShiftModal'
 import MasterScheduleModal, { type LoadedSchedule } from '../components/MasterScheduleModal'
@@ -200,6 +201,7 @@ export default function DemoPage() {
   const [printPto, setPrintPto] = useState<PtoRequest | null>(null)
   const [moreOpen, setMoreOpen] = useState(false)
   const [healthOpen, setHealthOpen] = useState(false)
+  const [guideStep, setGuideStep] = useState<number | null>(null)
   const [preview, setPreview] = useState<PreviewSession | null>(null)
   const [announcements, setAnnouncements] = useState<Announcement[]>(() => loadAnnouncements())
   const [chatPreview] = useState(() => loadChatMessages())
@@ -367,6 +369,7 @@ export default function DemoPage() {
     setPreview(null)
     setMoreOpen(false)
     setHealthOpen(false)
+    setGuideStep(null)
     setEmailSheetOpen(false)
     setAnnouncements(loadAnnouncements())
     clearEmailAlertStorage()
@@ -1034,8 +1037,7 @@ export default function DemoPage() {
       <header className="hp-header">
         <div className="hp-header-row">
           <div className="hp-brand">
-            <BrandMark size={28} />
-            <strong>BIG SHIFT ENERGY</strong>
+            <BrandWordmark variant="horizontal" tone="dark" className="hp-wordmark" />
             <span className="demo-tag">Demo</span>
           </div>
           <DateSwitcher dates={dateIds} date={date} today={today} onChange={selectDate} />
@@ -1064,12 +1066,26 @@ export default function DemoPage() {
               ))}
             </div>
           ) : null}
+          <button className="hp-icon-btn" type="button" data-testid="demo-guide-open" onClick={() => setGuideStep(0)}>
+            Guide
+          </button>
           <button className="hp-icon-btn" type="button" onClick={resetDemo}>
             Reset
           </button>
         </div>
         <HealthBar census={census} ppd={metrics.ppd} ratiosMet={ratiosMet} onOpen={() => setHealthOpen(true)} />
       </header>
+      {guideStep !== null ? (
+        <DemoGuide
+          step={guideStep}
+          onStep={setGuideStep}
+          onClose={() => setGuideStep(null)}
+          onGo={(next, openHealth) => {
+            goTab(next)
+            if (openHealth) setHealthOpen(true)
+          }}
+        />
+      ) : null}
 
       <div className="hp-body">
         <SideRail items={railItems} active={navActive} onSelect={goTab} />
@@ -1329,6 +1345,9 @@ export default function DemoPage() {
           onClose={() => setMoreOpen(false)}
           extra={
             <div className="hp-more-grid" style={{ marginTop: 10 }}>
+              <button type="button" className="hp-more-item" onClick={() => setGuideStep(0)}>
+                Optional Guide
+              </button>
               <button type="button" className="hp-more-item" onClick={resetDemo}>
                 Reset Demo
               </button>

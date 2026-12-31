@@ -16,16 +16,16 @@ export const EXCLUDED_ALERT_EMAILS = ['playreviewer@bigshiftenergy.app'] as cons
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PREVIEW_MAX = 180
-const NAVY = '#07294A'
-const NAVY_DEEP = '#0A3358'
-const GOLD = '#D4A843'
+const NAVY = '#0B192C'
+const NAVY_DEEP = '#15263C'
+const GOLD = '#F4B942'
 const GOLD_SOFT = '#F8EFC8'
-const INK = '#123E66'
-const MUTED = '#4D6278'
+const INK = '#0B192C'
+const MUTED = '#52647A'
 const LINE = '#D5DEE8'
-const PAPER = '#F4F7FA'
+const PAPER = '#F7F8FA'
 const FONT = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif"
-const DISPLAY = "'Plus Jakarta Sans',Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif"
+const DISPLAY = "'Space Grotesk',Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif"
 
 export interface EmailAlertAccount extends PreviewStaff {
   email: string
@@ -275,7 +275,7 @@ export function clearEmailAlertStorage(): void {
 }
 
 function logoUrl(origin: string): string {
-  return `${origin}/brand/bse-icon.png`
+  return `${origin}/brand/app-icon.png?v=c3`
 }
 
 function detailCardHtml(rows: { label: string; value: string }[]): string {

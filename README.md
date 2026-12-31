@@ -17,7 +17,7 @@ All demo data is fictional. The sample building is **Oakridge Meadows Skilled Nu
 
 `/demo` is a standalone route: it has no pricing, no dollar amounts, and no links back to `/`.
 
-Typography uses Plus Jakarta Sans for headers and Inter for body and table text across `/`, `/demo`, `/onboarding`, and `/join*`.
+Typography uses Space Grotesk for headers and Inter for body and table text across `/`, `/demo`, `/onboarding`, and `/join*`. The public site uses the Concept 3 wordmark and app icon.
 
 ## Local development
 
