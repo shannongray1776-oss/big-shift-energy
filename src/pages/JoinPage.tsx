@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import BrandMark from '../components/BrandMark'
+import { apiAvailable, apiFetch } from '../lib/api'
 import {
   ADMIN_JOIN_CODE,
   AGENCY_JOIN_CODE,
@@ -18,6 +19,7 @@ import type { Role } from '../lib/types'
 const AGENCIES = ['AllShifts', 'Eshyft', 'Other agency'] as const
 
 export default function JoinPage({ audience }: { audience: JoinAudience }) {
+  const navigate = useNavigate()
   const { code = '' } = useParams()
   const [params] = useSearchParams()
   const stored = loadJoinCodes()
@@ -26,6 +28,8 @@ export default function JoinPage({ audience }: { audience: JoinAudience }) {
     audience === 'agency' ? stored.agency : audience === 'admin' ? stored.admin : stored.staff
   const [joinCode, setJoinCode] = useState(preset)
   const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [role, setRole] = useState<Role>('CNA')
   const [agency, setAgency] = useState<(typeof AGENCIES)[number]>('AllShifts')
   const [error, setError] = useState('')
@@ -47,18 +51,43 @@ export default function JoinPage({ audience }: { audience: JoinAudience }) {
     return 'Use the in-house staff join code from the breakroom flyer. Give your name and role to the scheduler after you submit.'
   }, [isAdmin, isAgency])
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const nextCode = normalizeJoinCode(joinCode)
+    if (!name.trim()) {
+      setError('Enter your name.')
+      return
+    }
+    const live = await apiAvailable()
+    if (live) {
+      if (!email.trim() || password.length < 8) {
+        setError('Enter your email and a password of at least 8 characters.')
+        return
+      }
+      try {
+        await apiFetch('/api/join', {
+          method: 'POST',
+          body: JSON.stringify({
+            code: nextCode,
+            name: name.trim(),
+            email,
+            password,
+            role: isAdmin ? undefined : role,
+            agency: isAgency ? agency : undefined,
+          }),
+        })
+        navigate('/app')
+        return
+      } catch (err) {
+        setError(err instanceof Error ? err.message : `Enter a valid ${codeLabel}.`)
+        return
+      }
+    }
     const valid = isAdmin
       ? isAdminJoinCode(nextCode, stored.admin)
       : isAgency
         ? isAgencyJoinCode(nextCode, stored.agency)
         : isStaffJoinCode(nextCode, stored.staff)
-    if (!name.trim()) {
-      setError('Enter your name.')
-      return
-    }
     if (!valid) {
       setError(`Enter a valid ${codeLabel}.`)
       return
@@ -107,6 +136,24 @@ export default function JoinPage({ audience }: { audience: JoinAudience }) {
               <div className="field full">
                 <label htmlFor="join-name">Full name</label>
                 <input id="join-name" value={name} onChange={(event) => setName(event.target.value)} required />
+              </div>
+              <div className="field full">
+                <label htmlFor="join-email">Email</label>
+                <input
+                  id="join-email"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
+              </div>
+              <div className="field full">
+                <label htmlFor="join-password">Password</label>
+                <input
+                  id="join-password"
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
               </div>
               {isAdmin ? null : (
                 <div className="field">

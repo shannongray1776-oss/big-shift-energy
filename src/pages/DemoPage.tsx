@@ -29,6 +29,8 @@ import TeamChat from '../components/TeamChat'
 import UrgentNeedBanner from '../components/UrgentNeedBanner'
 import ZonesSheet from '../components/ZonesSheet'
 import { loadAnnouncements, saveAnnouncements, type Announcement } from '../lib/announcements'
+import type { StoredJoinCodes } from '../lib/joinCodes'
+import type { ChatMessage } from '../lib/types'
 import { demoTabFromRequest } from '../lib/demoTabs'
 import {
   buildAnnouncementAlertMessages,
@@ -179,9 +181,30 @@ const VIEW_OPTIONS: { id: DemoView; label: string; testId: string }[] = [
   { id: 'agency', label: 'Agency', testId: 'view-agency' },
 ]
 
-export default function DemoPage() {
+export interface LiveAppSession {
+  facilityId: string
+  facilityName: string
+  beds: number
+  view: DemoView
+  facilities: { id: string; name: string }[]
+  initialState: DemoState
+  initialAnnouncements: Announcement[]
+  initialChat: ChatMessage[]
+  initialJoinCodes: StoredJoinCodes
+  onSwitchFacility: (id: string) => void
+  onSignOut: () => void
+  persist: (payload: {
+    state: DemoState
+    announcements: Announcement[]
+    chat: ChatMessage[]
+    inviteCodes: StoredJoinCodes
+  }) => Promise<void>
+}
+
+export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'live'; live?: LiveAppSession } = {}) {
+  const isLive = mode === 'live' && Boolean(live)
   const [searchParams] = useSearchParams()
-  const [state, setState] = useState<DemoState>(() => loadDemoState())
+  const [state, setState] = useState<DemoState>(() => (isLive && live ? live.initialState : loadDemoState()))
   const [date, setDate] = useState(() => demoToday(datesInMonth(DEMO_MONTH)))
   const [tab, setTab] = useState<DemoTab>(() => demoTabFromRequest(searchParams.get('tab')) || 'dashboard')
   const [floorFilter, setFloorFilter] = useState<FloorFilter>('all')
@@ -192,7 +215,7 @@ export default function DemoPage() {
   const [fillSlot, setFillSlot] = useState<NeedSlot | null>(null)
   const [addFloor, setAddFloor] = useState<Floor>('1st Floor')
   const [persona, setPersona] = useState<ChatPersona>('adon')
-  const [view, setView] = useState<DemoView>('admin')
+  const [view, setView] = useState<DemoView>(isLive && live ? live.view : 'admin')
   const [toast, setToast] = useState('')
   const [chatSeen, setChatSeen] = useState(false)
   const [chatThreadOpen, setChatThreadOpen] = useState(false)
@@ -201,8 +224,18 @@ export default function DemoPage() {
   const [moreOpen, setMoreOpen] = useState(false)
   const [healthOpen, setHealthOpen] = useState(false)
   const [preview, setPreview] = useState<PreviewSession | null>(null)
-  const [announcements, setAnnouncements] = useState<Announcement[]>(() => loadAnnouncements())
-  const [chatPreview] = useState(() => loadChatMessages())
+  const [announcements, setAnnouncements] = useState<Announcement[]>(() =>
+    isLive && live ? live.initialAnnouncements : loadAnnouncements(),
+  )
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() =>
+    isLive && live ? live.initialChat : loadChatMessages(),
+  )
+  const chatPreview = isLive ? chatMessages : loadChatMessages()
+  const [joinCodes, setJoinCodes] = useState<StoredJoinCodes | undefined>(() =>
+    isLive && live ? live.initialJoinCodes : undefined,
+  )
+  const facilityName = isLive && live ? live.facilityName : FACILITY_NAME
+  const facilityBeds = isLive && live ? live.beds : FACILITY_BEDS
   const [emailPrefs, setEmailPrefs] = useState<Record<string, boolean>>(() => loadEmailAlertPrefs())
   const [emailLog, setEmailLog] = useState<EmailDeliveryResult[]>(() => loadEmailAlertLog())
   const [emailSheetOpen, setEmailSheetOpen] = useState(false)
@@ -327,8 +360,22 @@ export default function DemoPage() {
   }
 
   useEffect(() => {
+    if (isLive) return
     saveDemoState(state)
-  }, [state])
+  }, [state, isLive])
+
+  useEffect(() => {
+    if (!isLive || !live) return
+    const handle = window.setTimeout(() => {
+      void live.persist({
+        state,
+        announcements,
+        chat: chatMessages,
+        inviteCodes: joinCodes ?? live.initialJoinCodes,
+      })
+    }, 250)
+    return () => window.clearTimeout(handle)
+  }, [state, announcements, chatMessages, joinCodes, isLive, live])
 
   useEffect(() => {
     if (!toast) return
@@ -351,6 +398,10 @@ export default function DemoPage() {
   }
 
   function resetDemo() {
+    if (isLive && live) {
+      live.onSignOut()
+      return
+    }
     clearDemoState()
     setState(createSeedState())
     setDate(demoToday(datesInMonth(DEMO_MONTH)))
@@ -368,7 +419,7 @@ export default function DemoPage() {
     setMoreOpen(false)
     setHealthOpen(false)
     setEmailSheetOpen(false)
-    setAnnouncements(loadAnnouncements())
+    setAnnouncements(isLive && live ? live.initialAnnouncements : loadAnnouncements())
     clearEmailAlertStorage()
     clearJoinCodes()
     setEmailPrefs({})
@@ -398,7 +449,7 @@ export default function DemoPage() {
     }
     setAnnouncements((current) => {
       const items = [next, ...current]
-      saveAnnouncements(items)
+      if (!isLive) saveAnnouncements(items)
       return items
     })
     recordEmailDelivery(delivery)
@@ -1036,7 +1087,7 @@ export default function DemoPage() {
           <div className="hp-brand">
             <BrandMark size={28} />
             <strong>BIG SHIFT ENERGY</strong>
-            <span className="demo-tag">Demo</span>
+            <span className="demo-tag">{isLive ? 'Live' : 'Demo'}</span>
           </div>
           <DateSwitcher dates={dateIds} date={date} today={today} onChange={selectDate} />
           <div className="hp-header-spacer" />
@@ -1049,7 +1100,7 @@ export default function DemoPage() {
           >
             Alerts
           </button>
-          {!preview ? (
+          {!preview && !isLive ? (
             <div className="view-switch hp-view-switch" aria-label="Demo role views">
               {VIEW_OPTIONS.map((item) => (
                 <button
@@ -1064,8 +1115,23 @@ export default function DemoPage() {
               ))}
             </div>
           ) : null}
+          {isLive && live && live.facilities.length > 1 ? (
+            <select
+              className="hp-icon-btn"
+              aria-label="Switch building"
+              data-testid="facility-switcher"
+              value={live.facilityId}
+              onChange={(event) => live.onSwitchFacility(event.target.value)}
+            >
+              {live.facilities.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
           <button className="hp-icon-btn" type="button" onClick={resetDemo}>
-            Reset
+            {isLive ? 'Sign out' : 'Reset'}
           </button>
         </div>
         <HealthBar census={census} ppd={metrics.ppd} ratiosMet={ratiosMet} onOpen={() => setHealthOpen(true)} />
@@ -1075,7 +1141,7 @@ export default function DemoPage() {
         <SideRail items={railItems} active={navActive} onSelect={goTab} />
         <main className="hp-main demo-main">
         <p className="demo-facility">
-          {FACILITY_NAME} · {FACILITY_BEDS} beds · {selectedDate.weekday}
+          {facilityName} · {facilityBeds} beds · {selectedDate.weekday}
         </p>
 
         {tab === 'board' ? (
@@ -1307,7 +1373,13 @@ export default function DemoPage() {
         ) : null}
 
         {tab === 'accounts' && view === 'admin' && !preview ? (
-          <AccountsPanel assignments={state.assignments} onCopied={showToast} onPreview={startPreview} />
+          <AccountsPanel
+            assignments={state.assignments}
+            onCopied={showToast}
+            onPreview={startPreview}
+            initialCodes={joinCodes}
+            onCodesChange={isLive ? setJoinCodes : undefined}
+          />
         ) : null}
 
         {tab === 'chat' ? (
@@ -1317,6 +1389,8 @@ export default function DemoPage() {
             urgentNeeds={state.urgentNeeds}
             onPickup={readOnlyPreview ? () => undefined : pickupUrgentNeed}
             onMobileThread={setChatThreadOpen}
+            initialMessages={isLive ? chatMessages : undefined}
+            persistMessages={isLive ? setChatMessages : undefined}
           />
         ) : null}
         </main>
@@ -1330,7 +1404,7 @@ export default function DemoPage() {
           extra={
             <div className="hp-more-grid" style={{ marginTop: 10 }}>
               <button type="button" className="hp-more-item" onClick={resetDemo}>
-                Reset Demo
+                {isLive ? 'Sign out' : 'Reset Demo'}
               </button>
             </div>
           }
@@ -1405,7 +1479,15 @@ export default function DemoPage() {
         </Modal>
       ) : null}
 
-      {modal === 'census' ? <CensusModal current={census} onClose={() => setModal(null)} onSave={updateCensus} /> : null}
+      {modal === 'census' ? (
+        <CensusModal
+          current={census}
+          beds={facilityBeds}
+          facilityName={facilityName}
+          onClose={() => setModal(null)}
+          onSave={updateCensus}
+        />
+      ) : null}
 
       {modal === 'zone' ? (
         <Modal
@@ -1903,10 +1985,14 @@ function MonthRolloverModal({
 
 function CensusModal({
   current,
+  beds,
+  facilityName,
   onClose,
   onSave,
 }: {
   current: number
+  beds: number
+  facilityName: string
   onClose: () => void
   onSave: (census: number) => void
 }) {
@@ -1915,7 +2001,7 @@ function CensusModal({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const next = Number(value)
-    if (!Number.isFinite(next) || next < 1 || next > FACILITY_BEDS) return
+    if (!Number.isFinite(next) || next < 1 || next > beds) return
     onSave(Math.round(next))
   }
 
@@ -1923,18 +2009,18 @@ function CensusModal({
     <Modal title="Update Census" onClose={onClose}>
       <form onSubmit={handleSubmit} style={{ marginTop: 16 }}>
         <div className="field">
-          <label htmlFor="census-value">Census for Oakridge Meadows</label>
+          <label htmlFor="census-value">Census for {facilityName === FACILITY_NAME ? 'Oakridge Meadows' : facilityName}</label>
           <input
             id="census-value"
             inputMode="numeric"
             min={1}
-            max={FACILITY_BEDS}
+            max={beds}
             value={value}
             onChange={(event) => setValue(event.target.value)}
           />
         </div>
         <p className="muted" style={{ marginTop: 10 }}>
-          This updates today only. Historical dates stay unchanged. PPD recalculates immediately. Sample building capacity is {FACILITY_BEDS}.
+          This updates today only. Historical dates stay unchanged. PPD recalculates immediately. {facilityName === FACILITY_NAME ? `Sample building capacity is ${beds}.` : `Building capacity is ${beds}.`}
         </p>
         <div className="form-actions">
           <button className="btn btn-primary" type="submit">

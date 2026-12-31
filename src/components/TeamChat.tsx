@@ -44,18 +44,22 @@ export default function TeamChat({
   urgentNeeds,
   onPickup,
   onMobileThread,
+  initialMessages,
+  persistMessages,
 }: {
   persona: ChatPersona
   onPersona: (persona: ChatPersona) => void
   urgentNeeds: UrgentNeed[]
   onPickup: (alert: UrgentNeed, name: string) => void
   onMobileThread?: (open: boolean) => void
+  initialMessages?: ChatMessage[]
+  persistMessages?: (messages: ChatMessage[]) => void
 }) {
   const [filter, setFilter] = useState<ChatFilter>('all')
   const [threadId, setThreadId] = useState('all-staffing')
   const [mobileThread, setMobileThread] = useState(false)
-  const [messages, setMessages] = useState<ChatMessage[]>(() => loadChatMessages())
-  const [seenIds, setSeenIds] = useState<string[]>(() => loadSeenChatIds())
+  const [messages, setMessages] = useState<ChatMessage[]>(() => initialMessages ?? loadChatMessages())
+  const [seenIds, setSeenIds] = useState<string[]>(() => (initialMessages ? [] : loadSeenChatIds()))
   const [draft, setDraft] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
 
@@ -66,12 +70,13 @@ export default function TeamChat({
   const current = personaAccount(persona)
 
   useEffect(() => {
-    saveChatMessages(messages)
-  }, [messages])
+    if (persistMessages) persistMessages(messages)
+    else saveChatMessages(messages)
+  }, [messages, persistMessages])
 
   useEffect(() => {
-    saveSeenChatIds(seenIds)
-  }, [seenIds])
+    if (!persistMessages) saveSeenChatIds(seenIds)
+  }, [seenIds, persistMessages])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' })

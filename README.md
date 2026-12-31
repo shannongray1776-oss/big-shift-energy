@@ -26,6 +26,20 @@ npm install
 npm run dev
 ```
 
+The signed-in app lives at `/app`. `/demo` stays a static browser-only preview and never calls the API.
+
+### API + Postgres (Step 1)
+
+Copy `.env.example` to `.env`, start Postgres, then:
+
+```bash
+npm run migrate
+npm run dev:api
+npm run dev
+```
+
+Vite proxies `/api` to the Node service on port 3001. See `.env.example` for `DATABASE_URL`, `SESSION_SECRET`, `RESEND_API_KEY`, and `APP_URL`.
+
 ## Production build
 
 ```bash
