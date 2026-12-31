@@ -6,6 +6,7 @@ export interface Announcement {
   priority?: 'normal' | 'urgent'
   createdAt: string
   emailAlertStatus?: string
+  attachments?: { name: string; mime: string; dataUrl: string }[]
 }
 
 export const ANNOUNCEMENT_STORAGE_KEY = 'bse-demo-announcements-v1'

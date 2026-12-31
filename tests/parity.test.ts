@@ -4,6 +4,8 @@ import { applyLiveNeedPolicy } from '../src/lib/needPolicy'
 import { applyRotationPreview, previewRotationApply } from '../src/lib/rotationApply'
 import { liveChatThreads } from '../src/lib/chat'
 import { passwordResetEmail, brandIconUrl } from '../server/src/mail'
+import { evaluateFacilityDay, evaluateFacilityPpd } from '../src/lib/facilityRules'
+import { workbookFromRows } from '../src/lib/xlsxWrite'
 import { readFileSync } from 'node:fs'
 
 describe('HP parity helpers', () => {
@@ -118,5 +120,20 @@ describe('HP parity helpers', () => {
     expect(readFileSync(new URL('../src/components/BrandMark.tsx', import.meta.url), 'utf8')).toContain('/brand/bse-icon.png')
     expect(brandIconUrl('https://example.test')).toBe('https://example.test/brand/bse-icon.png')
     expect(passwordResetEmail('https://example.test/reset').html).toContain('/brand/bse-icon.png')
+  })
+
+  it('scores custom minimums and writes a real Excel workbook', () => {
+    const day = evaluateFacilityDay([], '2026-12-31', 20, {
+      rulesMode: 'custom',
+      customMinimums: { houseRn: 1, lpn: { '1': 2 }, cna: { '1': 3 } },
+    })
+    expect(day['1'].ok).toBe(false)
+    expect(evaluateFacilityPpd(2, 20, 40, { rulesMode: 'custom', customMinimums: { ppd: 3.5 } }).ok).toBe(false)
+    const book = workbookFromRows([
+      ['Name', 'Role'],
+      ['Riley Hart', 'CNA'],
+    ])
+    expect(book.type).toContain('spreadsheetml')
+    expect(book.size).toBeGreaterThan(100)
   })
 })

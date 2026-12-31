@@ -61,6 +61,7 @@ export interface Assignment {
   /** Live buildings can store HP-style entered hours, including 7.5h full shifts. */
   hours?: number
   agencyName?: string
+  customTag?: string
 }
 
 export interface CallOffRecord {

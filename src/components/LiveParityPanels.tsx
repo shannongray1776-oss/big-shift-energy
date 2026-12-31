@@ -27,7 +27,8 @@ export interface LiveWorkspace {
   rotations?: MasterRotation[]
   week1Sunday?: string
   emailPrefs?: Record<string, boolean>
-  history?: { id: string; at: string; summary: string }[]
+  history?: { id: string; at: string; summary: string; beforeAssignments?: unknown; undone?: boolean }[]
+  adminNotifications?: { id: string; summary: string; reviewed?: boolean }[]
   previousAssignments?: unknown
   attachments?: { id: string; name: string; mime: string; dataUrl: string }[]
   rotationPreview?: string

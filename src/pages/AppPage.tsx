@@ -151,6 +151,9 @@ export default function AppPage() {
           await apiFetch('/api/auth/logout', { method: 'POST' })
           window.location.assign('/login')
         },
+        onRefresh: async () => {
+          await load(membership.id)
+        },
         persist: async (payload) => {
           await apiFetch('/api/snapshot', { method: 'PUT', body: JSON.stringify(payload) }, membership.id)
         },

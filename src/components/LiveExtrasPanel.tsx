@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../lib/api'
-import { downloadTextFile, zoneSheetCsv } from '../lib/staffing'
+import { zoneSheetCsv } from '../lib/staffing'
+import { downloadWorkbook } from '../lib/xlsxWrite'
 import type { Assignment } from '../lib/types'
 
 export function LiveExtrasPanel({
@@ -11,7 +12,10 @@ export function LiveExtrasPanel({
   census,
   onDeleteMonth,
   history,
+  notifications,
   onUndo,
+  onUndoChange,
+  onReviewNotification,
 }: {
   facilityId: string
   month: string
@@ -19,8 +23,11 @@ export function LiveExtrasPanel({
   date: string
   census: number
   onDeleteMonth: () => void
-  history: { id: string; summary: string }[]
+  history: { id: string; summary: string; undone?: boolean }[]
+  notifications: { id: string; summary: string; reviewed?: boolean }[]
   onUndo: () => void
+  onUndoChange: (id: string) => void
+  onReviewNotification: (id: string) => void
 }) {
   const [staff, setStaff] = useState<{ id: string; name: string; role: string; disabled?: boolean; email?: string }[]>([])
   const [notice, setNotice] = useState('')
@@ -40,9 +47,13 @@ export function LiveExtrasPanel({
         <button
           type="button"
           className="btn btn-ghost btn-small"
-          onClick={() => downloadTextFile(`daily-staffing-${date}.csv`, zoneSheetCsv(assignments, date, census), 'text/csv;charset=utf-8')}
+          onClick={() => {
+            const csv = zoneSheetCsv(assignments, date, census)
+            const rows = csv.split('\n').map((line) => line.split(','))
+            downloadWorkbook(`daily-staffing-${date}.xlsx`, rows)
+          }}
         >
-          Export Excel-ready CSV
+          Export Excel
         </button>
         <button type="button" className="btn btn-ghost btn-small" onClick={onDeleteMonth}>
           Delete {month}
@@ -54,14 +65,32 @@ export function LiveExtrasPanel({
           type="button"
           className="btn btn-ghost btn-small"
           onClick={() => {
-            if (!('Notification' in window)) {
-              setNotice('This browser cannot enable notifications.')
-              return
-            }
-            void Notification.requestPermission().then((result) => setNotice(result === 'granted' ? 'Notifications enabled.' : 'Notifications stay off.'))
+            void (async () => {
+              if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+                setNotice('This browser cannot enable web push.')
+                return
+              }
+              const config = await apiFetch<{ enabled: boolean; publicKey: string | null }>('/api/push/config', {}, facilityId)
+              if (!config.enabled || !config.publicKey) {
+                setNotice('Web push stays off until VAPID keys are set.')
+                return
+              }
+              const permission = await Notification.requestPermission()
+              if (permission !== 'granted') {
+                setNotice('Notifications stay off.')
+                return
+              }
+              const registration = await navigator.serviceWorker.register('/sw.js')
+              const padding = '='.repeat((4 - (config.publicKey.length % 4)) % 4)
+              const raw = window.atob((config.publicKey + padding).replace(/-/g, '+').replace(/_/g, '/'))
+              const key = Uint8Array.from(raw, (char) => char.charCodeAt(0))
+              const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
+              await apiFetch('/api/push/subscribe', { method: 'POST', body: JSON.stringify(subscription) }, facilityId)
+              setNotice('Web push enabled for this building.')
+            })().catch((err: Error) => setNotice(err.message))
           }}
         >
-          Enable notifications
+          Enable web push
         </button>
       </div>
       {notice ? <p className="muted">{notice}</p> : null}
@@ -86,11 +115,38 @@ export function LiveExtrasPanel({
       {history.length ? (
         <ul>
           {history.slice(0, 8).map((item) => (
-            <li key={item.id}>{item.summary}</li>
+            <li key={item.id}>
+              {item.summary}
+              {item.undone ? ' · undone' : null}
+              {!item.undone ? (
+                <button type="button" className="btn btn-ghost btn-small" onClick={() => onUndoChange(item.id)}>
+                  Undo
+                </button>
+              ) : null}
+            </li>
           ))}
         </ul>
       ) : (
         <p className="muted">No change history yet.</p>
+      )}
+      <h3>Admin notifications</h3>
+      {notifications.length ? (
+        <ul data-testid="admin-notifications">
+          {notifications.slice(0, 8).map((item) => (
+            <li key={item.id}>
+              {item.summary}
+              {!item.reviewed ? (
+                <button type="button" className="btn btn-ghost btn-small" onClick={() => onReviewNotification(item.id)}>
+                  Mark reviewed
+                </button>
+              ) : (
+                ' · reviewed'
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">No admin notifications yet.</p>
       )}
     </section>
   )

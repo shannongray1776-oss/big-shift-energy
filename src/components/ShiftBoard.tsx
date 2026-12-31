@@ -173,6 +173,8 @@ function StaffTableRow({ row, actions }: { row: BoardRow; actions: StaffingActio
       <td className="col-name">
         <span className="staff-name">{person.name}</span>
         {tag ? <span className={`status-tag staff-inline-tag ${tagClass}`}>{tag}</span> : null}
+        {person.agencyName ? <span className="status-tag">{person.agencyName}</span> : null}
+        {person.customTag ? <span className="status-tag">{person.customTag}</span> : null}
       </td>
       <td className="col-role">
         <span className={`role-badge role-${person.role.toLowerCase()}`}>{person.role}</span>

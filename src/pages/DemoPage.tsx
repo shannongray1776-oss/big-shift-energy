@@ -87,7 +87,7 @@ import {
   stampForDate,
   urgentFromNeed,
 } from '../lib/coverage'
-import { evaluatePaDay, evaluatePaPpd } from '../lib/paRatios'
+import { evaluateFacilityDay, evaluateFacilityPpd, facilityRulesFromLive } from '../lib/facilityRules'
 import {
   applyApprovedPto,
   createPtoRequest,
@@ -229,6 +229,7 @@ export interface LiveAppSession {
   initialJoinCodes: StoredJoinCodes
   onSwitchFacility: (id: string) => void
   onSignOut: () => void
+  onRefresh?: () => Promise<void>
   persist: (payload: {
     state: DemoState
     announcements: Announcement[]
@@ -276,6 +277,8 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     isLive && live ? ((live.initialWorkspace ?? {}) as LiveWorkspace) : {},
   )
   const lastAssignments = useRef(state.assignments)
+  const lastApplied = useRef('')
+  const persistBusy = useRef(false)
   const [emailHold, setEmailHold] = useState(true)
   const facilityName = isLive && live ? live.facilityName : FACILITY_NAME
   const facilityBeds = isLive && live ? live.beds : FACILITY_BEDS
@@ -286,6 +289,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
   const emailSendStore = useRef(createLocalEmailSendStore())
 
   const census = state.censusByDate[date] ?? (isLive ? 0 : STARTING_CENSUS)
+  const liveRules = facilityRulesFromLive(live?.rulesMode, live?.customMinimums)
   const metrics = useMemo(
     () => dayMetrics(state.assignments, date, census, state.extraHours),
     [state.assignments, date, census, state.extraHours],
@@ -307,12 +311,12 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     [state.assignments, calendarMonth, state.censusByDate],
   )
   const paByShift = useMemo(
-    () => evaluatePaDay(state.assignments, date, census),
-    [state.assignments, date, census],
+    () => (isLive ? evaluateFacilityDay(state.assignments, date, census, liveRules) : evaluateFacilityDay(state.assignments, date, census, { rulesMode: 'pa' })),
+    [state.assignments, date, census, isLive, liveRules],
   )
   const paPpd = useMemo(
-    () => evaluatePaPpd(metrics.ppd, census, metrics.totalHours),
-    [metrics.ppd, census, metrics.totalHours],
+    () => (isLive ? evaluateFacilityPpd(metrics.ppd, census, metrics.totalHours, liveRules) : evaluateFacilityPpd(metrics.ppd, census, metrics.totalHours, { rulesMode: 'pa' })),
+    [metrics.ppd, census, metrics.totalHours, isLive, liveRules],
   )
   const dayNeeds = useMemo(() => boards.flatMap((board) => board.needs), [boards])
   const pendingRequests = useMemo(() => pendingShiftRequests(state.shiftRequests), [state.shiftRequests])
@@ -362,23 +366,26 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
   const selectedDate = describeDate(date)
 
   const monthDates = useMemo(() => datesInMonth(calendarMonth), [calendarMonth])
-  const monthOpenNeeds = useMemo(
-    () => collectOpenNeeds(state.assignments, monthDates),
-    [state.assignments, monthDates],
-  )
+  const monthOpenNeeds = useMemo(() => {
+    if (!isLive) return collectOpenNeeds(state.assignments, monthDates)
+    return monthDates.flatMap((iso) =>
+      applyLiveNeedPolicy(state.assignments, iso, state.censusByDate[iso] ?? 0, liveRules).flatMap((board) => board.needs),
+    )
+  }, [state.assignments, monthDates, isLive, state.censusByDate, liveRules])
 
   useEffect(() => {
     const diff = diffNewlyOpenedNeeds(seenNeedKeys.current, monthOpenNeeds, monthDates)
     seenNeedKeys.current = diff.next
     if (diff.closedKeys.length) emailSendStore.current.clearNeed(diff.closedKeys)
     if (!diff.fresh.length) return
+    if (isLive) return
     const origin = typeof window === 'undefined' ? '' : window.location.origin
     const built = buildNeedAlertMessages(diff.fresh, emailAccounts, origin, emailSendStore.current)
     if (!built.messages.length) return
     const delivery = simulateDemoEmailDelivery(built.messages, built.skipped)
     setEmailLog(queueDemoEmailAlerts(delivery))
     showToast(delivery.feedback)
-  }, [monthOpenNeeds, monthDates, emailAccounts])
+  }, [monthOpenNeeds, monthDates, emailAccounts, isLive])
   const staffingActions = {
     onFill: (slot: NeedSlot) => setFillSlot(slot),
     onMove: (person: Assignment) => {
@@ -425,12 +432,21 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
   useEffect(() => {
     if (!isLive || !live) return
     const handle = window.setTimeout(() => {
+      persistBusy.current = true
       void live.persist({
         state,
         announcements,
         chat: chatMessages,
         inviteCodes: joinCodes ?? live.initialJoinCodes,
         workspace: workspace as Record<string, unknown>,
+      }).finally(() => {
+        persistBusy.current = false
+        lastApplied.current = JSON.stringify({
+          state,
+          announcements,
+          chat: chatMessages,
+          workspace,
+        })
       })
     }, 250)
     return () => window.clearTimeout(handle)
@@ -445,11 +461,37 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
       ...current,
       previousAssignments: previous,
       history: [
-        { id: `hist-${Date.now()}`, at: new Date().toISOString(), summary: 'Schedule updated' },
-        ...((current.history as { id: string; at: string; summary: string }[] | undefined) ?? []),
+        { id: `hist-${Date.now()}`, at: new Date().toISOString(), summary: 'Schedule updated', beforeAssignments: previous },
+        ...((current.history as { id: string; at: string; summary: string; beforeAssignments?: unknown }[] | undefined) ?? []),
+      ].slice(0, 20),
+      adminNotifications: [
+        { id: `note-${Date.now()}`, summary: 'Schedule updated' },
+        ...((current.adminNotifications as { id: string; summary: string; reviewed?: boolean }[] | undefined) ?? []),
       ].slice(0, 20),
     }))
   }, [state.assignments, isLive])
+
+  useEffect(() => {
+    if (!isLive || !live) return
+    const incoming = JSON.stringify({
+      state: live.initialState,
+      announcements: live.initialAnnouncements,
+      chat: live.initialChat,
+      workspace: live.initialWorkspace,
+    })
+    if (!lastApplied.current) {
+      lastApplied.current = incoming
+      return
+    }
+    if (incoming === lastApplied.current || persistBusy.current) return
+    setState(live.initialState)
+    setAnnouncements(live.initialAnnouncements)
+    setChatMessages(live.initialChat)
+    setJoinCodes(live.initialJoinCodes)
+    setWorkspace((live.initialWorkspace ?? {}) as LiveWorkspace)
+    lastAssignments.current = live.initialState.assignments
+    lastApplied.current = incoming
+  }, [isLive, live])
 
   useEffect(() => {
     if (!toast) return
@@ -519,25 +561,26 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     showToast(result.feedback)
   }
 
-  function postAnnouncement(input: { title: string; body: string; priority: 'normal' | 'urgent' }) {
+  function postAnnouncement(input: { title: string; body: string; priority: 'normal' | 'urgent'; attachments?: Announcement['attachments'] }) {
     const origin = typeof window === 'undefined' ? '' : window.location.origin
     const id = `ann-live-${Date.now()}`
-    const built = buildAnnouncementAlertMessages({ ...input, id }, emailAccounts, origin, '', emailSendStore.current)
-    const delivery = simulateDemoEmailDelivery(built.messages, built.skipped)
+    const built = isLive ? null : buildAnnouncementAlertMessages({ ...input, id }, emailAccounts, origin, '', emailSendStore.current)
+    const delivery = built ? simulateDemoEmailDelivery(built.messages, built.skipped) : null
     const next: Announcement = {
       id,
       title: input.title,
       body: input.body,
       priority: input.priority,
       createdAt: new Date().toISOString(),
-      emailAlertStatus: delivery.feedback,
+      emailAlertStatus: isLive ? 'Automatic email alerts are paused.' : delivery?.feedback,
+      attachments: input.attachments,
     }
     setAnnouncements((current) => {
       const items = [next, ...current]
       if (!isLive) saveAnnouncements(items)
       return items
     })
-    recordEmailDelivery(delivery)
+    if (delivery) recordEmailDelivery(delivery)
   }
 
   function toggleViewerEmailAlerts() {
@@ -714,10 +757,12 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     }
   }
 
-  function fillNeed(slot: NeedSlot, person: { name: string; tag: CoverageTag }) {
+  function fillNeed(slot: NeedSlot, person: { name: string; tag: CoverageTag; agencyName?: string; customTag?: string }) {
     const assignment = {
       ...assignmentFromNeed(slot, state.assignments, person, 'asg-fill'),
       hours: isLive ? (slot.window === 'full' ? 7.5 : 4) : undefined,
+      agencyName: person.agencyName,
+      customTag: person.customTag,
     }
     setState((current) =>
       applyCoverageFill(
@@ -1471,6 +1516,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
               items={announcements}
               canPost={canManageBoard}
               onPost={postAnnouncement}
+              allowAttachments={isLive}
             />
             {isLive && canManageBoard ? (
               <ManualEmailPanel
@@ -1520,12 +1566,31 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
               }))
               showToast(`Deleted ${calendarMonth} from this building.`)
             }}
-            history={(workspace.history as { id: string; summary: string }[] | undefined) ?? []}
+            history={(workspace.history as { id: string; summary: string; undone?: boolean }[] | undefined) ?? []}
+            notifications={(workspace.adminNotifications as { id: string; summary: string; reviewed?: boolean }[] | undefined) ?? []}
             onUndo={() => {
               const previous = workspace.previousAssignments as typeof state.assignments | undefined
               if (!previous) return
               setState((current) => ({ ...current, assignments: previous }))
               showToast('Last schedule change undone.')
+            }}
+            onUndoChange={(id) => {
+              const entry = (workspace.history as { id: string; beforeAssignments?: typeof state.assignments; undone?: boolean }[] | undefined)?.find((item) => item.id === id)
+              if (!entry?.beforeAssignments) return
+              setState((current) => ({ ...current, assignments: entry.beforeAssignments ?? current.assignments }))
+              setWorkspace((current) => ({
+                ...current,
+                history: (current.history ?? []).map((item) => (item.id === id ? { ...item, undone: true } : item)),
+              }))
+              showToast('Change undone.')
+            }}
+            onReviewNotification={(id) => {
+              setWorkspace((current) => ({
+                ...current,
+                adminNotifications: (current.adminNotifications ?? []).map((item) =>
+                  item.id === id ? { ...item, reviewed: true } : item,
+                ),
+              }))
             }}
           />
         ) : null}
@@ -1564,6 +1629,17 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
                 week1Sunday: workspace.week1Sunday ?? '2026-12-27',
               })
               setState((current) => ({ ...current, assignments: applyRotationPreview(current.assignments, preview) }))
+              setWorkspace((current) => ({
+                ...current,
+                notes: [
+                  {
+                    id: `rot-note-${Date.now()}`,
+                    date: todayIso(),
+                    body: `Master rotation applied for ${rotation.staffName}: added ${preview.added.length}, removed ${preview.removed.length}, kept ${preview.keptPickups.length} pickups.`,
+                  },
+                  ...(current.notes ?? []),
+                ],
+              }))
               showToast(`Master rotation applied for ${rotation.staffName}.`)
             }}
           />
@@ -1571,20 +1647,43 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
 
         {staffPortal && tab === 'myschedule' ? (
           <section className="panel page-panel" data-testid="my-schedule">
-            <p className="dash-section-kicker">Staff portal</p>
+            <p className="dash-section-kicker">This week</p>
             <h2>My Schedule</h2>
-            <ul>
-              {state.assignments
-                .filter((item) => item.name === (live?.userName ?? '') && item.date >= todayIso())
-                .slice(0, 14)
-                .map((item) => (
-                  <li key={item.id}>
-                    {item.date} · {item.role} · {item.zone} · shift {item.shift}
-                    {item.agencyName ? ` · ${item.agencyName}` : ''}
-                    {item.tag ? ` · ${item.tag}` : ''}
-                  </li>
-                ))}
-            </ul>
+            {(workspace.rotations ?? [])
+              .filter((rotation) => rotation.staffName.trim().toLowerCase() === (preview?.staff.name ?? live?.userName ?? '').trim().toLowerCase())
+              .map((rotation) => (
+                <p key={rotation.staffName} className="muted" data-testid="staff-rotation-readonly">
+                  My master rotation · Week 1 and Week 2 pattern is on file for {rotation.staffName}.
+                </p>
+              ))}
+            <div className="staff-week-grid">
+              {Array.from({ length: 7 }, (_, index) => {
+                const start = new Date(`${todayIso()}T00:00:00Z`)
+                start.setUTCDate(start.getUTCDate() - start.getUTCDay() + index)
+                const iso = start.toISOString().slice(0, 10)
+                const shifts = state.assignments.filter(
+                  (item) => item.date === iso && item.name.trim().toLowerCase() === (preview?.staff.name ?? live?.userName ?? '').trim().toLowerCase(),
+                )
+                return (
+                  <article key={iso} className="calloff-card">
+                    <strong>{iso}</strong>
+                    {shifts.length ? (
+                      shifts.map((item) => (
+                        <p key={item.id}>
+                          {item.role} · {item.zone} · shift {item.shift}
+                          {item.hours ? ` · ${item.hours}h` : ''}
+                          {item.agencyName ? ` · ${item.agencyName}` : ''}
+                          {item.customTag ? ` · ${item.customTag}` : item.tag ? ` · ${item.tag}` : ''}
+                          {item.canceled ? ' · CANCELED' : ''}
+                        </p>
+                      ))
+                    ) : (
+                      <p className="muted">Off</p>
+                    )}
+                  </article>
+                )
+              })}
+            </div>
           </section>
         ) : null}
 
@@ -1693,7 +1792,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
             onRefresh={
               isLive
                 ? () => {
-                    showToast('Team Chat refreshed from this building.')
+                    void live?.onRefresh?.().then(() => showToast('Team Chat refreshed from this building.'))
                   }
                 : undefined
             }
@@ -1848,6 +1947,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
           assignments={state.assignments}
           onClose={() => setFillSlot(null)}
           onSave={(person) => fillNeed(fillSlot, person)}
+          allowCustomTags={isLive}
         />
       ) : null}
 

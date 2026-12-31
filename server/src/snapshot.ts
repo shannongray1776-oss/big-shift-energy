@@ -122,6 +122,9 @@ export async function loadSnapshot(client: DbClient, facilityId: string, role: M
         ptoKind: hidePto ? undefined : row.pto_kind ?? undefined,
         window: row.shift_window ?? undefined,
         tag: row.tag ?? undefined,
+        hours: row.hours == null ? undefined : Number(row.hours),
+        agencyName: row.agency_name ?? undefined,
+        customTag: row.custom_tag ?? undefined,
       })),
       callOffs: callOffs.rows.map((row) => ({
         id: row.id,
@@ -176,6 +179,7 @@ export async function loadSnapshot(client: DbClient, facilityId: string, role: M
       priority: row.priority ?? undefined,
       createdAt: new Date(row.created_at).toISOString(),
       emailAlertStatus: row.email_alert_status ?? undefined,
+      attachments: Array.isArray(row.attachments) ? row.attachments : [],
     })),
     chat: chat.rows.map((row) => ({
       id: row.id,
@@ -246,8 +250,8 @@ export async function saveSnapshot(
       await client.query(
         `INSERT INTO assignments (
            id, facility_id, name, role, zone, shift, date, length, kind,
-           called_off, ncns, canceled, pto, pto_kind, shift_window, tag
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+           called_off, ncns, canceled, pto, pto_kind, shift_window, tag, hours, agency_name, custom_tag
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
         [
           String(item.id),
           facilityId,
@@ -265,6 +269,9 @@ export async function saveSnapshot(
           hidePto ? null : (item.ptoKind ?? null),
           item.window ?? null,
           item.tag ?? null,
+          item.hours ?? null,
+          item.agencyName ?? null,
+          item.customTag ?? null,
         ],
       )
     }
@@ -378,8 +385,8 @@ export async function saveSnapshot(
     await client.query(`DELETE FROM announcements WHERE facility_id = $1`, [facilityId])
     for (const item of body.announcements as Record<string, unknown>[]) {
       await client.query(
-        `INSERT INTO announcements (id, facility_id, title, body, pinned, priority, created_at, email_alert_status)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        `INSERT INTO announcements (id, facility_id, title, body, pinned, priority, created_at, email_alert_status, attachments)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
         [
           String(item.id),
           facilityId,
@@ -389,6 +396,7 @@ export async function saveSnapshot(
           item.priority ?? null,
           item.createdAt ?? new Date().toISOString(),
           item.emailAlertStatus ?? null,
+          JSON.stringify(item.attachments ?? []),
         ],
       )
     }

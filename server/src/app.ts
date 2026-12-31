@@ -7,6 +7,7 @@ import { hashPassword, hashToken, normalizeEmail, randomToken, verifyPassword } 
 import { pool, withBypass, withTenant, withUser, type DbClient } from './db.js'
 import { env } from './env.js'
 import { manualStaffEmail, passwordResetEmail, sendAppEmail } from './mail.js'
+import { publicPushConfig, sendPush } from './push.js'
 import { loadFacility, loadSnapshot, saveSnapshot, type MembershipRole } from './snapshot.js'
 
 const COOKIE = 'bse_session'
@@ -971,6 +972,53 @@ export function createApp() {
         ]),
       )
       res.json({ ok: true })
+    }),
+  )
+
+  app.get('/api/push/config', requireAuth, (_req, res) => {
+    res.json(publicPushConfig())
+  })
+
+  app.post(
+    '/api/push/subscribe',
+    requireAuth,
+    requireFacility,
+    asyncHandler(async (req, res) => {
+      const endpoint = String(req.body?.endpoint || '')
+      if (!endpoint) {
+        res.status(400).json({ error: 'Push subscription is missing.' })
+        return
+      }
+      await withTenant(req.facilityId!, req.userId!, (client) =>
+        client.query(
+          `INSERT INTO push_subscriptions (facility_id, user_id, endpoint, payload)
+           VALUES ($1,$2,$3,$4)
+           ON CONFLICT (facility_id, endpoint) DO UPDATE SET payload = EXCLUDED.payload, user_id = EXCLUDED.user_id`,
+          [req.facilityId, req.userId, endpoint, req.body ?? {}],
+        ),
+      )
+      res.json({ ok: true, enabled: publicPushConfig().enabled })
+    }),
+  )
+
+  app.post(
+    '/api/push/test',
+    requireAuth,
+    requireFacility,
+    asyncHandler(async (req, res) => {
+      const rows = await withTenant(req.facilityId!, req.userId!, async (client) => {
+        const result = await client.query(`SELECT payload FROM push_subscriptions WHERE facility_id = $1`, [req.facilityId])
+        return result.rows as { payload: { endpoint: string; keys?: { p256dh?: string; auth?: string } } }[]
+      })
+      let sent = 0
+      for (const row of rows) {
+        try {
+          if (await sendPush(row.payload, { title: 'Big Shift Energy', body: 'Building notifications are on.' })) sent += 1
+        } catch {
+          // Keep going if one device subscription is stale.
+        }
+      }
+      res.json({ sent, enabled: publicPushConfig().enabled })
     }),
   )
 

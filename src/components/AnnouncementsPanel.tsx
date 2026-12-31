@@ -7,14 +7,17 @@ export default function AnnouncementsPanel({
   items,
   canPost = false,
   onPost,
+  allowAttachments = false,
 }: {
   items: Announcement[]
   canPost?: boolean
-  onPost?: (input: { title: string; body: string; priority: 'normal' | 'urgent' }) => void
+  onPost?: (input: { title: string; body: string; priority: 'normal' | 'urgent'; attachments?: Announcement['attachments'] }) => void
+  allowAttachments?: boolean
 }) {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [priority, setPriority] = useState<'normal' | 'urgent'>('normal')
+  const [attachments, setAttachments] = useState<NonNullable<Announcement['attachments']>>([])
   const [error, setError] = useState('')
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -23,10 +26,11 @@ export default function AnnouncementsPanel({
       setError('Enter a title and announcement text.')
       return
     }
-    onPost?.({ title: title.trim(), body: body.trim(), priority })
+    onPost?.({ title: title.trim(), body: body.trim(), priority, attachments })
     setTitle('')
     setBody('')
     setPriority('normal')
+    setAttachments([])
     setError('')
   }
 
@@ -77,6 +81,26 @@ export default function AnnouncementsPanel({
               {error}
             </p>
           ) : null}
+          {allowAttachments ? (
+            <label className="btn btn-ghost btn-small">
+              Attach file
+              <input
+                type="file"
+                hidden
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  if (!file || file.size > 500_000) return
+                  const reader = new FileReader()
+                  reader.onload = () =>
+                    setAttachments((current) => [
+                      ...current,
+                      { name: file.name, mime: file.type || 'application/octet-stream', dataUrl: String(reader.result || '') },
+                    ])
+                  reader.readAsDataURL(file)
+                }}
+              />
+            </label>
+          ) : null}
           <div className="form-actions">
             <button className="btn btn-primary" type="submit" data-testid="post-announcement">
               Post announcement
@@ -91,6 +115,11 @@ export default function AnnouncementsPanel({
             {item.priority === 'urgent' ? <span className="announcement-badge urgent">Urgent</span> : null}
             <strong>{item.title}</strong>
             <ClampedText text={item.body} lines={3} />
+            {(item.attachments ?? []).map((file) => (
+              <p key={file.name}>
+                {file.mime.startsWith('image/') ? <img src={file.dataUrl} alt={file.name} style={{ maxWidth: '100%' }} /> : <a href={file.dataUrl} download={file.name}>{file.name}</a>}
+              </p>
+            ))}
             {item.emailAlertStatus ? (
               <p className="email-alert-feedback" data-testid={`announcement-email-${item.id}`}>
                 {item.emailAlertStatus}
