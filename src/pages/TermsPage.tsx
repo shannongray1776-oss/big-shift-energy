@@ -18,8 +18,8 @@ export default function TermsPage() {
           Multi-Facility groups can request personalized pricing based on their specific needs.
         </p>
         <p>
-          AI Staffing Assistant is an optional add-on at $99 per building per month. It connects agency portal
-          confirmations such as AllShifts and Eshyft.
+          AI Staffing Assistant is an optional add-on at $99 per building per month. It connects confirmations from
+          your agency staffing portals.
         </p>
         <p>
           Founding Facilities are hand-picked and by invitation only. Invited buildings receive 3 months free, then $150

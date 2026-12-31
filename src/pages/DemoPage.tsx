@@ -59,6 +59,8 @@ import {
 } from '../lib/preview'
 import {
   AGENCY_PICKUP_POOL,
+  agencyPortalLabel,
+  agencyPortalList,
   INTERNAL_PICKUP_POOL,
   assignmentFromNeed,
   assignmentFromPost,
@@ -557,7 +559,7 @@ export default function DemoPage() {
   ): DemoState {
     const canceled = cancelDuplicatePosts(current.agencyPosts, slot, reason)
     const events = canceled.canceled.map((post) =>
-      makeSyncEvent('cancel', `${post.agency} request canceled: ${reason}`, post.agency, stampForDate(slot.date)),
+      makeSyncEvent('cancel', `${agencyPortalLabel(post.agency)} request canceled: ${reason}`, post.agency, stampForDate(slot.date)),
     )
     return {
       ...current,
@@ -651,7 +653,7 @@ export default function DemoPage() {
         syncLog: [
           makeSyncEvent(
             'post',
-            `Posted ${slot.role} ${slot.timeLabel} to ${fresh.map((post) => post.agency).join(' + ')}.`,
+            `Posted ${slot.role} ${slot.timeLabel} to ${agencyPortalList(fresh.map((post) => post.agency))}.`,
             undefined,
             postedAt,
           ),
@@ -659,7 +661,7 @@ export default function DemoPage() {
         ],
       }
     })
-    showToast(`Posted ${slot.role} · ${slot.timeLabel} to ${agencies.join(' + ')}.`)
+    showToast(`Posted ${slot.role} · ${slot.timeLabel} to ${agencyPortalList(agencies)}.`)
   }
 
   function postOpenDay(agencies: AgencyName[]) {
@@ -682,7 +684,7 @@ export default function DemoPage() {
           events.unshift(
             makeSyncEvent(
               'post',
-              `Posted ${slot.role} ${slot.timeLabel} to ${fresh.map((item) => item.agency).join(' + ')}.`,
+              `Posted ${slot.role} ${slot.timeLabel} to ${agencyPortalList(fresh.map((item) => item.agency))}.`,
               undefined,
               postedAt,
             ),
@@ -702,7 +704,7 @@ export default function DemoPage() {
           events.unshift(
             makeSyncEvent(
               'buffer',
-              `Standing buffer posted for ${shift.label}: +${buffer.lpn} LPN / +${buffer.cna} CNA on ${agencies.join(' + ')}.`,
+              `Standing buffer posted for ${shift.label}: +${buffer.lpn} LPN / +${buffer.cna} CNA on ${agencyPortalList(agencies)}.`,
               undefined,
               postedAt,
             ),
@@ -711,7 +713,7 @@ export default function DemoPage() {
       }
       return { ...current, agencyPosts: nextPosts, syncLog: events }
     })
-    showToast(`Open shifts posted to ${agencies.join(' + ')}.`)
+    showToast(`Open shifts posted to ${agencyPortalList(agencies)}.`)
   }
 
   function toggleBuffer(shift: ShiftId, enabled: boolean) {
@@ -751,14 +753,15 @@ export default function DemoPage() {
           .filter((item) => item.date === post.date && item.shift === post.shift && !item.calledOff && !item.canceled && !item.ncns && !item.pto)
           .map((item) => item.name),
       )
-      const name = pool.find((item) => !busy.has(item)) ?? `${post.agency} pickup`
+      const portal = agencyPortalLabel(post.agency)
+      const name = pool.find((item) => !busy.has(item)) ?? `${portal} pickup`
       const assignment = assignmentFromPost(post, name)
       const filledPosts = current.agencyPosts.map((item) =>
         item.id === post.id ? { ...item, status: 'filled' as const, filledBy: name } : item,
       )
       const canceled = post.buffer
-        ? cancelDuplicatePosts(filledPosts, post, `${post.agency} buffer filled by ${name}`, post.id)
-        : cancelDuplicatePosts(filledPosts, post, `${post.agency} filled by ${name}`, post.id)
+        ? cancelDuplicatePosts(filledPosts, post, `${portal} buffer filled by ${name}`, post.id)
+        : cancelDuplicatePosts(filledPosts, post, `${portal} filled by ${name}`, post.id)
       const at = stampForDate(post.date)
       return {
         ...current,
@@ -769,13 +772,13 @@ export default function DemoPage() {
           makeSyncEvent(
             'pickup',
             post.buffer
-              ? `${post.agency} buffer pickup: ${name} added extra ${post.role} coverage on ${post.timeLabel}.`
-              : `${post.agency} pickup: ${name} covered ${post.role} ${post.timeLabel}.`,
+              ? `${portal} buffer pickup: ${name} added extra ${post.role} coverage on ${post.timeLabel}.`
+              : `${portal} pickup: ${name} covered ${post.role} ${post.timeLabel}.`,
             post.agency,
             at,
           ),
           ...canceled.canceled.map((item) =>
-            makeSyncEvent('cancel', `${item.agency} duplicate canceled after ${post.agency} fill.`, item.agency, at),
+            makeSyncEvent('cancel', `${agencyPortalLabel(item.agency)} duplicate canceled after ${portal} fill.`, item.agency, at),
           ),
           ...current.syncLog,
         ],
@@ -801,13 +804,13 @@ export default function DemoPage() {
     setState((current) => {
       const needs = dayNeeds
       const at = stampForDate(date)
-      const events = [makeSyncEvent('sync', `Hourly AllShifts + Eshyft sync ran for ${selectedDate.label}.`, undefined, at)]
+      const events = [makeSyncEvent('sync', `Hourly agency portal sync ran for ${selectedDate.label}.`, undefined, at)]
       const agencyPosts = current.agencyPosts.map((post) => {
         if (post.status !== 'open' || post.date !== date) return post
         if (post.buffer) {
           if (!current.buffersByShift[post.shift].enabled) {
             events.push(
-              makeSyncEvent('cancel', `${post.agency} buffer canceled; standing buffer is off.`, post.agency, at),
+              makeSyncEvent('cancel', `${agencyPortalLabel(post.agency)} buffer canceled; standing buffer is off.`, post.agency, at),
             )
             return { ...post, status: 'canceled' as const, canceledReason: 'Standing buffer paused' }
           }
@@ -815,7 +818,7 @@ export default function DemoPage() {
         }
         if (!openNeedStillPresent(post, needs)) {
           events.push(
-            makeSyncEvent('cancel', `${post.agency} open request canceled; the shift is already covered.`, post.agency, at),
+            makeSyncEvent('cancel', `${agencyPortalLabel(post.agency)} open request canceled; the shift is already covered.`, post.agency, at),
           )
           return { ...post, status: 'canceled' as const, canceledReason: 'Shift covered on hourly sync' }
         }

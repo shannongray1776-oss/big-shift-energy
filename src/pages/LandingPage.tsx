@@ -542,7 +542,7 @@ export default function LandingPage() {
               <article className="price-card">
                 <h3>AI Staffing Assistant</h3>
                 <p className="price">$99/mo</p>
-                <p>Optional add-on, per building. Connects agency portal confirmations such as AllShifts and Eshyft.</p>
+                <p>Optional add-on, per building. Connects confirmations from your agency staffing portals.</p>
                 <ul>
                   <li>Optional add-on to Standard or Annual</li>
                   <li>Agency confirmation follow-up in the staffing workspace</li>

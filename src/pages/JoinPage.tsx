@@ -15,8 +15,6 @@ import {
 import { ROLES } from '../lib/staffing'
 import type { Role } from '../lib/types'
 
-const AGENCIES = ['AllShifts', 'Eshyft', 'Other agency'] as const
-
 export default function JoinPage({ audience }: { audience: JoinAudience }) {
   const { code = '' } = useParams()
   const [params] = useSearchParams()
@@ -27,7 +25,7 @@ export default function JoinPage({ audience }: { audience: JoinAudience }) {
   const [joinCode, setJoinCode] = useState(preset)
   const [name, setName] = useState('')
   const [role, setRole] = useState<Role>('CNA')
-  const [agency, setAgency] = useState<(typeof AGENCIES)[number]>('AllShifts')
+  const [agency, setAgency] = useState('')
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
 
@@ -59,6 +57,10 @@ export default function JoinPage({ audience }: { audience: JoinAudience }) {
       setError('Enter your name.')
       return
     }
+    if (isAgency && !agency.trim()) {
+      setError('Enter your agency name.')
+      return
+    }
     if (!valid) {
       setError(`Enter a valid ${codeLabel}.`)
       return
@@ -87,7 +89,7 @@ export default function JoinPage({ audience }: { audience: JoinAudience }) {
             <p>
               {name.trim()}
               {isAdmin ? ' · Admin' : ` · ${role}`}
-              {isAgency ? ` · ${agency}` : isAdmin ? '' : ' · In-house'}
+              {isAgency ? ` · ${agency.trim()}` : isAdmin ? '' : ' · In-house'}
             </p>
             <p className="muted">
               {isAdmin
@@ -119,16 +121,14 @@ export default function JoinPage({ audience }: { audience: JoinAudience }) {
               )}
               {isAgency ? (
                 <div className="field">
-                  <label htmlFor="join-agency">Agency</label>
-                  <select
+                  <label htmlFor="join-agency">Agency name</label>
+                  <input
                     id="join-agency"
                     value={agency}
-                    onChange={(event) => setAgency(event.target.value as (typeof AGENCIES)[number])}
-                  >
-                    {AGENCIES.map((item) => (
-                      <option key={item}>{item}</option>
-                    ))}
-                  </select>
+                    onChange={(event) => setAgency(event.target.value)}
+                    placeholder="Your agency"
+                    required
+                  />
                 </div>
               ) : null}
               <div className="field full">

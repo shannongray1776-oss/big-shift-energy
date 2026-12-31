@@ -555,7 +555,9 @@ describe('landing page arc and copy guardrails', () => {
     expect(source).toContain('3 buildings = $399/mo')
     expect(source).toContain('Multi-Facility')
     expect(source).toContain('3 months free')
+    expect(source).toContain('Connects confirmations from your agency staffing portals.')
     expect(source).not.toMatch(/\$105|\$225|\$159|20% off|Launch Plan|90 days free/)
+    expect(source).not.toMatch(/allshift|eshyft|shiftkey|incredible health/i)
     expect(source.indexOf('id="hero"')).toBeLessThan(source.indexOf('landing-problems'))
     expect(source.indexOf('landing-problems')).toBeLessThan(storyStart)
     expect(source.indexOf('landing-reel')).toBeGreaterThan(storyStart)
@@ -563,6 +565,25 @@ describe('landing page arc and copy guardrails', () => {
     expect(demo).not.toMatch(/bse-landing-reel|landing-reel|<video|pricing|SolReviva|\/onboarding|tracker|tracking/i)
     expect(demo).not.toMatch(/\$\d/)
     expect(demo).not.toMatch(/href=["']\/["']|to=["']\/["']/)
+    const publicCopy = [
+      '../src/pages/LandingPage.tsx',
+      '../src/pages/TermsPage.tsx',
+      '../src/pages/PrivacyPage.tsx',
+      '../src/pages/JoinPage.tsx',
+      '../src/components/DemoGuide.tsx',
+      '../src/components/AgencySyncPanel.tsx',
+      '../src/components/ShiftBoard.tsx',
+      '../src/data/sample.ts',
+      '../index.html',
+    ]
+      .map((file) => readFileSync(new URL(file, import.meta.url), 'utf8'))
+      .join('\n')
+    expect(publicCopy).not.toMatch(/Post to AllShifts|Post to Eshyft|such as AllShifts|AllShifts confirmed|Agency Sync · AllShifts/i)
+    expect(publicCopy).not.toMatch(/shiftkey|incredible health/i)
+    const terms = readFileSync(new URL('../src/pages/TermsPage.tsx', import.meta.url), 'utf8')
+    expect(terms).toContain('connects confirmations from')
+    expect(terms).toContain('your agency staffing portals')
+    expect(terms).not.toMatch(/allshift|eshyft/i)
     const brand = readFileSync(new URL('../src/components/BrandMark.tsx', import.meta.url), 'utf8')
     expect(brand).toContain('/brand/app-icon.png')
     expect(brand).not.toContain('bse-icon')

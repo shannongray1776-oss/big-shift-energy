@@ -1,4 +1,4 @@
-import { assignmentFromNeed, cancelDuplicatePosts, closeUrgentForSlot, makeSyncEvent, stampForDate } from './coverage'
+import { agencyPortalLabel, assignmentFromNeed, cancelDuplicatePosts, closeUrgentForSlot, makeSyncEvent, stampForDate } from './coverage'
 import { isOffDuty } from './staffing'
 import type { Assignment, CoverageTag, DemoState, NeedSlot, ShiftRequest } from './types'
 
@@ -163,7 +163,7 @@ export function applyApprovedRequest(state: DemoState, request: ShiftRequest, ne
   const events = canceled.canceled.map((post) =>
     makeSyncEvent(
       'cancel',
-      `${post.agency} request canceled after internal approval.`,
+      `${agencyPortalLabel(post.agency)} request canceled after internal approval.`,
       post.agency,
       stampForDate(request.date),
     ),
