@@ -447,7 +447,7 @@ export default function LandingPage() {
                 controls
                 playsInline
                 preload="metadata"
-                poster="/video-poster.png?v=c3"
+                poster="/video-poster.png?v=c4"
                 src="/bse-landing-reel.mp4?v=2"
               >
                 Your browser does not support embedded video. Open the live demo to explore the product.

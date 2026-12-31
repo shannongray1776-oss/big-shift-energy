@@ -275,7 +275,7 @@ export function clearEmailAlertStorage(): void {
 }
 
 function logoUrl(origin: string): string {
-  return `${origin}/brand/app-icon.png?v=c3`
+  return `${origin}/brand/app-icon.png?v=c4`
 }
 
 function detailCardHtml(rows: { label: string; value: string }[]): string {

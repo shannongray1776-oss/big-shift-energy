@@ -7,12 +7,12 @@ interface BrandWordmarkProps {
 
 const SRC = {
   horizontal: {
-    light: '/brand/wordmark-horizontal.svg?v=c3',
-    dark: '/brand/wordmark-horizontal-dark.svg?v=c3',
+    light: '/brand/wordmark-horizontal.svg?v=c4',
+    dark: '/brand/wordmark-horizontal-dark.svg?v=c4',
   },
   stacked: {
-    light: '/brand/wordmark-stacked.svg?v=c3',
-    dark: '/brand/wordmark-stacked-dark.svg?v=c3',
+    light: '/brand/wordmark-stacked.svg?v=c4',
+    dark: '/brand/wordmark-stacked-dark.svg?v=c4',
   },
 } as const
 
