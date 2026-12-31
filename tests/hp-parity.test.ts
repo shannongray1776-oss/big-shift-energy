@@ -535,7 +535,7 @@ describe('landing page arc and copy guardrails', () => {
     expect(source).toContain('data-testid="landing-features"')
     expect(source).toContain('data-testid="landing-benefits"')
     expect(source).toContain('landing-reel')
-    expect(source).toContain('src="/bse-landing-reel.mp4?v=2"')
+    expect(source).toContain('src="/bse-landing-reel.mp4?v=3"')
     expect(source).toContain('controls')
     expect(source).toContain('playsInline')
     expect(source).toContain('preload="metadata"')

@@ -35,6 +35,23 @@ export default function LoginPage() {
 
   if (apiReady === false) return <ComingSoon />
 
+  if (apiReady === null) {
+    return (
+      <div className="site-shell join-shell auth-safe">
+        <header className="site-header">
+          <div className="wrap site-header-inner">
+            <span className="brand">
+              <BrandWordmark variant="horizontal" tone="dark" />
+            </span>
+          </div>
+        </header>
+        <main className="wrap join-main">
+          <p>Loading sign-in…</p>
+        </main>
+      </div>
+    )
+  }
+
   return (
     <div className="site-shell join-shell auth-safe">
       <header className="site-header">
