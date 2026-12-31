@@ -1,3 +1,4 @@
+import { printSheetDate } from '../data/sample'
 import BrandMark from './BrandMark'
 import {
   FACILITY_NAME,
@@ -86,8 +87,6 @@ function ZoneShiftColumn({
 export default function ZonesSheet({
   assignments,
   date,
-  dateLabel,
-  weekday,
   census,
   extraHours = [],
   facilityName = FACILITY_NAME,
@@ -95,15 +94,13 @@ export default function ZonesSheet({
 }: {
   assignments: Assignment[]
   date: string
-  dateLabel: string
-  weekday: string
   census: number
   extraHours?: ExtraHoursEntry[]
   facilityName?: string
   notes?: { id: string; body: string; shift?: string; urgent?: boolean }[]
 }) {
   const metrics = dayMetrics(assignments, date, census, extraHours)
-  const year = date.slice(0, 4)
+  const printedDate = printSheetDate(date)
 
   return (
     <div className="print-root zones-sheet">
@@ -114,9 +111,7 @@ export default function ZonesSheet({
           <div>
             <p className="zones-facility">{facilityName}</p>
             <h2>Daily Staffing Sheet</h2>
-            <p>
-              {weekday}, {dateLabel.replace(/^[A-Za-z]+ /, '')}, {year}
-            </p>
+            <p>{printedDate}</p>
           </div>
         </div>
       </header>
@@ -188,9 +183,7 @@ export default function ZonesSheet({
             <div>
               <p className="zones-facility">{facilityName}</p>
               <h2>Hours by Shift and Role</h2>
-              <p>
-                {weekday}, {dateLabel.replace(/^[A-Za-z]+ /, '')}, {year}
-              </p>
+              <p>{printedDate}</p>
             </div>
           </div>
         </header>

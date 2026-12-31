@@ -1245,8 +1245,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
       <header className="hp-header">
         <div className="hp-header-row">
           <div className="hp-brand">
-            <BrandMark size={28} />
-            <strong>BIG SHIFT ENERGY</strong>
+            <BrandMark size={28} wordmark />
             <span className="demo-tag">{isLive ? 'Live' : 'Demo'}</span>
           </div>
           <DateSwitcher dates={dateIds} date={date} today={today} onChange={selectDate} />
@@ -1909,8 +1908,6 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
           <ZonesSheet
             assignments={state.assignments}
             date={date}
-            dateLabel={selectedDate.label}
-            weekday={selectedDate.weekday}
             census={census}
             extraHours={state.extraHours}
             facilityName={facilityName}

@@ -74,6 +74,16 @@ export function describeDate(iso: string): SampleDate {
   return { iso, label, weekday, short }
 }
 
+export function printSheetDate(iso: string): string {
+  const described = describeDate(iso)
+  const monthDay = new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
+  return `${described.weekday}, ${monthDay}, ${iso.slice(0, 4)}`
+}
+
 let assignmentSeq = 0
 let callOffSeq = 0
 

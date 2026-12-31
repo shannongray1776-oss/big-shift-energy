@@ -184,6 +184,17 @@ p {
   object-fit: cover;
 }
 
+.brand-wordmark {
+  color: inherit;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+}
+
 .demo-tag {
   font-size: 11px;
   font-weight: 600;
@@ -3146,13 +3157,18 @@ textarea:focus-visible,
   align-items: center;
   gap: 8px;
   min-width: 0;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
 }
 
+.hp-brand .brand-wordmark,
 .hp-brand strong {
   font-family: var(--font-display);
   font-size: 13px;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
   color: var(--gold-3);
+  white-space: normal;
+  overflow: visible;
 }
 
 .hp-brand .demo-tag {
@@ -3546,8 +3562,9 @@ textarea:focus-visible,
 
 .seg-pills {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
+  overflow: visible;
   padding-bottom: 4px;
 }
 
@@ -3727,10 +3744,15 @@ textarea:focus-visible,
 }
 
 @media (max-width: 768px) {
-  .hp-brand strong,
   .hp-view-switch,
   .hp-icon-btn {
     display: none;
+  }
+
+  .hp-brand .brand-wordmark {
+    font-size: 12px;
+    line-height: 1.2;
+    max-width: 9.5rem;
   }
 
   .hp-alerts-btn {
@@ -3845,8 +3867,9 @@ textarea:focus-visible,
 
 .chat-filter-chips {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
+  overflow: visible;
   padding: 10px 12px;
   border-bottom: 1px solid var(--line);
   background: white;

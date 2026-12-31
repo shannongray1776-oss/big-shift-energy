@@ -6,6 +6,7 @@ import { liveChatThreads } from '../src/lib/chat'
 import { passwordResetEmail, brandIconUrl } from '../server/src/mail'
 import { evaluateFacilityDay, evaluateFacilityPpd } from '../src/lib/facilityRules'
 import { workbookFromRows } from '../src/lib/xlsxWrite'
+import { printSheetDate } from '../src/data/sample'
 import { readFileSync } from 'node:fs'
 
 describe('HP parity helpers', () => {
@@ -52,7 +53,11 @@ describe('HP parity helpers', () => {
     const sheet = readFileSync(new URL('../src/components/ZonesSheet.tsx', import.meta.url), 'utf8')
     expect(sheet).toContain('print-page-hours')
     expect(sheet).toContain('facilityName')
-    expect(sheet).not.toMatch(/, 2026/)
+    expect(sheet).toContain('printSheetDate')
+    expect(sheet).not.toMatch(/dateLabel\.replace/)
+    expect(demo).toContain('wordmark')
+    expect(demo).not.toContain('BIG SHIFT ENERGY')
+    expect(printSheetDate('2026-12-31')).toBe('Thursday, Dec 31, 2026')
   })
 
   it('strips NEED rows when the census shift ratio is already met', () => {
