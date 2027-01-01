@@ -2,7 +2,13 @@ import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import BrandWordmark from '../components/BrandWordmark'
 import ComingSoon from '../components/ComingSoon'
-import { ApiError, apiAvailable, apiFetch, type SessionPayload } from '../lib/api'
+import {
+  demoViewForAppView,
+  readStoredView,
+  storeView,
+  type AppView,
+} from '../lib/accessViews'
+import { ApiError, apiAvailable, apiFetch, setApiView, type SessionPayload } from '../lib/api'
 import type { Announcement } from '../lib/announcements'
 import type { StoredJoinCodes } from '../lib/joinCodes'
 import type { ChatMessage, DemoState, DemoView } from '../lib/types'
@@ -25,11 +31,8 @@ interface SnapshotPayload {
   workspace?: Record<string, unknown>
 }
 
-function viewForRole(role: SessionPayload['facilities'][number]['role']): DemoView {
-  if (role === 'owner_admin') return 'admin'
-  if (role === 'scheduler') return 'supervisor'
-  if (role === 'agency') return 'agency'
-  return 'inhouse'
+function viewForRole(role: SessionPayload['facilities'][number]['role'], facilityId: string): DemoView {
+  return demoViewForAppView(readStoredView(facilityId, role))
 }
 
 export default function AppPage() {
@@ -41,8 +44,9 @@ export default function AppPage() {
   const [syncNonce, setSyncNonce] = useState(0)
   const [apiReady, setApiReady] = useState<boolean | null>(null)
   const [billingRequired, setBillingRequired] = useState(false)
+  const [appView, setAppViewState] = useState<AppView>('staff')
 
-  async function load(facilityId?: string | null) {
+  async function load(facilityId?: string | null, viewOverride?: AppView) {
     const me = await apiFetch<SessionPayload>('/api/auth/me')
     const current = facilityId || me.currentFacilityId || me.facilities[0]?.id || null
     setSession({ ...me, currentFacilityId: current })
@@ -50,6 +54,10 @@ export default function AppPage() {
       setSnapshot(null)
       return
     }
+    const membership = me.facilities.find((item) => item.id === current) ?? me.facilities[0]
+    const nextView = viewOverride ?? readStoredView(current, membership?.role)
+    setApiView(nextView)
+    setAppViewState(nextView)
     try {
       const next = await apiFetch<SnapshotPayload>('/api/snapshot', {}, current)
       setBillingRequired(false)
@@ -90,7 +98,7 @@ export default function AppPage() {
         .catch(() => setOffline(true))
     }, 10000)
     return () => window.clearInterval(timer)
-  }, [session?.currentFacilityId])
+  }, [session?.currentFacilityId, appView])
 
   if (!ready || apiReady === null) {
     return (
@@ -144,7 +152,7 @@ export default function AppPage() {
         </div>
       ) : null}
     <DemoPage
-      key={`${membership.id}-${syncNonce}`}
+      key={`${membership.id}-${appView}-${syncNonce}`}
       mode="live"
       live={{
         facilityId: membership.id,
@@ -154,7 +162,10 @@ export default function AppPage() {
         customMinimums: snapshot.facility.customMinimums,
         userName: session.user.name,
         staffRole: membership.staff_role === 'RN' || membership.staff_role === 'LPN' || membership.staff_role === 'CNA' ? membership.staff_role : undefined,
-        view: viewForRole(membership.role),
+        view: viewForRole(membership.role, membership.id),
+        membershipRole: membership.role,
+        views: membership.views ?? [],
+        appView,
         facilities: session.facilities.map((item) => ({ id: item.id, name: item.name })),
         initialState: snapshot.state,
         initialAnnouncements: snapshot.announcements,
@@ -169,6 +180,12 @@ export default function AppPage() {
             setError(err instanceof Error ? err.message : 'Could not switch buildings.')
           }
         },
+        onSwitchView: async (next) => {
+          storeView(membership.id, next)
+          setApiView(next)
+          setAppViewState(next)
+          await load(membership.id, next)
+        },
         onSignOut: async () => {
           await apiFetch('/api/auth/logout', { method: 'POST' })
           window.location.assign('/login')
@@ -177,6 +194,7 @@ export default function AppPage() {
           await load(membership.id)
         },
         persist: async (payload) => {
+          setApiView(appView)
           await apiFetch('/api/snapshot', { method: 'PUT', body: JSON.stringify(payload) }, membership.id)
         },
       }}

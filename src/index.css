@@ -4851,3 +4851,102 @@ textarea:focus-visible,
   background: var(--rose-soft);
   color: var(--rose);
 }
+
+.view-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.hp-user-chip {
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.supervisor-dash {
+  background: var(--navy);
+  color: #f7f8fa;
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.supervisor-dash h2,
+.supervisor-dash .muted,
+.supervisor-dash .dash-section-kicker {
+  color: inherit;
+}
+
+.supervisor-dash-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.supervisor-dash-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid rgba(244, 185, 66, 0.28);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #f7f8fa;
+}
+
+.dash-alert.ok {
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.date-context {
+  margin: 8px 0 12px;
+}
+
+.board-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+
+.roster-search,
+.roster-form label,
+.calloff-log-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.month-day.covered {
+  background: var(--green-bg);
+}
+
+.month-day.ppd-short {
+  background: var(--rose-soft);
+}
+
+.month-ratio-flag {
+  display: block;
+  font-size: 10px;
+}
+
+.change-review-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.danger-action {
+  color: var(--rose);
+}
+
+.outage-watch.is-alert {
+  border-color: var(--rose);
+}

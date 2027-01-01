@@ -11,6 +11,14 @@ import { createLiveStripeGateway } from './stripeClient.js'
 import { brandedEmailHtml, manualStaffEmail, passwordResetEmail, sendAppEmail } from './mail.js'
 import { renderSignedPtoPdf } from './ptoApprovalPdf.js'
 import { publicPushConfig, sendPush } from './push.js'
+import {
+  canManageSchedule,
+  effectiveView,
+  isAdminAccess,
+  isStaffAccess,
+  publicAccess,
+  type AppView,
+} from './accessViews.js'
 import { loadFacility, loadSnapshot, saveSnapshot, type MembershipRole } from './snapshot.js'
 
 const COOKIE = 'bse_session'
@@ -23,6 +31,7 @@ type AuthedRequest = Request & {
   sessionId?: string
   facilityId?: string
   membershipRole?: MembershipRole
+  appView?: AppView
 }
 
 function cookieOptions() {
@@ -116,6 +125,31 @@ async function requireFacility(req: AuthedRequest, res: Response, next: NextFunc
   }
   req.facilityId = requested
   req.membershipRole = membership.role
+  req.appView = effectiveView(membership.role, req)
+  next()
+}
+
+function requireNotStaffView(req: AuthedRequest, res: Response, next: NextFunction) {
+  if (isStaffAccess(req.membershipRole, req.appView)) {
+    res.status(403).json({ error: 'Staff View cannot open supervisor or admin tools.' })
+    return
+  }
+  next()
+}
+
+function requireAdminView(req: AuthedRequest, res: Response, next: NextFunction) {
+  if (!isAdminAccess(req.membershipRole, req.appView)) {
+    res.status(403).json({ error: 'Admin View is required for that action.' })
+    return
+  }
+  next()
+}
+
+function requireScheduleManager(req: AuthedRequest, res: Response, next: NextFunction) {
+  if (!canManageSchedule(req.membershipRole, req.appView)) {
+    res.status(403).json({ error: 'You do not have access to that action.' })
+    return
+  }
   next()
 }
 
@@ -149,7 +183,7 @@ async function membershipsFor(userId: string) {
        ORDER BY f.name`,
       [userId],
     )
-    return result.rows
+    return result.rows.map((row) => ({ ...row, ...publicAccess(row.role as MembershipRole) }))
   })
 }
 
@@ -703,7 +737,7 @@ export function createApp() {
     requireFacility,
     asyncHandler(async (req, res) => {
       const snapshot = await withTenant(req.facilityId!, req.userId!, (client) =>
-        loadSnapshot(client, req.facilityId!, req.membershipRole!),
+        loadSnapshot(client, req.facilityId!, req.membershipRole!, req.appView),
       )
       res.json(snapshot?.facility)
     }),
@@ -759,7 +793,7 @@ export function createApp() {
     requireFacility,
     asyncHandler(async (req, res) => {
       const snapshot = await withTenant(req.facilityId!, req.userId!, (client) =>
-        loadSnapshot(client, req.facilityId!, req.membershipRole!),
+        loadSnapshot(client, req.facilityId!, req.membershipRole!, req.appView),
       )
       res.json(snapshot)
     }),
@@ -770,12 +804,12 @@ export function createApp() {
     requireAuth,
     requireFacility,
     asyncHandler(async (req, res) => {
-      if (req.membershipRole === 'staff' || req.membershipRole === 'agency') {
+      if (isStaffAccess(req.membershipRole, req.appView)) {
         const allowed = {
           chat: req.body?.chat,
           workspace: req.body?.workspace,
           state: {
-            ptoRequests: req.membershipRole === 'agency' ? undefined : req.body?.state?.ptoRequests,
+            ptoRequests: req.membershipRole === 'agency' || req.appView === 'agency' ? undefined : req.body?.state?.ptoRequests,
             shiftRequests: req.body?.state?.shiftRequests,
           },
         }
@@ -783,12 +817,37 @@ export function createApp() {
           saveSnapshot(client, req.facilityId!, req.membershipRole!, allowed),
         )
       } else {
+        const incoming = { ...(req.body ?? {}) } as {
+          state?: Record<string, unknown>
+          announcements?: unknown[]
+          chat?: unknown[]
+          inviteCodes?: { staff?: string; agency?: string; admin?: string }
+          emailLog?: unknown[]
+          workspace?: Record<string, unknown>
+        }
+        if (!isAdminAccess(req.membershipRole, req.appView)) {
+          if (incoming.state) {
+            incoming.state = { ...incoming.state, callOffs: undefined }
+          }
+          incoming.inviteCodes = undefined
+          incoming.emailLog = undefined
+          const current = await withTenant(req.facilityId!, req.userId!, (client) =>
+            loadSnapshot(client, req.facilityId!, 'owner_admin', 'admin'),
+          )
+          incoming.workspace = {
+            ...(current?.workspace ?? {}),
+            ...(incoming.workspace ?? {}),
+            history: (current?.workspace as { history?: unknown } | undefined)?.history,
+            adminNotifications: (current?.workspace as { adminNotifications?: unknown } | undefined)?.adminNotifications,
+            previousAssignments: (current?.workspace as { previousAssignments?: unknown } | undefined)?.previousAssignments,
+          }
+        }
         await withTenant(req.facilityId!, req.userId!, (client) =>
-          saveSnapshot(client, req.facilityId!, req.membershipRole!, req.body ?? {}),
+          saveSnapshot(client, req.facilityId!, req.membershipRole!, incoming),
         )
       }
       const snapshot = await withTenant(req.facilityId!, req.userId!, (client) =>
-        loadSnapshot(client, req.facilityId!, req.membershipRole!),
+        loadSnapshot(client, req.facilityId!, req.membershipRole!, req.appView),
       )
       res.json(snapshot)
     }),
@@ -832,7 +891,7 @@ export function createApp() {
     '/api/invite-codes',
     requireAuth,
     requireFacility,
-    requireRole('owner_admin', 'scheduler'),
+    requireAdminView,
     tenantGet(`SELECT audience, code FROM invite_codes WHERE facility_id = $1`),
   )
   app.get(
@@ -840,6 +899,7 @@ export function createApp() {
     requireAuth,
     requireFacility,
     requireRole('owner_admin', 'scheduler'),
+    requireNotStaffView,
     tenantGet(`SELECT id, kind, payload, created_at FROM email_alert_log WHERE facility_id = $1 ORDER BY created_at DESC`),
   )
 
@@ -864,7 +924,7 @@ export function createApp() {
     '/api/staff',
     requireAuth,
     requireFacility,
-    requireRole('owner_admin', 'scheduler'),
+    requireScheduleManager,
     asyncHandler(async (req, res) => {
       const row = await withTenant(req.facilityId!, req.userId!, async (client) => {
         const result = await client.query(
@@ -881,7 +941,7 @@ export function createApp() {
     '/api/assignments',
     requireAuth,
     requireFacility,
-    requireRole('owner_admin', 'scheduler'),
+    requireScheduleManager,
     asyncHandler(async (req, res) => {
       const id = String(req.body?.id || `asg-${Date.now()}`)
       const row = await withTenant(req.facilityId!, req.userId!, async (client) => {
@@ -910,7 +970,7 @@ export function createApp() {
     '/api/census',
     requireAuth,
     requireFacility,
-    requireRole('owner_admin', 'scheduler'),
+    requireScheduleManager,
     asyncHandler(async (req, res) => {
       if (req.body?.residentName || req.body?.resident || req.body?.residents) {
         res.status(400).json({ error: 'Census is counts only. Resident records are not stored.' })
@@ -954,7 +1014,7 @@ export function createApp() {
     '/api/announcements',
     requireAuth,
     requireFacility,
-    requireRole('owner_admin', 'scheduler'),
+    requireScheduleManager,
     asyncHandler(async (req, res) => {
       const id = String(req.body?.id || `ann-${Date.now()}`)
       const row = await withTenant(req.facilityId!, req.userId!, async (client) => {
@@ -1005,7 +1065,7 @@ export function createApp() {
     '/api/email-alerts',
     requireAuth,
     requireFacility,
-    requireRole('owner_admin', 'scheduler'),
+    requireScheduleManager,
     asyncHandler(async (req, res) => {
       await withTenant(req.facilityId!, req.userId!, (client) =>
         client.query(`INSERT INTO email_alert_log (facility_id, kind, payload) VALUES ($1,$2,$3)`, [
@@ -1112,7 +1172,7 @@ export function createApp() {
     requireFacility,
     asyncHandler(async (req, res) => {
       const snapshot = await withTenant(req.facilityId!, req.userId!, (client) =>
-        loadSnapshot(client, req.facilityId!, req.membershipRole!),
+        loadSnapshot(client, req.facilityId!, req.membershipRole!, req.appView),
       )
       res.json({ workspace: snapshot?.workspace ?? {}, facility: snapshot?.facility })
     }),
@@ -1123,10 +1183,76 @@ export function createApp() {
     requireAuth,
     requireFacility,
     asyncHandler(async (req, res) => {
+      const incoming = (req.body?.workspace ?? req.body ?? {}) as Record<string, unknown>
+      let workspace = incoming
+      if (!isAdminAccess(req.membershipRole, req.appView)) {
+        const current = await withTenant(req.facilityId!, req.userId!, (client) =>
+          loadSnapshot(client, req.facilityId!, 'owner_admin', 'admin'),
+        )
+        workspace = {
+          ...(current?.workspace ?? {}),
+          ...incoming,
+          history: (current?.workspace as { history?: unknown } | undefined)?.history,
+          adminNotifications: (current?.workspace as { adminNotifications?: unknown } | undefined)?.adminNotifications,
+          previousAssignments: (current?.workspace as { previousAssignments?: unknown } | undefined)?.previousAssignments,
+        }
+      }
       await withTenant(req.facilityId!, req.userId!, (client) =>
-        saveSnapshot(client, req.facilityId!, req.membershipRole!, { workspace: req.body?.workspace ?? req.body ?? {} }),
+        saveSnapshot(client, req.facilityId!, req.membershipRole!, { workspace }),
       )
       res.json({ ok: true })
+    }),
+  )
+
+  app.get(
+    '/api/members',
+    requireAuth,
+    requireFacility,
+    requireAdminView,
+    asyncHandler(async (req, res) => {
+      const rows = await withTenant(req.facilityId!, req.userId!, async (client) => {
+        const result = await client.query(
+          `SELECT m.user_id, m.role, m.staff_role, u.name, u.email
+           FROM facility_memberships m
+           JOIN users u ON u.id = m.user_id
+           WHERE m.facility_id = $1
+           ORDER BY u.name`,
+          [req.facilityId],
+        )
+        return result.rows.map((row) => ({ ...row, ...publicAccess(row.role as MembershipRole) }))
+      })
+      res.json({ rows })
+    }),
+  )
+
+  app.patch(
+    '/api/members/:userId',
+    requireAuth,
+    requireFacility,
+    requireAdminView,
+    asyncHandler(async (req, res) => {
+      const userId = String(req.params.userId || '')
+      const role = String(req.body?.role || '')
+      if (!['scheduler', 'staff', 'agency'].includes(role)) {
+        res.status(400).json({ error: 'Choose RN Supervisor, staff, or agency access.' })
+        return
+      }
+      if (userId === req.userId) {
+        res.status(400).json({ error: 'You cannot change your own building access here.' })
+        return
+      }
+      const updated = await withTenant(req.facilityId!, req.userId!, async (client) => {
+        const result = await client.query(
+          `UPDATE facility_memberships SET role = $3 WHERE facility_id = $1 AND user_id = $2 AND role <> 'owner_admin' RETURNING user_id, role`,
+          [req.facilityId, userId, role],
+        )
+        return result.rows[0]
+      })
+      if (!updated) {
+        res.status(404).json({ error: 'Account not found.' })
+        return
+      }
+      res.json({ member: { ...updated, ...publicAccess(updated.role as MembershipRole) } })
     }),
   )
 
@@ -1134,10 +1260,10 @@ export function createApp() {
     '/api/call-offs',
     requireAuth,
     requireFacility,
-    requireRole('owner_admin'),
+    requireAdminView,
     asyncHandler(async (req, res) => {
       const snapshot = await withTenant(req.facilityId!, req.userId!, (client) =>
-        loadSnapshot(client, req.facilityId!, req.membershipRole!),
+        loadSnapshot(client, req.facilityId!, req.membershipRole!, req.appView),
       )
       res.json({ rows: snapshot?.state.callOffs ?? [] })
     }),
@@ -1149,7 +1275,7 @@ export function createApp() {
     requireFacility,
     asyncHandler(async (req, res) => {
       const snapshot = await withTenant(req.facilityId!, req.userId!, (client) =>
-        loadSnapshot(client, req.facilityId!, req.membershipRole!),
+        loadSnapshot(client, req.facilityId!, req.membershipRole!, req.appView),
       )
       const request = {
         id: String(req.body?.id || `pickup-${Date.now()}`),
@@ -1176,7 +1302,7 @@ export function createApp() {
     '/api/email/all-staff',
     requireAuth,
     requireFacility,
-    requireRole('owner_admin', 'scheduler'),
+    requireScheduleManager,
     asyncHandler(async (req, res) => {
       const enabled = process.env.MANUAL_EMAILS_ENABLED === '1'
       const paused = process.env.EMAIL_ALERTS_PAUSED !== '0'
@@ -1222,7 +1348,7 @@ export function createApp() {
     '/api/pto/email-signed',
     requireAuth,
     requireFacility,
-    requireRole('owner_admin', 'scheduler'),
+    requireAdminView,
     asyncHandler(async (req, res) => {
       const enabled = process.env.MANUAL_EMAILS_ENABLED === '1'
       const email = String(req.body?.email || '')
@@ -1274,7 +1400,7 @@ export function createApp() {
     '/api/email/pickup-confirm',
     requireAuth,
     requireFacility,
-    requireRole('owner_admin', 'scheduler'),
+    requireScheduleManager,
     asyncHandler(async (req, res) => {
       const enabled = process.env.MANUAL_EMAILS_ENABLED === '1'
       let sent = 0
@@ -1366,7 +1492,7 @@ export function createApp() {
     requireFacility,
     asyncHandler(async (req, res) => {
       const snapshot = await withTenant(req.facilityId!, req.userId!, (client) =>
-        loadSnapshot(client, req.facilityId!, req.membershipRole!),
+        loadSnapshot(client, req.facilityId!, req.membershipRole!, req.appView),
       )
       res.json({ revision: JSON.stringify(snapshot?.state.assignments?.length ?? 0), snapshot })
     }),

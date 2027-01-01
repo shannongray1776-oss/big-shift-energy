@@ -34,7 +34,12 @@ export async function loadFacility(client: DbClient, facilityId: string): Promis
   return (result.rows[0] as FacilityRecord | undefined) ?? null
 }
 
-export async function loadSnapshot(client: DbClient, facilityId: string, role: MembershipRole) {
+export async function loadSnapshot(
+  client: DbClient,
+  facilityId: string,
+  role: MembershipRole,
+  view: 'staff' | 'supervisor' | 'admin' | 'agency' = role === 'owner_admin' ? 'admin' : role === 'scheduler' ? 'supervisor' : role === 'agency' ? 'agency' : 'staff',
+) {
   const facility = await loadFacility(client, facilityId)
   if (!facility) return null
 
@@ -86,11 +91,14 @@ export async function loadSnapshot(client: DbClient, facilityId: string, role: M
     buffersByShift[row.shift as '1' | '2' | '3'] = row.payload
   }
 
-  const hidePto = role === 'agency'
+  const hidePto = role === 'agency' || view === 'agency'
+  const adminView = role === 'owner_admin' && view === 'admin'
   const inviteCodes = { staff: '', agency: '', admin: '' }
-  for (const row of invites.rows) {
-    if (row.audience === 'staff' || row.audience === 'agency' || row.audience === 'admin') {
-      inviteCodes[row.audience as 'staff' | 'agency' | 'admin'] = row.code
+  if (adminView) {
+    for (const row of invites.rows) {
+      if (row.audience === 'staff' || row.audience === 'agency' || row.audience === 'admin') {
+        inviteCodes[row.audience as 'staff' | 'agency' | 'admin'] = row.code
+      }
     }
   }
 
@@ -126,7 +134,7 @@ export async function loadSnapshot(client: DbClient, facilityId: string, role: M
         agencyName: row.agency_name ?? undefined,
         customTag: row.custom_tag ?? undefined,
       })),
-      callOffs: callOffs.rows.map((row) => ({
+      callOffs: adminView ? callOffs.rows.map((row) => ({
         id: row.id,
         name: row.name,
         role: row.role,
@@ -139,7 +147,7 @@ export async function loadSnapshot(client: DbClient, facilityId: string, role: M
         hrNote: row.hr_note ?? undefined,
         agencyName: row.agency_name ?? undefined,
         hours: row.hours == null ? undefined : Number(row.hours),
-      })),
+      })) : [],
       censusByDate,
       extraHours: extraHours.rows.map((row) => ({
         id: row.id,
@@ -193,9 +201,15 @@ export async function loadSnapshot(client: DbClient, facilityId: string, role: M
       attachment: row.attachment ?? undefined,
     })),
     inviteCodes,
-    emailLog: emailLog.rows.map((row) => row.payload),
-    workspace: workspace.rows[0]?.payload ?? {},
+    emailLog: adminView ? emailLog.rows.map((row) => row.payload) : [],
+    workspace: filterWorkspace(workspace.rows[0]?.payload ?? {}, adminView),
   }
+}
+
+function filterWorkspace(payload: Record<string, unknown>, adminView: boolean) {
+  if (adminView) return payload
+  const { history: _history, adminNotifications: _adminNotifications, previousAssignments: _previous, ...rest } = payload
+  return rest
 }
 
 function assertNoResidentFields(value: unknown, path = 'body'): void {

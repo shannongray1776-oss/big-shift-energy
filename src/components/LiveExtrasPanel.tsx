@@ -11,11 +11,6 @@ export function LiveExtrasPanel({
   date,
   census,
   onDeleteMonth,
-  history,
-  notifications,
-  onUndo,
-  onUndoChange,
-  onReviewNotification,
 }: {
   facilityId: string
   month: string
@@ -23,26 +18,71 @@ export function LiveExtrasPanel({
   date: string
   census: number
   onDeleteMonth: () => void
-  history: { id: string; summary: string; undone?: boolean }[]
-  notifications: { id: string; summary: string; reviewed?: boolean }[]
-  onUndo: () => void
-  onUndoChange: (id: string) => void
-  onReviewNotification: (id: string) => void
 }) {
-  const [staff, setStaff] = useState<{ id: string; name: string; role: string; disabled?: boolean; email?: string }[]>([])
+  const [staff, setStaff] = useState<{ id: string; name: string; role: string; disabled?: boolean; email?: string; user_id?: string | null; kind?: string }[]>([])
+  const [members, setMembers] = useState<{ user_id: string; name: string; role: string; views?: string[] }[]>([])
   const [notice, setNotice] = useState('')
+  const [query, setQuery] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [draft, setDraft] = useState({ name: '', role: 'CNA', kind: 'regular' })
 
   useEffect(() => {
     if (!facilityId) return
-    apiFetch<{ rows: { id: string; name: string; role: string; disabled?: boolean; email?: string }[] }>('/api/staff', {}, facilityId)
+    apiFetch<{ rows: { id: string; name: string; role: string; disabled?: boolean; email?: string; user_id?: string | null; kind?: string }[] }>('/api/staff', {}, facilityId)
       .then((data) => setStaff(data.rows ?? []))
       .catch(() => setStaff([]))
+    apiFetch<{ rows: { user_id: string; name: string; role: string; views?: string[] }[] }>('/api/members', {}, facilityId)
+      .then((data) => setMembers(data.rows ?? []))
+      .catch(() => setMembers([]))
   }, [facilityId])
+
+  const visibleStaff = staff.filter((person) => `${person.name} ${person.role} ${person.kind ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()))
 
   return (
     <section className="panel page-panel" data-testid="live-extras">
       <p className="dash-section-kicker">Building tools</p>
-      <h2>Staff directory, export, and history</h2>
+      <h2>Staff Roster</h2>
+      <div className="roster-toolbar">
+        <button className="btn btn-primary btn-small" type="button" data-testid="add-staff-toggle" onClick={() => setAdding((value) => !value)}>
+          {adding ? 'Close Add Staff' : 'Add Staff'}
+        </button>
+      </div>
+      {adding ? (
+        <form
+          className="roster-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!draft.name.trim()) return
+            void apiFetch('/api/staff', { method: 'POST', body: JSON.stringify(draft) }, facilityId)
+              .then(() => apiFetch<{ rows: typeof staff }>('/api/staff', {}, facilityId))
+              .then((data) => {
+                setStaff(data.rows ?? [])
+                setDraft({ name: '', role: 'CNA', kind: 'regular' })
+                setAdding(false)
+              })
+              .catch((err: Error) => setNotice(err.message))
+          }}
+        >
+          <label>Staff name<input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></label>
+          <label>Professional designation
+            <select value={draft.role} onChange={(event) => setDraft({ ...draft, role: event.target.value })}>
+              <option value="RN">RN</option>
+              <option value="LPN">LPN</option>
+              <option value="CNA">CNA</option>
+            </select>
+          </label>
+          <label>Employment classification
+            <select value={draft.kind} onChange={(event) => setDraft({ ...draft, kind: event.target.value })}>
+              <option value="regular">In-house</option>
+              <option value="agency">Agency</option>
+            </select>
+          </label>
+          <button className="btn btn-primary btn-small" type="submit">Save staff</button>
+        </form>
+      ) : null}
+      <label className="roster-search">Search roster
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search name or role" />
+      </label>
       <div className="form-actions">
         <button
           type="button"
@@ -57,9 +97,6 @@ export function LiveExtrasPanel({
         </button>
         <button type="button" className="btn btn-ghost btn-small" onClick={onDeleteMonth}>
           Delete {month}
-        </button>
-        <button type="button" className="btn btn-ghost btn-small" onClick={onUndo}>
-          Undo last change
         </button>
         <button
           type="button"
@@ -95,9 +132,9 @@ export function LiveExtrasPanel({
       </div>
       {notice ? <p className="muted">{notice}</p> : null}
       <ul>
-        {staff.map((person) => (
+        {visibleStaff.map((person) => (
           <li key={person.id}>
-            {person.name} · {person.role} · {person.disabled ? 'Disabled' : 'Active'}
+            {person.name} · {person.role} · {person.kind === 'agency' ? 'Agency' : 'In-house'} · {person.user_id ? 'Registered' : 'Unregistered'} · {person.disabled ? 'Disabled' : 'Active'}
             <button
               type="button"
               className="btn btn-ghost btn-small"
@@ -112,14 +149,85 @@ export function LiveExtrasPanel({
           </li>
         ))}
       </ul>
+      <h3>Account access</h3>
+      <ul data-testid="account-access-list">
+        {members.map((member) => (
+          <li key={member.user_id}>
+            {member.name} · {member.role === 'scheduler' ? 'RN Supervisor' : member.role === 'owner_admin' ? 'Administrator' : member.role === 'agency' ? 'Agency' : 'Staff'}
+            {' · '}
+            Views: {(member.views ?? []).map((item) => (item === 'staff' ? 'Staff View' : item === 'admin' ? 'Admin View' : item === 'supervisor' ? 'RN Supervisor View' : 'Agency View')).join(', ')}
+            {member.role !== 'owner_admin' ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                onClick={() => {
+                  const nextRole = member.role === 'scheduler' ? 'staff' : 'scheduler'
+                  void apiFetch(`/api/members/${member.user_id}`, { method: 'PATCH', body: JSON.stringify({ role: nextRole }) }, facilityId)
+                    .then(() => apiFetch<{ rows: typeof members }>('/api/members', {}, facilityId))
+                    .then((data) => setMembers(data.rows ?? []))
+                    .catch((err: Error) => setNotice(err.message))
+                }}
+              >
+                {member.role === 'scheduler' ? 'Remove supervisor access' : 'Grant RN Supervisor access'}
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+export function ChangeReviewPanel({
+  history,
+  notifications,
+  onUndoChange,
+  onReviewNotification,
+  onReviewAll,
+}: {
+  history: { id: string; summary: string; undone?: boolean }[]
+  notifications: { id: string; summary: string; reviewed?: boolean }[]
+  onUndoChange: (id: string) => void
+  onReviewNotification: (id: string) => void
+  onReviewAll: () => void
+}) {
+  return (
+    <section className="panel page-panel" data-testid="change-review">
+      <p className="dash-section-kicker">Admin tool</p>
+      <h2>Change Review</h2>
+      <p className="page-panel-copy">Review schedule changes separately from undoing them. Undo restores the previous assignment list.</p>
+      <button className="btn btn-primary btn-small" type="button" onClick={onReviewAll}>
+        Mark All Reviewed
+      </button>
+      {notifications.length ? (
+        <ul data-testid="admin-notifications">
+          {notifications.map((item) => (
+            <li key={item.id} className="change-review-row">
+              <span>{item.summary}</span>
+              {!item.reviewed ? (
+                <button type="button" className="btn btn-primary btn-small" onClick={() => onReviewNotification(item.id)}>
+                  Mark Reviewed
+                </button>
+              ) : (
+                <span>Reviewed</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">No unreviewed schedule changes.</p>
+      )}
+      <h3>Change history</h3>
       {history.length ? (
         <ul>
-          {history.slice(0, 8).map((item) => (
-            <li key={item.id}>
-              {item.summary}
-              {item.undone ? ' · undone' : null}
+          {history.map((item) => (
+            <li key={item.id} className="change-review-row">
+              <span>
+                {item.summary}
+                {item.undone ? ' · undone' : ''}
+              </span>
               {!item.undone ? (
-                <button type="button" className="btn btn-ghost btn-small" onClick={() => onUndoChange(item.id)}>
+                <button type="button" className="btn btn-ghost btn-small danger-action" onClick={() => onUndoChange(item.id)}>
                   Undo
                 </button>
               ) : null}
@@ -128,25 +236,6 @@ export function LiveExtrasPanel({
         </ul>
       ) : (
         <p className="muted">No change history yet.</p>
-      )}
-      <h3>Admin notifications</h3>
-      {notifications.length ? (
-        <ul data-testid="admin-notifications">
-          {notifications.slice(0, 8).map((item) => (
-            <li key={item.id}>
-              {item.summary}
-              {!item.reviewed ? (
-                <button type="button" className="btn btn-ghost btn-small" onClick={() => onReviewNotification(item.id)}>
-                  Mark reviewed
-                </button>
-              ) : (
-                ' · reviewed'
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="muted">No admin notifications yet.</p>
       )}
     </section>
   )

@@ -38,7 +38,7 @@ export default function PtoPanel({
   onDecline: (request: PtoRequest, decisionNote?: string) => void
   onCancel?: (request: PtoRequest) => void
   coveragePreview?: (request: PtoRequest) => string
-  onPrint: (request: PtoRequest) => void
+  onPrint?: (request: PtoRequest) => void
   onSign?: (request: PtoRequest, png: string) => void
   onAcknowledge?: (request: PtoRequest, png: string) => void
   onEmail?: (request: PtoRequest) => void
@@ -148,6 +148,7 @@ export default function PtoPanel({
                 <PtoCardBody request={request} />
                 {request.status === 'approved' ? (
                   <div className="pto-card-actions">
+                    {onPrint ? (
                     <button
                       className="btn btn-navy btn-small"
                       type="button"
@@ -156,6 +157,7 @@ export default function PtoPanel({
                     >
                       Print / PDF Approval Form
                     </button>
+                    ) : null}
                     {canReview && !(request.adminSignature && !request.adminSignatureVoid) ? (
                       <button className="btn btn-navy btn-small" type="button" data-testid="pto-sign" onClick={() => {
                         if (savedSignature) onSign?.(request, savedSignature)
