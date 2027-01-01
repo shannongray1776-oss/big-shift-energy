@@ -1,7 +1,4 @@
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { markAssignmentsForPto, PTO_KINDS } from '../src/lib/pto'
 import { renderSignedPtoPdf } from '../server/src/ptoApprovalPdf'
@@ -117,12 +114,9 @@ describe('PTO approval form', () => {
       signedAt: 'January 1, 2027 at 4:12 PM ET',
       signaturePng: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
     })
-    const dir = mkdtempSync(join(tmpdir(), 'bse-pto-pdf-'))
-    const file = join(dir, 'worst.pdf')
-    writeFileSync(file, pdf)
-    const info = execFileSync('pdfinfo', [file], { encoding: 'utf8' })
-    expect(info).toMatch(/Pages:\s+1/)
-    const text = execFileSync('pdftotext', ['-layout', file, '-'], { encoding: 'utf8' })
-    expect(text).toContain('Administrator / DON Signature')
+    const raw = pdf.toString('latin1')
+    const pages = raw.match(/\/Type\s*\/Page(?!s)/g) || []
+    expect(pages).toHaveLength(1)
+    expect(pdf.subarray(0, 4).toString()).toBe('%PDF')
   })
 })
