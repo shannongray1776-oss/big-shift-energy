@@ -2924,7 +2924,13 @@ textarea:focus-visible,
   margin-top: 16px;
 }
 
-.pto-sign-line { border-bottom: 1px solid #07294A; height: 28px; }
+.pto-sign-line { border-bottom: 1px solid #07294A; min-height: 42px; display: flex; align-items: flex-end; }
+.pto-sign-line img { height: 40px; width: auto; max-width: 100%; }
+.pto-sign-grid > div { min-width: 0; }
+.pto-sign-meta { margin-top: 2px; font-size: 10px; color: #52647A; }
+.signature-pad canvas { width: 100%; height: 140px; border: 1px solid #07294A; background: white; touch-action: none; display: block; }
+.signature-pad-actions { display: flex; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+.signature-preview { display: block; max-width: 240px; height: 56px; object-fit: contain; margin-top: 8px; }
 .pto-sign-label { margin-top: 4px; font-size: 11px; font-weight: 700; }
 
 .pto-form-footer {

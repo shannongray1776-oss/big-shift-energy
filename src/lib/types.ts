@@ -173,6 +173,20 @@ export interface PtoRequest {
   zone: Zone
   note: string
   decisionNote?: string
+  staffEmail?: string
+  approvedBy?: string
+  approvedByTitle?: string
+  approvedAt?: string
+  adminSignature?: string
+  adminSignerName?: string
+  adminSignerTitle?: string
+  adminSignedAt?: string
+  adminSignatureVoid?: boolean
+  adminSignatureVoidReason?: string
+  employeeSignature?: string
+  employeeSignedAt?: string
+  signedEmailSentAt?: string
+  signedEmailRecipient?: string
 }
 
 export interface ShiftRequest {

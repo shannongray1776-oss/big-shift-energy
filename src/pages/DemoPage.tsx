@@ -668,11 +668,88 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     showToast(`${request.staffName} ${request.kind} approved. Board, PA ratios, open shifts, and live PPD updated.`)
   }
 
+  function signPto(request: PtoRequest, png: string) {
+    const signer = live?.userName || 'Administrator'
+    const title = /^shannon gray$/i.test(signer) ? 'Assistant Director of Nursing' : (view === 'supervisor' ? 'RN Supervisor' : 'Administrator')
+    setState((current) => ({
+      ...current,
+      ptoRequests: current.ptoRequests.map((item) => item.id === request.id ? {
+        ...item,
+        adminSignature: png,
+        adminSignerName: signer,
+        adminSignerTitle: title,
+        adminSignedAt: new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' ET',
+        adminSignatureVoid: false,
+        adminSignatureVoidReason: '',
+      } : item),
+    }))
+    showToast('Approval signed.')
+  }
+
+  function acknowledgePto(request: PtoRequest, png: string) {
+    setState((current) => ({
+      ...current,
+      ptoRequests: current.ptoRequests.map((item) => item.id === request.id ? {
+        ...item,
+        employeeSignature: png,
+        employeeSignedAt: new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' ET',
+      } : item),
+    }))
+    showToast('Acknowledgment saved.')
+  }
+
+  async function emailSignedPto(request: PtoRequest) {
+    if (!request.staffEmail) return
+    if (request.signedEmailSentAt && !window.confirm('This signed approval was already emailed. Resend it?')) return
+    if (isLive) {
+      const response = await fetch('/api/pto/email-signed', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          id: request.id,
+          email: request.staffEmail,
+          confirmResend: Boolean(request.signedEmailSentAt),
+          staffName: request.staffName,
+          role: request.role,
+          kind: request.kind,
+          dates: `${request.startDate} – ${request.endDate}`,
+          shift: request.shift,
+          zone: request.zone,
+          note: request.note,
+          signaturePng: request.adminSignature,
+          signerName: request.adminSignerName,
+          signerTitle: request.adminSignerTitle,
+          signedAt: request.adminSignedAt,
+        }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        showToast(data.error || 'Email was not sent.')
+        return
+      }
+    }
+    setState((current) => ({
+      ...current,
+      ptoRequests: current.ptoRequests.map((item) => item.id === request.id ? {
+        ...item,
+        signedEmailSentAt: new Date().toISOString(),
+        signedEmailRecipient: request.staffEmail,
+      } : item),
+    }))
+    showToast(isLive ? `Signed approval emailed to ${request.staffEmail}.` : `Manual email recorded for ${request.staffEmail}. Demo mode does not send mail.`)
+  }
+
   function declinePto(request: PtoRequest, decisionNote?: string) {
     setState((current) => ({
       ...declinePtoRequest(current, request.id),
       ptoRequests: declinePtoRequest(current, request.id).ptoRequests.map((item) =>
-        item.id === request.id ? { ...item, decisionNote: decisionNote ?? item.decisionNote } : item,
+        item.id === request.id ? {
+          ...item,
+          decisionNote: decisionNote ?? item.decisionNote,
+          adminSignatureVoid: Boolean(item.adminSignature),
+          adminSignatureVoidReason: item.adminSignature ? 'Request denied' : '',
+        } : item,
       ),
     }))
     showToast(`${request.staffName} ${request.kind} declined.`)
@@ -1793,6 +1870,12 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
               setPrintPto(request)
               openModal('pto-form')
             }}
+            onSign={signPto}
+            onAcknowledge={acknowledgePto}
+            onEmail={emailSignedPto}
+            savedSignature={typeof localStorage === 'undefined' ? '' : localStorage.getItem('bse.signature') || ''}
+            signerName={live?.userName || ''}
+            onSaveSignature={(png) => localStorage.setItem('bse.signature', png)}
           />
         ) : null}
 
@@ -1919,8 +2002,8 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
           <PtoApprovalForm
             request={printPto}
             facilityName={facilityName}
-            approvedBy={live?.userName || ''}
-            approvedByTitle={view === 'supervisor' ? 'RN Supervisor' : view === 'admin' ? 'Administrator' : ''}
+            approvedBy={printPto.adminSignerName || printPto.approvedBy || live?.userName || ''}
+            approvedByTitle={printPto.adminSignerTitle || printPto.approvedByTitle || (view === 'supervisor' ? 'RN Supervisor' : view === 'admin' ? 'Administrator' : '')}
           />
         </Modal>
       ) : null}

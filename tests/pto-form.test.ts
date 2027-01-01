@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { PTO_KINDS } from '../src/lib/pto'
+import { renderSignedPtoPdf } from '../server/src/ptoApprovalPdf'
 
 describe('PTO approval form', () => {
   it('keeps PTO and Unpaid Time Off as the only request types', () => {
@@ -15,8 +16,27 @@ describe('PTO approval form', () => {
     expect(source).toContain('Removed from schedule')
     expect(source).toContain('Administrator / DON Signature')
     expect(source).toContain('Employee Acknowledgment Signature')
+    expect(source).toContain('Electronically signed by')
     expect(source).toContain('Confidential Personnel Record')
     expect(source).not.toContain('Huntingdon Park')
     expect(source).not.toContain('Big Shift Energy</p>')
+  })
+
+  it('renders a signed approval PDF', async () => {
+    const pdf = await renderSignedPtoPdf({
+      facilityName: 'Oakridge Meadows Skilled Nursing & Rehab',
+      requestId: 'pto-approved-1',
+      staffName: 'Keisha Brown',
+      role: 'CNA',
+      kind: 'PTO',
+      dates: '2026-12-21',
+      shift: '1',
+      zone: '1st Floor',
+      note: 'Approved',
+      signerName: 'Administrator',
+      signerTitle: 'Administrator',
+      signedAt: 'Jan 1, 2027 ET',
+    })
+    expect(pdf.subarray(0, 4).toString()).toBe('%PDF')
   })
 })

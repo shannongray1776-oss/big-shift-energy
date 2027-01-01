@@ -29,6 +29,7 @@ export async function sendAppEmail(input: {
   subject: string
   html: string
   text: string
+  attachments?: { filename: string; content: string }[]
 }): Promise<{ sent: boolean; logged: boolean }> {
   const to = input.to.trim().toLowerCase()
   if (!isValidEmail(to) || to === EXCLUDED) {
@@ -45,6 +46,7 @@ export async function sendAppEmail(input: {
     subject: input.subject,
     html: input.html,
     text: input.text,
+    ...(input.attachments?.length ? { attachments: input.attachments } : {}),
   })
   return { sent: true, logged: false }
 }

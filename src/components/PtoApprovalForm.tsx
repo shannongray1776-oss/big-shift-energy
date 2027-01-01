@@ -185,10 +185,18 @@ export default function PtoApprovalForm({
             </tbody>
           </table>
           <div className="pto-sign-grid">
-            <div><div className="pto-sign-line" /><div className="pto-sign-label">Administrator / DON Signature</div></div>
-            <div><div className="pto-sign-line" /><div className="pto-sign-label">Date</div></div>
-            <div><div className="pto-sign-line" /><div className="pto-sign-label">Employee Acknowledgment Signature</div></div>
-            <div><div className="pto-sign-line" /><div className="pto-sign-label">Date</div></div>
+            <div>
+              <div className="pto-sign-line">{request.adminSignature && !request.adminSignatureVoid ? <img src={request.adminSignature} alt="Administrator signature" /> : null}</div>
+              <div className="pto-sign-label">Administrator / DON Signature</div>
+              {request.adminSignature && !request.adminSignatureVoid ? <div className="pto-sign-meta">Electronically signed by {request.adminSignerName}{request.adminSignerTitle ? `, ${request.adminSignerTitle}` : ''}</div> : null}
+              {request.adminSignatureVoid ? <div className="pto-sign-meta">Signature void: {request.adminSignatureVoidReason || 'Approval changed'}</div> : null}
+            </div>
+            <div><div className="pto-sign-line">{request.adminSignedAt && !request.adminSignatureVoid ? request.adminSignedAt : ''}</div><div className="pto-sign-label">Date</div></div>
+            <div>
+              <div className="pto-sign-line">{request.employeeSignature ? <img src={request.employeeSignature} alt="Employee signature" /> : null}</div>
+              <div className="pto-sign-label">Employee Acknowledgment Signature</div>
+            </div>
+            <div><div className="pto-sign-line">{request.employeeSignedAt || ''}</div><div className="pto-sign-label">Date</div></div>
           </div>
         </section>
 

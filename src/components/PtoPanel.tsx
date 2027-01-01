@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import SignaturePad from './SignaturePad'
 import { PTO_KINDS, ptoDateLabel, pendingPtoRequests } from '../lib/pto'
 import { FLOORS, ROLES, SHIFTS, shiftLabel } from '../lib/staffing'
 import type { DemoView, Floor, PtoKind, PtoRequest, Role, ShiftId, Zone } from '../lib/types'
@@ -12,6 +13,12 @@ export default function PtoPanel({
   onDecline,
   onPrint,
   onCancel,
+  onSign,
+  onAcknowledge,
+  onEmail,
+  onSaveSignature,
+  savedSignature = '',
+  signerName = '',
   coveragePreview,
   readOnly = false,
 }: {
@@ -33,6 +40,12 @@ export default function PtoPanel({
   onCancel?: (request: PtoRequest) => void
   coveragePreview?: (request: PtoRequest) => string
   onPrint: (request: PtoRequest) => void
+  onSign?: (request: PtoRequest, png: string) => void
+  onAcknowledge?: (request: PtoRequest, png: string) => void
+  onEmail?: (request: PtoRequest) => void
+  onSaveSignature?: (png: string) => void
+  savedSignature?: string
+  signerName?: string
   readOnly?: boolean
 }) {
   const [pane, setPane] = useState<'pending' | 'history'>('pending')
@@ -41,13 +54,44 @@ export default function PtoPanel({
   const pending = pendingPtoRequests(requests)
   const history = requests.filter((item) => item.status !== 'pending')
   const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({})
+  const [signing, setSigning] = useState<PtoRequest | null>(null)
+  const [acking, setAcking] = useState<PtoRequest | null>(null)
+  const [draft, setDraft] = useState('')
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   return (
     <section className="panel pto-panel request-split page-panel" data-testid="pto-panel">
+      {settingsOpen && canReview ? (
+        <section className="panel" data-testid="signature-settings">
+          <h3>Approval signature</h3>
+          {savedSignature ? <img className="signature-preview" src={savedSignature} alt="Saved signature" /> : null}
+          <SignaturePad defaultName={signerName} onChange={(png) => setDraft(png)} />
+          <button className="btn btn-navy btn-small" type="button" data-testid="signature-save" disabled={!draft} onClick={() => { onSaveSignature?.(draft); setSettingsOpen(false) }}>Save signature</button>
+        </section>
+      ) : null}
+      {signing ? (
+        <section className="panel" data-testid="pto-sign-screen">
+          <h3>Sign approval</h3>
+          <SignaturePad defaultName={signerName} onChange={(png) => setDraft(png)} />
+          <button className="btn btn-navy btn-small" type="button" disabled={!draft} onClick={() => { onSign?.(signing, draft); setSigning(null) }}>Apply signature</button>
+        </section>
+      ) : null}
+      {acking ? (
+        <section className="panel" data-testid="pto-ack-screen">
+          <h3>Acknowledge & sign</h3>
+          <SignaturePad defaultName={acking.staffName} onChange={(png) => setDraft(png)} />
+          <button className="btn btn-navy btn-small" type="button" disabled={!draft} onClick={() => { onAcknowledge?.(acking, draft); setAcking(null) }}>Save acknowledgment</button>
+        </section>
+      ) : null}
       <div className="preview-top page-panel-head">
         <div>
           <p className="dash-section-kicker">Time off</p>
           <h2>PTO Requests</h2>
+          {canReview ? (
+            <button className="btn btn-ghost btn-small" type="button" data-testid="pto-signature-settings" onClick={() => setSettingsOpen((open) => !open)}>
+              Approval signature
+            </button>
+          ) : null}
           <p className="page-panel-copy">
             In-house time off uses two request types only: PTO and Unpaid Time Off. Approving a request updates the live
             Daily Schedule, PA ratios, monthly open shifts, and live PPD.
@@ -119,14 +163,37 @@ export default function PtoPanel({
               >
                 <PtoCardBody request={request} />
                 {request.status === 'approved' ? (
-                  <button
-                    className="btn btn-navy btn-small"
-                    type="button"
-                    data-testid="print-pto-form"
-                    onClick={() => onPrint(request)}
-                  >
-                    Print / PDF Approval Form
-                  </button>
+                  <div className="pto-card-actions">
+                    <button
+                      className="btn btn-navy btn-small"
+                      type="button"
+                      data-testid="print-pto-form"
+                      onClick={() => onPrint(request)}
+                    >
+                      Print / PDF Approval Form
+                    </button>
+                    {canReview && !(request.adminSignature && !request.adminSignatureVoid) ? (
+                      <button className="btn btn-navy btn-small" type="button" data-testid="pto-sign" onClick={() => {
+                        if (savedSignature) onSign?.(request, savedSignature)
+                        else setSigning(request)
+                      }}>Sign approval</button>
+                    ) : null}
+                    {view === 'inhouse' && !request.employeeSignature ? (
+                      <button className="btn btn-navy btn-small" type="button" data-testid="pto-ack" onClick={() => setAcking(request)}>Acknowledge & sign</button>
+                    ) : null}
+                    {canReview ? (
+                      <button
+                        className="btn btn-ghost btn-small"
+                        type="button"
+                        data-testid="pto-email-signed"
+                        disabled={!request.adminSignature || Boolean(request.adminSignatureVoid) || !request.staffEmail}
+                        onClick={() => onEmail?.(request)}
+                      >
+                        {request.signedEmailSentAt ? 'Resend signed approval' : 'Email signed approval to staff'}
+                      </button>
+                    ) : null}
+                    {canReview && !request.staffEmail ? <span className="muted">No email on file</span> : null}
+                  </div>
                 ) : (
                   <span className="status-tag">Declined</span>
                 )}
