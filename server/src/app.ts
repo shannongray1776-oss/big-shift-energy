@@ -335,6 +335,62 @@ export function createApp() {
     }),
   )
 
+  app.post(
+    '/api/account/email',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const email = normalizeEmail(String(req.body?.email || ''))
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        res.status(400).json({ error: 'Enter a valid email address.' })
+        return
+      }
+      try {
+        await withBypass(async (client) => {
+          await client.query(`UPDATE users SET email = $2 WHERE id = $1`, [req.userId, email])
+          await client.query(`UPDATE staff SET email = $2 WHERE user_id = $1`, [req.userId, email])
+        })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : ''
+        if (message.includes('users_email') || message.includes('duplicate')) {
+          res.status(409).json({ error: 'An account with that email already exists.' })
+          return
+        }
+        throw error
+      }
+      res.json({ email })
+    }),
+  )
+
+  app.post(
+    '/api/staff/:staffId/email',
+    requireAuth,
+    requireFacility,
+    requireRole('owner_admin'),
+    asyncHandler(async (req, res) => {
+      const staffId = String(req.params.staffId || '')
+      const email = normalizeEmail(String(req.body?.email || ''))
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        res.status(400).json({ error: 'Enter a valid email address.' })
+        return
+      }
+      const row = await withTenant(req.facilityId!, req.userId!, async (client) => {
+        const updated = await client.query(
+          `UPDATE staff SET email = $3 WHERE facility_id = $1 AND id = $2 RETURNING id, user_id, email`,
+          [req.facilityId, staffId, email],
+        )
+        return updated.rows[0] as { id: string; user_id: string | null; email: string } | undefined
+      })
+      if (!row) {
+        res.status(404).json({ error: 'Staff record not found.' })
+        return
+      }
+      if (row.user_id) {
+        await withBypass((client) => client.query(`UPDATE users SET email = $2 WHERE id = $1`, [row.user_id, email]))
+      }
+      res.json({ staff: row })
+    }),
+  )
+
   app.get(
     '/api/auth/me',
     requireAuth,
@@ -1127,9 +1183,13 @@ export function createApp() {
       let sent = 0
       if (enabled) {
         const staff = await withTenant(req.facilityId!, req.userId!, async (client) => {
-          const result = await client.query(`SELECT email FROM staff WHERE facility_id = $1 AND active = true AND COALESCE(disabled, false) = false`, [
-            req.facilityId,
-          ])
+          const result = await client.query(
+            `SELECT COALESCE(NULLIF(u.email, ''), s.email) AS email
+             FROM staff s
+             LEFT JOIN users u ON u.id = s.user_id
+             WHERE s.facility_id = $1 AND s.active = true AND COALESCE(s.disabled, false) = false`,
+            [req.facilityId],
+          )
           return result.rows as { email: string | null }[]
         })
         const content = manualStaffEmail(String(req.body?.subject || 'Big Shift Energy'), String(req.body?.body || ''))

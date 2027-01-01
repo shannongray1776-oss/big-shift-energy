@@ -10,16 +10,20 @@ export default function EmailAlertsSheet({
   enabled,
   lastDelivery,
   onToggle,
+  onSaveEmail,
   onClose,
 }: {
   email: string
   enabled: boolean
   lastDelivery: EmailDeliveryResult | null
   onToggle: () => void
+  onSaveEmail?: (email: string) => void
   onClose: () => void
 }) {
   const origin = typeof window === 'undefined' ? '' : window.location.origin
   const [preview, setPreview] = useState<'need' | 'announcement' | null>(null)
+  const [emailDraft, setEmailDraft] = useState(email)
+  const [emailError, setEmailError] = useState('')
   const previewEmail = preview === 'announcement' ? previewAnnouncementEmail(origin) : previewNeedEmail(origin)
 
   return (
@@ -42,6 +46,36 @@ export default function EmailAlertsSheet({
                 ? `Send announcement and open-shift emails to ${email}.`
                 : 'Add an email address to this account to receive announcement and open-shift emails.'}
             </p>
+            {onSaveEmail ? (
+              <div className="account-email-edit">
+                <label>
+                  My Account email
+                  <input
+                    type="email"
+                    data-testid="account-email-input"
+                    value={emailDraft}
+                    placeholder="name@example.com"
+                    onChange={(event) => setEmailDraft(event.target.value)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-small"
+                  data-testid="account-email-save"
+                  onClick={() => {
+                    try {
+                      onSaveEmail(emailDraft)
+                      setEmailError('')
+                    } catch (error) {
+                      setEmailError(error instanceof Error ? error.message : 'Could not save that email.')
+                    }
+                  }}
+                >
+                  Save email
+                </button>
+                {emailError ? <p className="muted">{emailError}</p> : null}
+              </div>
+            ) : null}
           </div>
           <button
             type="button"

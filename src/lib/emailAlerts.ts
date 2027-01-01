@@ -149,13 +149,41 @@ export function demoEmailForName(name: string): string {
   return `${slug || 'staff'}@oakridge.example`
 }
 
+export const ACCOUNT_EMAILS_KEY = 'bse-demo-account-emails-v1'
+
+export function isValidAccountEmail(value: string): boolean {
+  return EMAIL_RE.test(String(value || '').trim())
+}
+
+export function loadAccountEmails(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(ACCOUNT_EMAILS_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw) as Record<string, string>
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+export function saveAccountEmail(id: string, email: string, current: Record<string, string> = loadAccountEmails()): Record<string, string> {
+  const mail = String(email || '').trim().toLowerCase()
+  if (mail && !isValidAccountEmail(mail)) throw new Error('Enter a valid email address')
+  const taken = Object.entries(current).some(([key, value]) => key !== id && value && value === mail)
+  if (mail && taken) throw new Error('An account with that email already exists')
+  const next = { ...current, [id]: mail }
+  localStorage.setItem(ACCOUNT_EMAILS_KEY, JSON.stringify(next))
+  return next
+}
+
 export function staffEmailAccounts(
   directory: PreviewStaff[],
   prefs: Record<string, boolean> = {},
+  emails: Record<string, string> = {},
 ): EmailAlertAccount[] {
   return directory.map((staff) => ({
     ...staff,
-    email: staff.email || demoEmailForName(staff.name),
+    email: emails[staff.id] || staff.email || demoEmailForName(staff.name),
     emailAlertsEnabled: prefs[staff.id] !== false,
     active: true,
     position: staff.role,

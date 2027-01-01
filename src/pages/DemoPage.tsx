@@ -54,7 +54,9 @@ import {
   createLocalEmailSendStore,
   diffNewlyOpenedNeeds,
   loadEmailAlertLog,
+  loadAccountEmails,
   loadEmailAlertPrefs,
+  saveAccountEmail,
   queueDemoEmailAlerts,
   saveEmailAlertPrefs,
   simulateDemoEmailDelivery,
@@ -345,9 +347,10 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
           ? 'No new alerts.'
           : 'Unread Team Chat messages'
   const effectiveView = preview ? previewViewForStaff(preview.staff) : view
+  const [accountEmails, setAccountEmails] = useState<Record<string, string>>(() => loadAccountEmails())
   const emailAccounts = useMemo(
-    () => staffEmailAccounts(staffDirectoryFromAssignments(state.assignments), emailPrefs),
-    [state.assignments, emailPrefs],
+    () => staffEmailAccounts(staffDirectoryFromAssignments(state.assignments), emailPrefs, accountEmails),
+    [state.assignments, emailPrefs, accountEmails],
   )
   const viewerEmailAccount = preview
     ? emailAccounts.find((item) => item.id === preview.staff.id)
@@ -1955,6 +1958,10 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
           enabled={viewerEmailEnabled}
           lastDelivery={lastEmailDelivery}
           onToggle={toggleViewerEmailAlerts}
+          onSaveEmail={(email) => {
+            setAccountEmails(saveAccountEmail(viewerEmailId, email, accountEmails))
+            showToast(email.trim() ? `Email saved as ${email.trim().toLowerCase()}.` : 'Email cleared for this account.')
+          }}
           onClose={() => setEmailSheetOpen(false)}
         />
       ) : null}

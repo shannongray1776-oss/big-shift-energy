@@ -11,7 +11,9 @@ import {
 } from '../lib/joinCodes'
 import {
   demoEmailForName,
+  loadAccountEmails,
   loadEmailAlertPrefs,
+  saveAccountEmail,
   saveEmailAlertPrefs,
 } from '../lib/emailAlerts'
 import { staffDirectoryFromAssignments, type PreviewStaff } from '../lib/preview'
@@ -58,6 +60,8 @@ export default function AccountsPanel({
   )
   const [pushIds, setPushIds] = useState<string[]>(() => loadPushIds())
   const [emailPrefs, setEmailPrefs] = useState<Record<string, boolean>>(() => loadEmailAlertPrefs())
+  const [accountEmails, setAccountEmails] = useState<Record<string, string>>(() => loadAccountEmails())
+  const [emailDrafts, setEmailDrafts] = useState<Record<string, string>>({})
   const [codes, setCodes] = useState<StoredJoinCodes>(() => initialCodes ?? loadJoinCodes())
   const [draftAdminCode, setDraftAdminCode] = useState(() => (initialCodes ?? loadJoinCodes()).admin)
   const staffUrl = staffJoinUrl(codes.staff)
@@ -275,7 +279,7 @@ export default function AccountsPanel({
         {visible.map((staff) => {
           const pushOn = pushIds.includes(staff.id)
           const emailOn = emailPrefs[staff.id] !== false
-          const email = demoEmailForName(staff.name)
+          const email = accountEmails[staff.id] || demoEmailForName(staff.name)
           return (
             <article key={staff.id} className="account-row">
               <div>
@@ -302,6 +306,28 @@ export default function AccountsPanel({
                   onClick={() => togglePush(staff.id)}
                 >
                   {pushOn ? 'Turn Push Off' : 'Turn Push On'}
+                </button>
+                <input
+                  type="email"
+                  data-testid={`admin-account-email-${staff.id}`}
+                  value={emailDrafts[staff.id] ?? email}
+                  onChange={(event) => setEmailDrafts((current) => ({ ...current, [staff.id]: event.target.value }))}
+                />
+                <button
+                  className="btn btn-ghost btn-small"
+                  type="button"
+                  data-testid={`save-account-email-${staff.id}`}
+                  onClick={() => {
+                    try {
+                      const next = saveAccountEmail(staff.id, emailDrafts[staff.id] ?? email, accountEmails)
+                      setAccountEmails(next)
+                      onCopied(`Email saved for ${staff.name}.`)
+                    } catch (error) {
+                      onCopied(error instanceof Error ? error.message : 'Could not save that email.')
+                    }
+                  }}
+                >
+                  Save email
                 </button>
                 <button
                   className="btn btn-ghost btn-small"
