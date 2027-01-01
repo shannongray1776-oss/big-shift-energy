@@ -1,3 +1,4 @@
+import { printSheetDate } from '../data/sample'
 import BrandMark from './BrandMark'
 import {
   FACILITY_NAME,
@@ -9,7 +10,21 @@ import {
   formatPpd,
   lastName,
 } from '../lib/staffing'
-import type { Assignment, BoardRow, ExtraHoursEntry, ShiftId, Zone } from '../lib/types'
+import type { Assignment, BoardRow, ExtraHoursEntry, ShiftHoursRow, ShiftId, Zone } from '../lib/types'
+
+function hoursLines(table: ShiftHoursRow[], shift?: ShiftId) {
+  const roles = ['RN', 'LPN', 'CNA'] as const
+  return roles.flatMap((role) => {
+    const row = table.find((item) => item.role === role)
+    const regular = shift ? (row?.byShift[shift].regular ?? 0) : (row?.total.regular ?? 0)
+    const agency = shift ? (row?.byShift[shift].agency ?? 0) : (row?.total.agency ?? 0)
+    const tone = role.toLowerCase()
+    return [
+      { key: `${role}-regular`, label: `Regular ${role} hours`, hours: regular, tone, agency: false },
+      { key: `${role}-agency`, label: `Agency ${role} hours`, hours: agency, tone: `${tone}-agency`, agency: true },
+    ]
+  })
+}
 
 function sheetName(row: BoardRow): string {
   if (row.kind === 'need' && row.need) return row.need.detail ?? `NEED ${row.need.role} ${row.need.timeLabel}`
@@ -72,31 +87,31 @@ function ZoneShiftColumn({
 export default function ZonesSheet({
   assignments,
   date,
-  dateLabel,
-  weekday,
   census,
   extraHours = [],
+  facilityName = FACILITY_NAME,
+  notes = [],
 }: {
   assignments: Assignment[]
   date: string
-  dateLabel: string
-  weekday: string
   census: number
   extraHours?: ExtraHoursEntry[]
+  facilityName?: string
+  notes?: { id: string; body: string; shift?: string; urgent?: boolean }[]
 }) {
   const metrics = dayMetrics(assignments, date, census, extraHours)
+  const printedDate = printSheetDate(date)
 
   return (
     <div className="print-root zones-sheet">
+      <article className="print-page" data-testid="print-page-zones">
       <header className="zones-head">
         <div className="zones-brand">
           <BrandMark size={52} />
           <div>
-            <p className="zones-facility">{FACILITY_NAME}</p>
+            <p className="zones-facility">{facilityName}</p>
             <h2>Daily Staffing Sheet</h2>
-            <p>
-              {weekday}, {dateLabel.replace(/^[A-Za-z]+ /, '')}, 2026
-            </p>
+            <p>{printedDate}</p>
           </div>
         </div>
       </header>
@@ -145,8 +160,80 @@ export default function ZonesSheet({
 
       <section className="zones-notes">
         <h3>Staffing Communication Notes</h3>
-        <p>No staffing notes for this day.</p>
+        {notes.length ? (
+          <ul>
+            {notes.map((note) => (
+              <li key={note.id}>
+                {note.urgent ? 'Urgent · ' : ''}
+                {note.shift ? `${note.shift} · ` : ''}
+                {note.body}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>No staffing notes for this day.</p>
+        )}
       </section>
+      </article>
+
+      <article className="print-page print-page-hours" data-testid="print-page-hours">
+        <header className="zones-head">
+          <div className="zones-brand">
+            <BrandMark size={52} />
+            <div>
+              <p className="zones-facility">{facilityName}</p>
+              <h2>Hours by Shift and Role</h2>
+              <p>{printedDate}</p>
+            </div>
+          </div>
+        </header>
+        <p className="print-hours-note">Entered hours only. Call-Off, NCNS, NEED, and Canceled rows count as 0. Half-shifts use the same hour math as PPD.</p>
+        <div className="print-hours-columns" data-testid="print-hours-columns">
+          {SHIFTS.map((shift) => {
+            const lines = hoursLines(metrics.hoursTable, shift.id)
+            const regular = lines.filter((line) => !line.agency).reduce((sum, line) => sum + line.hours, 0)
+            const agency = lines.filter((line) => line.agency).reduce((sum, line) => sum + line.hours, 0)
+            return (
+              <section key={shift.id} className="print-hours-col">
+                <h2>
+                  {shift.label} {shift.hours}
+                </h2>
+                <ul>
+                  {lines.map((line) => (
+                    <li key={line.key} className={`print-hours-line tone-${line.tone}`}>
+                      <span>{line.label}</span>
+                      <strong>{formatHours(line.hours)}</strong>
+                    </li>
+                  ))}
+                </ul>
+                <p className="print-hours-total">
+                  <span>Shift total</span>
+                  <strong>{formatHours(regular + agency)}</strong>
+                </p>
+                <p className="print-hours-split">
+                  <span>Regular {formatHours(regular)}</span>
+                  <span>Agency {formatHours(agency)}</span>
+                </p>
+              </section>
+            )
+          })}
+        </div>
+        <section className="print-hours-daily" data-testid="print-hours-daily">
+          <h2>Daily totals</h2>
+          <ul>
+            {hoursLines(metrics.hoursTable).map((line) => (
+              <li key={line.key} className={`print-hours-line tone-${line.tone}`}>
+                <span>{line.label}</span>
+                <strong>{formatHours(line.hours)}</strong>
+              </li>
+            ))}
+          </ul>
+          <p className="print-hours-total">
+            <span>Whole house hours</span>
+            <strong>{formatHours(metrics.totalHours)}</strong>
+          </p>
+        </section>
+      </article>
     </div>
   )
 }

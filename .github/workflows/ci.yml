@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: bse
+          POSTGRES_PASSWORD: bse_dev_password
+          POSTGRES_DB: bse_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bse -d bse_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://bse:bse_dev_password@127.0.0.1:5432/bse_test
+      MIGRATE_DATABASE_URL: postgresql://bse:bse_dev_password@127.0.0.1:5432/bse_test
+      SESSION_SECRET: ci-session-secret-not-for-production
+      APP_URL: http://localhost:5173
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run migrate
+      - run: npm test
+        env:
+          DATABASE_URL: postgresql://bse_app:bse_app_dev@127.0.0.1:5432/bse_test
+          TEST_DATABASE_URL: postgresql://bse_app:bse_app_dev@127.0.0.1:5432/bse_test
+          MIGRATE_DATABASE_URL: postgresql://bse:bse_dev_password@127.0.0.1:5432/bse_test
+      - run: npm run build

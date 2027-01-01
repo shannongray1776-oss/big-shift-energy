@@ -1,0 +1,54 @@
+# Existing static site stays the public marketing + /demo host.
+# New API web service + Postgres back the signed-in /app.
+# Do not put secret values in this file.
+
+databases:
+  - name: big-shift-energy-db
+    databaseName: big_shift_energy
+    user: bse
+    plan: 0.1c-256mb
+    postgresMajorVersion: "16"
+    ipAllowList: []
+
+services:
+  - type: web
+    name: big-shift-energy
+    runtime: static
+    buildCommand: npm ci && npm run build && mkdir -p dist/demo && cp dist/index.html dist/demo/index.html
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+  - type: web
+    name: big-shift-energy-api
+    runtime: node
+    plan: 0.5c-512mb
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start:api
+    preDeployCommand: npm run migrate
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: big-shift-energy-db
+          property: connectionString
+      - key: MIGRATE_DATABASE_URL
+        fromDatabase:
+          name: big-shift-energy-db
+          property: connectionString
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: APP_URL
+        value: https://bigshiftenergy.app
+      - key: CORS_ORIGINS
+        value: https://bigshiftenergy.app,https://www.bigshiftenergy.app,https://big-shift-energy.onrender.com
+      - key: RESEND_API_KEY
+        sync: false
+      - key: BILLING_ENFORCE
+        value: "false"
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0

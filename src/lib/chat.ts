@@ -52,8 +52,34 @@ export const CHAT_SECTIONS: { id: ChatCategory; title: string; filter: ChatFilte
   { id: 'direct', title: 'Direct Messages', filter: 'direct' },
 ]
 
-export function threadById(id: string): ChatThread {
-  return CHAT_THREADS.find((item) => item.id === id) ?? CHAT_THREADS[0]
+export function threadById(id: string, threads: ChatThread[] = CHAT_THREADS): ChatThread {
+  return threads.find((item) => item.id === id) ?? threads[0] ?? CHAT_THREADS[0]
+}
+
+export function rosterDirectThreads(
+  staff: { name: string; role: string; agency?: boolean }[],
+): ChatThread[] {
+  const seen = new Set<string>()
+  return staff.flatMap((person) => {
+    const name = person.name.trim()
+    const key = name.toLowerCase()
+    if (!name || seen.has(key)) return []
+    seen.add(key)
+    const role = person.agency ? 'Agency' : person.role === 'RN' || person.role === 'LPN' || person.role === 'CNA' ? person.role : 'CNA'
+    return [
+      {
+        id: `dm-${key.replace(/[^a-z0-9]+/g, '-')}`,
+        category: 'direct' as const,
+        name,
+        memberCount: 2,
+        peer: { id: key, name, role },
+      },
+    ]
+  })
+}
+
+export function liveChatThreads(staff: { name: string; role: string; agency?: boolean }[]): ChatThread[] {
+  return [...CHAT_THREADS.filter((item) => item.category !== 'direct'), ...rosterDirectThreads(staff)]
 }
 
 export function personaAccount(persona: ChatPersona): ChatAccount {
@@ -67,10 +93,10 @@ export function filterThreads(filter: ChatFilter): ChatThread[] {
   return CHAT_THREADS
 }
 
-export function groupedThreads(filter: ChatFilter): { title: string; threads: ChatThread[] }[] {
+export function groupedThreads(filter: ChatFilter, threads: ChatThread[] = CHAT_THREADS): { title: string; threads: ChatThread[] }[] {
   return CHAT_SECTIONS.filter((section) => filter === 'all' || section.filter === filter).map((section) => ({
     title: section.title,
-    threads: CHAT_THREADS.filter((thread) => thread.category === section.id),
+    threads: threads.filter((thread) => thread.category === section.id),
   }))
 }
 
@@ -95,5 +121,6 @@ export function normalizeChatMessage(raw: Partial<ChatMessage> & { channel?: str
     body: raw.body,
     createdAt: raw.createdAt,
     shiftTag: raw.shiftTag,
+    attachment: raw.attachment,
   }
 }

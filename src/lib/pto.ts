@@ -89,7 +89,7 @@ export function applyApprovedPto(state: DemoState, request: PtoRequest): DemoSta
     ...state,
     assignments: markAssignmentsForPto(state.assignments, request),
     ptoRequests: state.ptoRequests.map((item) =>
-      item.id === request.id ? { ...item, status: 'approved' as const } : item,
+      item.id === request.id ? { ...item, status: 'approved' as const, decisionNote: request.decisionNote ?? item.decisionNote } : item,
     ),
   }
 }

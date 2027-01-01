@@ -1,9 +1,13 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+import AppPage from './pages/AppPage'
 import DemoPage from './pages/DemoPage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import JoinPage from './pages/JoinPage'
 import LandingPage from './pages/LandingPage'
+import LoginPage from './pages/LoginPage'
 import OnboardingPage from './pages/OnboardingPage'
 import PrivacyPage from './pages/PrivacyPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
 import SignInPage from './pages/SignInPage'
 import TermsPage from './pages/TermsPage'
 
@@ -12,6 +16,10 @@ export default function App() {
     <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/demo" element={<DemoPage />} />
+      <Route path="/app" element={<AppPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/onboarding" element={<OnboardingPage />} />
       <Route path="/signin" element={<SignInPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />

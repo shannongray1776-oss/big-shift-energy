@@ -11,6 +11,8 @@ export default function PtoPanel({
   onApprove,
   onDecline,
   onPrint,
+  onCancel,
+  coveragePreview,
   readOnly = false,
 }: {
   requests: PtoRequest[]
@@ -26,8 +28,10 @@ export default function PtoPanel({
     zone: Zone
     note: string
   }) => void
-  onApprove: (request: PtoRequest) => void
-  onDecline: (request: PtoRequest) => void
+  onApprove: (request: PtoRequest, decisionNote?: string) => void
+  onDecline: (request: PtoRequest, decisionNote?: string) => void
+  onCancel?: (request: PtoRequest) => void
+  coveragePreview?: (request: PtoRequest) => string
   onPrint: (request: PtoRequest) => void
   readOnly?: boolean
 }) {
@@ -36,6 +40,7 @@ export default function PtoPanel({
   const canSubmit = !readOnly && (view === 'inhouse' || view === 'admin' || view === 'supervisor')
   const pending = pendingPtoRequests(requests)
   const history = requests.filter((item) => item.status !== 'pending')
+  const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({})
 
   return (
     <section className="panel pto-panel request-split page-panel" data-testid="pto-panel">
@@ -67,22 +72,36 @@ export default function PtoPanel({
             {pending.map((request) => (
               <article className="pto-card" key={request.id} data-testid="pto-pending-card">
                 <PtoCardBody request={request} />
+                {coveragePreview ? <p className="muted">{coveragePreview(request)}</p> : null}
                 {canReview ? (
                   <div className="request-actions">
+                    <input
+                      aria-label="Decision note"
+                      placeholder="Decision note"
+                      value={decisionNotes[request.id] ?? request.decisionNote ?? ''}
+                      onChange={(event) => setDecisionNotes((current) => ({ ...current, [request.id]: event.target.value }))}
+                    />
                     <button
                       className="btn btn-primary btn-small"
                       type="button"
                       data-testid="approve-pto"
-                      onClick={() => onApprove(request)}
+                      onClick={() => onApprove(request, decisionNotes[request.id] ?? request.decisionNote)}
                     >
                       Approve
                     </button>
-                    <button className="btn btn-ghost btn-small" type="button" onClick={() => onDecline(request)}>
+                    <button className="btn btn-ghost btn-small" type="button" onClick={() => onDecline(request, decisionNotes[request.id] ?? request.decisionNote)}>
                       Decline
                     </button>
                   </div>
                 ) : (
-                  <span className="status-tag">Pending</span>
+                  <div className="request-actions">
+                    <span className="status-tag">Pending</span>
+                    {onCancel ? (
+                      <button className="btn btn-ghost btn-small" type="button" onClick={() => onCancel(request)}>
+                        Cancel request
+                      </button>
+                    ) : null}
+                  </div>
                 )}
               </article>
             ))}
@@ -131,6 +150,7 @@ function PtoCardBody({ request }: { request: PtoRequest }) {
         {ptoDateLabel(request)} · {shiftLabel(request.shift)} · {request.zone === 'House' ? 'House' : request.zone}
       </p>
       {request.note ? <p>{request.note}</p> : null}
+      {request.decisionNote ? <p className="muted">Decision note: {request.decisionNote}</p> : null}
     </div>
   )
 }

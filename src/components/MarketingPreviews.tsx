@@ -54,9 +54,6 @@ export function DashboardPreview() {
         trend={trend}
         announcements={SEEDED_ANNOUNCEMENTS}
         chatPreview={loadChatMessages()}
-        assignments={sample.seed.assignments}
-        date={sample.date}
-        extraHours={sample.seed.extraHours}
         onOpenDaily={noop}
         onOpenNotifications={noop}
         onOpenAnnouncements={noop}

@@ -43,10 +43,14 @@ export default function AccountsPanel({
   assignments,
   onCopied,
   onPreview,
+  initialCodes,
+  onCodesChange,
 }: {
   assignments: Assignment[]
   onCopied: (message: string) => void
   onPreview: (staff: PreviewStaff) => void
+  initialCodes?: StoredJoinCodes
+  onCodesChange?: (codes: StoredJoinCodes) => void
 }) {
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState<'all' | 'inhouse' | 'agency' | 'push-on' | 'push-off' | 'email-on' | 'email-off'>(
@@ -54,8 +58,8 @@ export default function AccountsPanel({
   )
   const [pushIds, setPushIds] = useState<string[]>(() => loadPushIds())
   const [emailPrefs, setEmailPrefs] = useState<Record<string, boolean>>(() => loadEmailAlertPrefs())
-  const [codes, setCodes] = useState<StoredJoinCodes>(() => loadJoinCodes())
-  const [draftAdminCode, setDraftAdminCode] = useState(() => loadJoinCodes().admin)
+  const [codes, setCodes] = useState<StoredJoinCodes>(() => initialCodes ?? loadJoinCodes())
+  const [draftAdminCode, setDraftAdminCode] = useState(() => (initialCodes ?? loadJoinCodes()).admin)
   const staffUrl = staffJoinUrl(codes.staff)
   const agencyUrl = agencyJoinUrl(codes.agency)
   const adminUrl = adminJoinUrl(codes.admin)
@@ -95,7 +99,8 @@ export default function AccountsPanel({
   }
 
   function persistCodes(next: StoredJoinCodes) {
-    const saved = saveJoinCodes(next)
+    const saved = onCodesChange ? next : saveJoinCodes(next)
+    if (onCodesChange) onCodesChange(next)
     setCodes(saved)
     setDraftAdminCode(saved.admin)
   }

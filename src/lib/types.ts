@@ -11,6 +11,8 @@ export type DemoTab =
   | 'calendar'
   | 'dashboard'
   | 'calloffs'
+  | 'myschedule'
+  | 'openshifts'
   | 'chat'
   | 'pto'
   | 'accounts'
@@ -56,6 +58,10 @@ export interface Assignment {
   pto?: boolean
   ptoKind?: PtoKind
   tag?: CoverageTag
+  /** Live buildings can store HP-style entered hours, including 7.5h full shifts. */
+  hours?: number
+  agencyName?: string
+  customTag?: string
 }
 
 export interface CallOffRecord {
@@ -67,6 +73,10 @@ export interface CallOffRecord {
   zone: Zone
   source: 'history' | 'live'
   kind?: AbsenceKind
+  reason?: string
+  hrNote?: string
+  agencyName?: string
+  hours?: number
 }
 
 export interface ExtraHoursEntry {
@@ -100,6 +110,7 @@ export interface ChatMessage {
   body: string
   createdAt: string
   shiftTag?: string
+  attachment?: { name: string; mime: string; dataUrl: string }
 }
 
 export interface UrgentNeed {
@@ -161,6 +172,7 @@ export interface PtoRequest {
   shift: ShiftId
   zone: Zone
   note: string
+  decisionNote?: string
 }
 
 export interface ShiftRequest {

@@ -11,15 +11,19 @@ export default function FillShiftModal({
   assignments,
   onClose,
   onSave,
+  allowCustomTags = false,
 }: {
   slot: NeedSlot
   assignments: Assignment[]
   onClose: () => void
-  onSave: (input: { name: string; tag: CoverageTag }) => void
+  onSave: (input: { name: string; tag: CoverageTag; agencyName?: string; customTag?: string }) => void
+  allowCustomTags?: boolean
 }) {
   const [picked, setPicked] = useState('')
   const [customName, setCustomName] = useState('')
   const [customTag, setCustomTag] = useState<CoverageTag>('Regular')
+  const [agencyName, setAgencyName] = useState('')
+  const [freeTag, setFreeTag] = useState('')
 
   const busy = useMemo(() => {
     const names = new Set<string>()
@@ -39,7 +43,12 @@ export default function FillShiftModal({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!chosenName) return
-    onSave({ name: chosenName, tag: chosenTag })
+    onSave({
+      name: chosenName,
+      tag: chosenTag,
+      agencyName: chosenTag === 'Agency' ? agencyName.trim() || undefined : undefined,
+      customTag: freeTag.trim() || undefined,
+    })
   }
 
   return (
@@ -101,6 +110,18 @@ export default function FillShiftModal({
             </select>
           </div>
         </div>
+        {allowCustomTags ? (
+          <div className="form-grid" style={{ marginTop: 10 }}>
+            <div className="field">
+              <label htmlFor="fill-agency">Agency name</label>
+              <input id="fill-agency" value={agencyName} onChange={(event) => setAgencyName(event.target.value)} placeholder="Agency name" />
+            </div>
+            <div className="field">
+              <label htmlFor="fill-custom-tag">Custom tag</label>
+              <input id="fill-custom-tag" value={freeTag} onChange={(event) => setFreeTag(event.target.value)} placeholder="Orientation, 1:1, etc." />
+            </div>
+          </div>
+        ) : null}
         <div className="form-actions">
           <button className="btn btn-primary" type="submit" disabled={!chosenName}>
             Fill {slot.timeLabel}
