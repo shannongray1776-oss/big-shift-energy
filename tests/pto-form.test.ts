@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { markAssignmentsForPto, PTO_KINDS } from '../src/lib/pto'
 import { renderSignedPtoPdf } from '../server/src/ptoApprovalPdf'
@@ -96,5 +99,30 @@ describe('PTO approval form', () => {
       signedAt: 'Jan 1, 2027 ET',
     })
     expect(pdf.subarray(0, 4).toString()).toBe('%PDF')
+  })
+
+  it('keeps a worst-case signed approval PDF on one page', async () => {
+    const pdf = await renderSignedPtoPdf({
+      facilityName: 'Oakridge Meadows Skilled Nursing and Rehabilitation Center With A Very Long Facility Name',
+      requestId: 'pto-worst-case-long-request-identifier',
+      staffName: 'Cindi Morgan-Worthington Extra Long Employee Name',
+      role: 'LPN',
+      kind: 'PTO',
+      dates: '2027-02-01 through 2027-02-14, including every night shift in that range',
+      shift: 'Night Shift 10P-6A',
+      zone: '2nd Floor',
+      note: 'Family appointment with a very long explanation that continues across several lines and includes travel, coverage notes, and a request to keep the original shifts listed even when the text would otherwise wrap onto another page.',
+      signerName: 'Shannon Gray',
+      signerTitle: 'Assistant Director of Nursing',
+      signedAt: 'January 1, 2027 at 4:12 PM ET',
+      signaturePng: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    })
+    const dir = mkdtempSync(join(tmpdir(), 'bse-pto-pdf-'))
+    const file = join(dir, 'worst.pdf')
+    writeFileSync(file, pdf)
+    const info = execFileSync('pdfinfo', [file], { encoding: 'utf8' })
+    expect(info).toMatch(/Pages:\s+1/)
+    const text = execFileSync('pdftotext', ['-layout', file, '-'], { encoding: 'utf8' })
+    expect(text).toContain('Administrator / DON Signature')
   })
 })
