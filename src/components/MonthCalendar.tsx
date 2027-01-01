@@ -17,12 +17,14 @@ export default function MonthCalendar({
   selected,
   needByDate,
   needByDateRole,
+  statusByDate,
   onSelect,
 }: {
   month: string
   selected: string
   needByDate: Record<string, number>
   needByDateRole: Record<string, Record<Role, number>>
+  statusByDate?: Record<string, { ppdOk: boolean; ratiosOk: boolean }>
   onSelect: (iso: string) => void
 }) {
   const dates = datesInMonth(month)
@@ -54,10 +56,12 @@ export default function MonthCalendar({
           const roles = needByDateRole[iso]
           const day = Number(iso.slice(-2))
           const breakdown = roleBits(roles)
+          const status = statusByDate?.[iso]
+          const tone = !status ? (needs > 0 ? ' short' : '') : !status.ppdOk ? ' ppd-short' : !status.ratiosOk || needs > 0 ? ' short' : ' covered'
           return (
             <button
               key={iso}
-              className={`month-day${selected === iso ? ' active' : ''}${needs > 0 ? ' short' : ''}`}
+              className={`month-day${selected === iso ? ' active' : ''}${tone}`}
               type="button"
               onClick={() => onSelect(iso)}
               aria-pressed={selected === iso}
@@ -65,6 +69,7 @@ export default function MonthCalendar({
             >
               <span>{day}</span>
               <small>{needs > 0 ? `${needs} open` : 'Covered'}</small>
+              {status ? <em className="month-ratio-flag">{status.ppdOk ? 'PPD met' : 'PPD short'} · {status.ratiosOk ? 'Ratios met' : 'Ratios short'}</em> : null}
               {needs > 0 && breakdown ? <em className="month-role-bits">{breakdown}</em> : null}
             </button>
           )

@@ -62,11 +62,13 @@ export function HealthBar({
   ppd,
   ratiosMet,
   onOpen,
+  ppdLabel = 'Live PPD',
 }: {
   census: number
   ppd: number
   ratiosMet: boolean
   onOpen: () => void
+  ppdLabel?: string
 }) {
   const short = ppd < 3.2 || !ratiosMet
   return (
@@ -75,7 +77,7 @@ export function HealthBar({
         Census <strong>{census}</strong>
       </span>
       <span>
-        Live PPD <strong>{formatPpd(ppd)}</strong>
+        {ppdLabel} <strong>{formatPpd(ppd)}</strong>
       </span>
       <span>
         Ratios <strong>{ratiosMet ? 'Met' : 'Short'}</strong>

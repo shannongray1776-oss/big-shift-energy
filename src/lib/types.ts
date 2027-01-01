@@ -18,6 +18,7 @@ export type DemoTab =
   | 'accounts'
   | 'requests'
   | 'announcements'
+  | 'review'
 export type FloorFilter = 'all' | Floor
 export type CensusScope = 'day' | 'following'
 export type AbsenceKind = 'calloff' | 'ncns'

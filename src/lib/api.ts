@@ -12,6 +12,8 @@ export interface ApiFacilityMembership {
   billing_status?: string
   role: 'owner_admin' | 'scheduler' | 'staff' | 'agency'
   staff_role?: 'RN' | 'LPN' | 'CNA' | null
+  views?: Array<'staff' | 'supervisor' | 'admin' | 'agency'>
+  defaultView?: 'staff' | 'supervisor' | 'admin' | 'agency'
 }
 
 export interface SessionPayload {
@@ -21,6 +23,12 @@ export interface SessionPayload {
 }
 
 const PRODUCTION_API = 'https://bse-api-0u85.onrender.com'
+
+let currentAppView = ''
+
+export function setApiView(view: string) {
+  currentAppView = view
+}
 
 function resolveApiBase(): string {
   const configured = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '')
@@ -53,6 +61,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, facility
   const headers = new Headers(init.headers)
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   if (facilityId) headers.set('X-Facility-Id', facilityId)
+  if (currentAppView) headers.set('X-View', currentAppView)
   const response = await fetch(apiUrl(path), {
     ...init,
     headers,

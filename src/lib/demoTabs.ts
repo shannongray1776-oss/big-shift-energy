@@ -13,6 +13,8 @@ const TAB_ALIASES: Record<string, DemoTab> = {
   announcements: 'announcements',
   chat: 'chat',
   calloffs: 'calloffs',
+  review: 'review',
+  'change-review': 'review',
 }
 
 export function demoTabFromRequest(value: string | null | undefined): DemoTab | '' {
