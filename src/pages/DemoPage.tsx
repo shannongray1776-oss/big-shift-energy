@@ -1881,7 +1881,6 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
             onEmail={emailSignedPto}
             savedSignature={typeof localStorage === 'undefined' ? '' : localStorage.getItem('bse.signature') || ''}
             signerName={live?.userName || ''}
-            onSaveSignature={(png) => localStorage.setItem('bse.signature', png)}
           />
         ) : null}
 
@@ -1963,6 +1962,9 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
             setAccountEmails(saveAccountEmail(viewerEmailId, email, accountEmails))
             showToast(email.trim() ? `Email saved as ${email.trim().toLowerCase()}.` : 'Email cleared for this account.')
           }}
+          savedSignature={typeof localStorage === 'undefined' ? '' : localStorage.getItem('bse.signature') || ''}
+          signerName={live?.userName || ''}
+          onSaveSignature={view === 'admin' || view === 'supervisor' ? (png) => localStorage.setItem('bse.signature', png) : undefined}
           onClose={() => setEmailSheetOpen(false)}
         />
       ) : null}

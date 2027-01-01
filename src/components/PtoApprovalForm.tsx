@@ -4,8 +4,9 @@ import { datesInRange } from '../lib/pto'
 import type { PtoRequest } from '../lib/types'
 
 function noteText(value?: string) {
-  const text = String(value || '').trim()
-  return text || 'None'
+  const text = String(value || '').replace(/\s+/g, ' ').trim()
+  if (!text) return 'None'
+  return text.length > 220 ? `${text.slice(0, 219).trim()}…` : text
 }
 
 function statusStamp(status: PtoRequest['status']) {
@@ -63,7 +64,9 @@ export default function PtoApprovalForm({
   const contact = [facilityAddress, facilityPhone].filter(Boolean).join(' · ')
   const shift = SHIFTS.find((item) => item.id === request.shift)
   const hours = FULL_SHIFT_HOURS
-  const rows = datesInRange(request.startDate, request.endDate)
+  const allRows = datesInRange(request.startDate, request.endDate)
+  const rows = allRows.length > 8 ? allRows.slice(0, 8) : allRows
+  const hiddenDates = Math.max(0, allRows.length - rows.length)
   const title = approverTitle(approvedBy, approvedByTitle)
 
   useEffect(() => {
@@ -155,9 +158,14 @@ export default function PtoApprovalForm({
                 <td>{request.status === 'approved' ? 'Removed from schedule' : stamp}</td>
               </tr>
             ))}
+            {hiddenDates ? (
+              <tr>
+                <td colSpan={5}>{hiddenDates} more dates removed from schedule</td>
+              </tr>
+            ) : null}
             <tr className="pto-total-row">
               <td colSpan={3}>Total hours</td>
-              <td>{(rows.length * hours).toFixed(1)}</td>
+              <td>{(allRows.length * hours).toFixed(1)}</td>
               <td />
             </tr>
           </tbody>
