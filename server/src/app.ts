@@ -8,7 +8,8 @@ import { pool, withBypass, withTenant, withUser, type DbClient } from './db.js'
 import { env, stripeCheckoutEnabled } from './env.js'
 import { createCheckoutSessionForFacility, handleStripeEvent, syncAdditionalBuildingBilling } from './stripeBilling.js'
 import { createLiveStripeGateway } from './stripeClient.js'
-import { manualStaffEmail, passwordResetEmail, sendAppEmail } from './mail.js'
+import { brandedEmailHtml, manualStaffEmail, passwordResetEmail, sendAppEmail } from './mail.js'
+import { renderSignedPtoPdf } from './ptoApprovalPdf.js'
 import { publicPushConfig, sendPush } from './push.js'
 import { loadFacility, loadSnapshot, saveSnapshot, type MembershipRole } from './snapshot.js'
 
@@ -1154,6 +1155,58 @@ export function createApp() {
         sent,
         feedback: enabled ? `Email all staff sent to ${sent} account${sent === 1 ? '' : 's'}.` : 'Email is currently on hold and nothing was sent.',
       })
+    }),
+  )
+
+  app.post(
+    '/api/pto/email-signed',
+    requireAuth,
+    requireFacility,
+    requireRole('owner_admin', 'scheduler'),
+    asyncHandler(async (req, res) => {
+      const enabled = process.env.MANUAL_EMAILS_ENABLED === '1'
+      const email = String(req.body?.email || '')
+      if (!email) {
+        res.status(400).json({ error: 'No email on file for this employee.' })
+        return
+      }
+      if (!enabled) {
+        res.status(409).json({ error: 'Email is currently on hold and nothing was sent.', held: true })
+        return
+      }
+      if (!req.body?.signaturePng || !req.body?.signerName) {
+        res.status(409).json({ error: 'Sign the approval before emailing it to the staff member.' })
+        return
+      }
+      const facility = await withTenant(req.facilityId!, req.userId!, async (client) => {
+        const result = await client.query(`SELECT name FROM facilities WHERE id = $1`, [req.facilityId])
+        return String(result.rows[0]?.name || 'Facility')
+      })
+      const pdf = await renderSignedPtoPdf({
+        facilityName: facility,
+        requestId: String(req.body?.id || ''),
+        staffName: String(req.body?.staffName || ''),
+        role: String(req.body?.role || ''),
+        kind: String(req.body?.kind || 'PTO'),
+        dates: String(req.body?.dates || ''),
+        shift: String(req.body?.shift || ''),
+        zone: String(req.body?.zone || ''),
+        note: String(req.body?.note || ''),
+        signerName: String(req.body.signerName),
+        signerTitle: String(req.body?.signerTitle || ''),
+        signedAt: String(req.body?.signedAt || ''),
+        signaturePng: String(req.body.signaturePng),
+      })
+      const subject = 'Your PTO request has been approved'
+      const text = 'Your PTO request has been approved. The signed approval form is attached for your records.'
+      const result = await sendAppEmail({
+        to: email,
+        subject,
+        text,
+        html: brandedEmailHtml(`<p>${text}</p>`),
+        attachments: [{ filename: 'pto-approval.pdf', content: pdf.toString('base64') }],
+      })
+      res.json({ ok: true, sent: result.sent || result.logged ? 1 : 0, recipient: email })
     }),
   )
 
