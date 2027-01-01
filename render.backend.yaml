@@ -24,3 +24,17 @@ services:
         fromDatabase:
           name: bse-db
           property: connectionString
+
+  - type: web
+    name: big-shift-energy
+    runtime: static
+    branch: main
+    buildCommand: npm ci && npm run build && mkdir -p dist/demo && cp dist/index.html dist/demo/index.html
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://bse-api-0u85.onrender.com/api/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
