@@ -5,5 +5,6 @@ Disallow: /login
 Disallow: /join
 Disallow: /forgot-password
 Disallow: /reset-password
+Disallow: /billing
 
 Sitemap: https://bigshiftenergy.app/sitemap.xml

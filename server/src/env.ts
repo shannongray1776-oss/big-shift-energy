@@ -16,6 +16,15 @@ export const env = {
     .map((item) => item.trim())
     .filter(Boolean),
   billingEnforce: process.env.BILLING_ENFORCE === 'true',
+  stripeSecretKey: process.env.STRIPE_SECRET_KEY || '',
+  stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
+  stripePublishableKey: process.env.STRIPE_PUBLISHABLE_KEY || '',
+  stripeTaxRateId: process.env.STRIPE_TAX_RATE_ID || '',
+  foundingInviteCodes: process.env.FOUNDING_INVITE_CODES || '',
   nodeEnv: process.env.NODE_ENV || 'development',
   isProd: process.env.NODE_ENV === 'production',
+}
+
+export function stripeCheckoutEnabled(): boolean {
+  return Boolean(env.stripeSecretKey)
 }

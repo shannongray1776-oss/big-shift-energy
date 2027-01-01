@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import BrandWordmark from '../components/BrandWordmark'
 import ComingSoon from '../components/ComingSoon'
-import { apiAvailable, apiFetch, type SessionPayload } from '../lib/api'
+import { ApiError, apiAvailable, apiFetch, type SessionPayload } from '../lib/api'
 import type { Announcement } from '../lib/announcements'
 import type { StoredJoinCodes } from '../lib/joinCodes'
 import type { ChatMessage, DemoState, DemoView } from '../lib/types'
@@ -40,6 +40,7 @@ export default function AppPage() {
   const [offline, setOffline] = useState(false)
   const [syncNonce, setSyncNonce] = useState(0)
   const [apiReady, setApiReady] = useState<boolean | null>(null)
+  const [billingRequired, setBillingRequired] = useState(false)
 
   async function load(facilityId?: string | null) {
     const me = await apiFetch<SessionPayload>('/api/auth/me')
@@ -49,8 +50,18 @@ export default function AppPage() {
       setSnapshot(null)
       return
     }
-    const next = await apiFetch<SnapshotPayload>('/api/snapshot', {}, current)
-    setSnapshot(next)
+    try {
+      const next = await apiFetch<SnapshotPayload>('/api/snapshot', {}, current)
+      setBillingRequired(false)
+      setSnapshot(next)
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 402 || err.billingRequired)) {
+        setBillingRequired(true)
+        setSnapshot(null)
+        return
+      }
+      throw err
+    }
   }
 
   useEffect(() => {
@@ -101,6 +112,8 @@ export default function AppPage() {
   if (!apiReady) return <ComingSoon />
 
   if (!session) return <Navigate to="/login" replace />
+
+  if (billingRequired) return <Navigate to="/billing" replace />
 
   const membership = session.facilities.find((item) => item.id === session.currentFacilityId) ?? session.facilities[0]
 

@@ -1320,6 +1320,11 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
               Guide
             </button>
           ) : null}
+          {isLive && view === 'admin' && !preview ? (
+            <a className="hp-icon-btn" href="/billing">
+              Billing
+            </a>
+          ) : null}
           <button className="hp-icon-btn" type="button" onClick={resetDemo}>
             {isLive ? 'Sign out' : 'Reset'}
           </button>

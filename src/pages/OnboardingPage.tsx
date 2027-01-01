@@ -1,5 +1,6 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { apiFetch } from '../lib/api'
 import BrandWordmark from '../components/BrandWordmark'
 import LegalFooter from '../components/LegalFooter'
 import StaffJoinFlyer from '../components/StaffJoinFlyer'
@@ -45,13 +46,20 @@ const STEPS = [
 export default function OnboardingPage() {
   const [params] = useSearchParams()
   const initialPlan = planFromQuery(params.get('plan'))
+  const initialInterval = params.get('interval') === 'annual' || params.get('interval') === 'year' ? 'year' : 'month'
   const [step, setStep] = useState(1)
-  const [draft, setDraft] = useState<OnboardingDraft>(() => emptyOnboardingDraft(initialPlan))
+  const [draft, setDraft] = useState<OnboardingDraft>(() => emptyOnboardingDraft(initialPlan === 'founding' ? 'standard' : initialPlan))
   const [errors, setErrors] = useState<string[]>([])
   const [reading, setReading] = useState(false)
   const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle')
   const [submitError, setSubmitError] = useState(LEAD_FAILURE_MESSAGE)
   const [mailto, setMailto] = useState('')
+  const [checkoutEnabled, setCheckoutEnabled] = useState(false)
+  const [interval, setInterval] = useState<'month' | 'year'>(initialInterval)
+  const [agencySync, setAgencySync] = useState(false)
+  const [password, setPassword] = useState('')
+  const [foundingCode, setFoundingCode] = useState('')
+  const [foundingUnlocked, setFoundingUnlocked] = useState(false)
 
   const joinUrl = useMemo(() => joinUrlForCode(draft.joinCode || 'BSE-0000'), [draft.joinCode])
   const agencyJoinUrl = useMemo(
@@ -59,6 +67,12 @@ export default function OnboardingPage() {
     [draft.agencyJoinCode],
   )
   const stripeUrl = stripeUrlForPlan(draft.plan)
+
+  useEffect(() => {
+    void apiFetch<{ checkoutEnabled: boolean }>('/api/billing/config')
+      .then((config) => setCheckoutEnabled(Boolean(config.checkoutEnabled)))
+      .catch(() => setCheckoutEnabled(false))
+  }, [])
 
   function update<K extends keyof OnboardingDraft>(field: K, value: OnboardingDraft[K]) {
     setDraft((current) => ({ ...current, [field]: value }))
@@ -71,6 +85,8 @@ export default function OnboardingPage() {
   function goNext() {
     if (step === 1) {
       const nextErrors = validateFacilityStep(draft)
+      if (checkoutEnabled && password.length < 8) nextErrors.push('Create a password of at least 8 characters.')
+      if (draft.plan === 'founding' && !foundingUnlocked) nextErrors.push('Enter a valid founding invitation code.')
       setErrors(nextErrors)
       if (nextErrors.length > 0) return
     }
@@ -153,12 +169,60 @@ export default function OnboardingPage() {
     }
     setStatus('sending')
     try {
+      if (checkoutEnabled) {
+        if (password.length < 8) throw new Error('Create a password of at least 8 characters.')
+        if (draft.plan === 'founding' && !foundingUnlocked) {
+          throw new Error('Founding Facilities are available by invitation only.')
+        }
+        try {
+          await apiFetch('/api/auth/register', {
+            method: 'POST',
+            body: JSON.stringify({
+              email: draft.workEmail,
+              password,
+              name: draft.contactName,
+            }),
+          })
+        } catch (error) {
+          const message = error instanceof Error ? error.message : ''
+          if (!/already exists/i.test(message)) throw error
+        }
+        await apiFetch('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email: draft.workEmail, password }),
+        })
+        const created = await apiFetch<{ facility: { id: string } }>('/api/facilities', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: draft.facilityName,
+            state: draft.state === PA_STATE_LABEL ? 'PA' : draft.state,
+            beds: Number(draft.census) || 0,
+            plan: draft.plan,
+            interval,
+            agencySync: interval === 'month' && agencySync,
+            foundingInviteCode: foundingCode,
+          }),
+        })
+        await submitOnboarding(payload).catch(() => undefined)
+        const checkout = await apiFetch<{ url: string }>('/api/billing/checkout', {
+          method: 'POST',
+          body: JSON.stringify({
+            facilityId: created.facility.id,
+            plan: draft.plan,
+            interval,
+            agencySync: interval === 'month' && agencySync,
+            foundingInviteCode: foundingCode,
+          }),
+        })
+        window.location.assign(checkout.url)
+        return
+      }
       await submitOnboarding(payload)
       setStatus('success')
       if (stripeUrl) window.location.assign(stripeUrl)
     } catch (error) {
       setMailto(buildOnboardingMailto(payload))
-      setSubmitError(leadSubmitErrorMessage(error))
+      setSubmitError(error instanceof Error && checkoutEnabled ? error.message : leadSubmitErrorMessage(error))
       setStatus('error')
     }
   }
@@ -261,11 +325,98 @@ export default function OnboardingPage() {
                   onChange={(event) => update('workEmail', event.target.value)}
                 />
               </div>
+              {checkoutEnabled ? (
+                <div className="field">
+                  <label htmlFor="ob-password">Password</label>
+                  <input
+                    id="ob-password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                </div>
+              ) : null}
             </div>
             <p className="muted" data-testid="billing-interval">
-              Billing interval: monthly. Standard is $199/month for the first building, with a 14-day free trial and a
-              card required. Annual billing is arranged by inquiry at shannon@bigshiftenergy.app.
+              {interval === 'year'
+                ? 'Billing interval: annual. Standard is $1,990/year for the first building, with a 14-day free trial and a card required. Add-ons on annual billing are arranged by inquiry at shannon@bigshiftenergy.app.'
+                : 'Billing interval: monthly. Standard is $199/month for the first building, with a 14-day free trial and a card required.'}
             </p>
+            {draft.plan === 'standard' ? (
+              <div className="plan-pick">
+                <button
+                  className={`plan-card${interval === 'month' ? ' is-selected' : ''}`}
+                  type="button"
+                  data-testid="interval-month"
+                  onClick={() => setInterval('month')}
+                >
+                  <strong>Monthly</strong>
+                  <span>$199/month</span>
+                </button>
+                <button
+                  className={`plan-card${interval === 'year' ? ' is-selected' : ''}`}
+                  type="button"
+                  data-testid="interval-year"
+                  onClick={() => {
+                    setInterval('year')
+                    setAgencySync(false)
+                  }}
+                >
+                  <strong>Annual</strong>
+                  <span>$1,990/year</span>
+                </button>
+              </div>
+            ) : null}
+            {draft.plan === 'standard' && interval === 'month' ? (
+              <label className="field full">
+                <input
+                  type="checkbox"
+                  checked={agencySync}
+                  onChange={(event) => setAgencySync(event.target.checked)}
+                />{' '}
+                Add the AI Staffing Assistant for $99/month per building
+              </label>
+            ) : null}
+            {draft.plan === 'standard' && interval === 'year' ? (
+              <p className="muted">
+                The AI Staffing Assistant and other annual add-ons stay on the inquiry form at shannon@bigshiftenergy.app.
+              </p>
+            ) : null}
+            <div className="field full">
+              <label htmlFor="ob-founding-code">Founding invitation code</label>
+              <input
+                id="ob-founding-code"
+                value={foundingCode}
+                onChange={(event) => {
+                  setFoundingCode(event.target.value)
+                  setFoundingUnlocked(false)
+                  if (draft.plan === 'founding') update('plan', 'standard')
+                }}
+              />
+              <button
+                className="btn btn-ghost btn-small"
+                type="button"
+                onClick={() => {
+                  void apiFetch('/api/billing/founding-invite', {
+                    method: 'POST',
+                    body: JSON.stringify({ code: foundingCode }),
+                  })
+                    .then(() => {
+                      setFoundingUnlocked(true)
+                      update('plan', 'founding')
+                      setErrors([])
+                    })
+                    .catch(() => {
+                      setFoundingUnlocked(false)
+                      update('plan', 'standard')
+                      setErrors(['That founding invitation code is not valid.'])
+                    })
+                }}
+              >
+                Check invitation code
+              </button>
+            </div>
             <div className="plan-pick">
               <PlanCard
                 plan="standard"
@@ -274,13 +425,15 @@ export default function OnboardingPage() {
                 body={STANDARD_PLAN_LABEL}
                 onSelect={() => update('plan', 'standard')}
               />
-              <PlanCard
-                plan="founding"
-                selected={draft.plan === 'founding'}
-                title="Founding Facilities"
-                body={FOUNDING_PLAN_LABEL}
-                onSelect={() => update('plan', 'founding')}
-              />
+              {foundingUnlocked ? (
+                <PlanCard
+                  plan="founding"
+                  selected={draft.plan === 'founding'}
+                  title="Founding Facilities"
+                  body={FOUNDING_PLAN_LABEL}
+                  onSelect={() => update('plan', 'founding')}
+                />
+              ) : null}
             </div>
           </section>
         ) : null}
@@ -451,11 +604,11 @@ export default function OnboardingPage() {
                     className="btn btn-primary"
                     type="submit"
                     disabled={status === 'sending'}
-                    data-testid={stripeUrl ? 'onboarding-checkout' : 'onboarding-submit'}
+                    data-testid={checkoutEnabled || stripeUrl ? 'onboarding-checkout' : 'onboarding-submit'}
                   >
                     {status === 'sending'
                       ? 'Sending…'
-                      : stripeUrl
+                      : checkoutEnabled || stripeUrl
                         ? 'Submit setup and continue to checkout'
                         : 'Submit facility setup'}
                   </button>
