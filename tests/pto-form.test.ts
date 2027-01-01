@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { PTO_KINDS } from '../src/lib/pto'
+import { markAssignmentsForPto, PTO_KINDS } from '../src/lib/pto'
 import { renderSignedPtoPdf } from '../server/src/ptoApprovalPdf'
 
 describe('PTO approval form', () => {
@@ -20,6 +20,64 @@ describe('PTO approval form', () => {
     expect(source).toContain('Confidential Personnel Record')
     expect(source).not.toContain('Huntingdon Park')
     expect(source).not.toContain('Big Shift Energy</p>')
+  })
+
+  it('marks PTO by staff account id when the schedule row is linked', () => {
+    const marked = markAssignmentsForPto([
+      {
+        id: 'a1',
+        name: 'Wendy Drenning',
+        staffId: 'acct-drenning',
+        role: 'CNA',
+        zone: '1st Floor',
+        shift: '1',
+        date: '2026-12-21',
+        length: 1,
+        kind: 'regular',
+        calledOff: false,
+      },
+    ], {
+      id: 'pto-1',
+      kind: 'PTO',
+      status: 'approved',
+      staffName: 'W. Drenning',
+      staffId: 'acct-drenning',
+      role: 'CNA',
+      startDate: '2026-12-21',
+      endDate: '2026-12-21',
+      shift: '1',
+      zone: '1st Floor',
+      note: '',
+    })
+    expect(marked[0]?.pto).toBe(true)
+  })
+
+  it('falls back to the schedule name when a staff id is missing', () => {
+    const marked = markAssignmentsForPto([
+      {
+        id: 'a2',
+        name: 'W. Drenning',
+        role: 'CNA',
+        zone: '1st Floor',
+        shift: '1',
+        date: '2026-12-21',
+        length: 1,
+        kind: 'regular',
+        calledOff: false,
+      },
+    ], {
+      id: 'pto-2',
+      kind: 'PTO',
+      status: 'approved',
+      staffName: 'W. Drenning',
+      role: 'CNA',
+      startDate: '2026-12-21',
+      endDate: '2026-12-21',
+      shift: '1',
+      zone: '1st Floor',
+      note: '',
+    })
+    expect(marked[0]?.pto).toBe(true)
   })
 
   it('renders a signed approval PDF', async () => {

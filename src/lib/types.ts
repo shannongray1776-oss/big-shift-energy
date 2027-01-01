@@ -40,6 +40,7 @@ export type ShiftRequestStatus = 'pending' | 'approved' | 'declined'
 export interface Assignment {
   id: string
   name: string
+  staffId?: string
   role: Role
   /** House for RNs; 1st Floor or 2nd Floor for LPNs and CNAs. */
   zone: Zone
@@ -67,6 +68,7 @@ export interface Assignment {
 export interface CallOffRecord {
   id: string
   name: string
+  staffId?: string
   role: Role
   date: string
   shift: ShiftId
@@ -166,6 +168,7 @@ export interface PtoRequest {
   kind: PtoKind
   status: PtoStatus
   staffName: string
+  staffId?: string
   role: Role
   startDate: string
   endDate: string

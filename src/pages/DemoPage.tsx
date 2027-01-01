@@ -54,7 +54,9 @@ import {
   createLocalEmailSendStore,
   diffNewlyOpenedNeeds,
   loadEmailAlertLog,
+  loadAccountEmails,
   loadEmailAlertPrefs,
+  saveAccountEmail,
   queueDemoEmailAlerts,
   saveEmailAlertPrefs,
   simulateDemoEmailDelivery,
@@ -345,9 +347,10 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
           ? 'No new alerts.'
           : 'Unread Team Chat messages'
   const effectiveView = preview ? previewViewForStaff(preview.staff) : view
+  const [accountEmails, setAccountEmails] = useState<Record<string, string>>(() => loadAccountEmails())
   const emailAccounts = useMemo(
-    () => staffEmailAccounts(staffDirectoryFromAssignments(state.assignments), emailPrefs),
-    [state.assignments, emailPrefs],
+    () => staffEmailAccounts(staffDirectoryFromAssignments(state.assignments), emailPrefs, accountEmails),
+    [state.assignments, emailPrefs, accountEmails],
   )
   const viewerEmailAccount = preview
     ? emailAccounts.find((item) => item.id === preview.staff.id)
@@ -792,6 +795,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     const assignment: Assignment = {
       id: `asg-live-${Date.now()}`,
       name: input.name.trim(),
+      staffId: input.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-'),
       role: input.role,
       zone,
       shift: input.shift,
@@ -1217,6 +1221,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     const record: CallOffRecord = {
       id: `co-live-${Date.now()}`,
       name: assignment.name,
+      staffId: assignment.staffId,
       role: assignment.role,
       date: assignment.date,
       shift: assignment.shift,
@@ -1953,6 +1958,10 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
           enabled={viewerEmailEnabled}
           lastDelivery={lastEmailDelivery}
           onToggle={toggleViewerEmailAlerts}
+          onSaveEmail={(email) => {
+            setAccountEmails(saveAccountEmail(viewerEmailId, email, accountEmails))
+            showToast(email.trim() ? `Email saved as ${email.trim().toLowerCase()}.` : 'Email cleared for this account.')
+          }}
           onClose={() => setEmailSheetOpen(false)}
         />
       ) : null}
@@ -1968,7 +1977,13 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
       ) : null}
 
       {modal === 'add' ? (
-        <AddStaffModal defaultFloor={addFloor} defaultShift={mobileShift} onClose={() => setModal(null)} onSave={addStaff} />
+        <AddStaffModal
+          defaultFloor={addFloor}
+          defaultShift={mobileShift}
+          staffNames={[...new Set(state.assignments.filter((item) => item.kind !== 'agency').map((item) => item.name))]}
+          onClose={() => setModal(null)}
+          onSave={addStaff}
+        />
       ) : null}
 
       {modal === 'hours' ? <AddHoursModal onClose={() => setModal(null)} onSave={addHours} /> : null}
@@ -2136,11 +2151,13 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
 function AddStaffModal({
   defaultFloor,
   defaultShift,
+  staffNames,
   onClose,
   onSave,
 }: {
   defaultFloor: Floor
   defaultShift: ShiftId
+  staffNames: string[]
   onClose: () => void
   onSave: (input: {
     name: string
@@ -2172,7 +2189,10 @@ function AddStaffModal({
         <div className="form-grid">
           <div className="field full">
             <label htmlFor="staff-name">Name</label>
-            <input id="staff-name" required value={name} onChange={(event) => setName(event.target.value)} />
+            <input id="staff-name" required list="active-staff-accounts" value={name} onChange={(event) => setName(event.target.value)} />
+            <datalist id="active-staff-accounts">
+              {staffNames.map((item) => <option key={item} value={item} />)}
+            </datalist>
           </div>
         </div>
         <div className="picker-block">
