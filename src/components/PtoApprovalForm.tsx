@@ -1,73 +1,203 @@
-import BrandMark from './BrandMark'
-import { FACILITY_NAME, shiftLabel } from '../lib/staffing'
-import { ptoDateLabel } from '../lib/pto'
+import { useEffect, useRef, useState } from 'react'
+import { FACILITY_NAME, FULL_SHIFT_HOURS, SHIFTS, shiftLabel } from '../lib/staffing'
+import { datesInRange } from '../lib/pto'
 import type { PtoRequest } from '../lib/types'
 
-export default function PtoApprovalForm({ request, facilityName = FACILITY_NAME }: { request: PtoRequest; facilityName?: string }) {
+function noteText(value?: string) {
+  const text = String(value || '').trim()
+  return text || 'None'
+}
+
+function statusStamp(status: PtoRequest['status']) {
+  if (status === 'declined') return 'DENIED'
+  if (status === 'pending') return 'PENDING'
+  return 'APPROVED'
+}
+
+function formatDay(value: string) {
+  return new Date(`${value}T12:00:00`).toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
+function formatStamp(value: Date) {
+  return `${value.toLocaleString('en-US', {
+    timeZone: 'America/New_York',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })} ET`
+}
+
+function approverTitle(name: string, role: string) {
+  if (/^shannon gray$/i.test(name.trim())) return 'Assistant Director of Nursing'
+  return role
+}
+
+export default function PtoApprovalForm({
+  request,
+  facilityName = FACILITY_NAME,
+  facilityLogo = '',
+  facilityAddress = '',
+  facilityPhone = '',
+  approvedBy = '',
+  approvedByTitle = '',
+}: {
+  request: PtoRequest
+  facilityName?: string
+  facilityLogo?: string
+  facilityAddress?: string
+  facilityPhone?: string
+  approvedBy?: string
+  approvedByTitle?: string
+}) {
+  const stageRef = useRef<HTMLDivElement>(null)
+  const sheetRef = useRef<HTMLElement>(null)
+  const stamp = statusStamp(request.status)
+  const [generated] = useState(() => formatStamp(new Date()))
+  const contact = [facilityAddress, facilityPhone].filter(Boolean).join(' · ')
+  const shift = SHIFTS.find((item) => item.id === request.shift)
+  const hours = FULL_SHIFT_HOURS
+  const rows = datesInRange(request.startDate, request.endDate)
+  const title = approverTitle(approvedBy, approvedByTitle)
+
+  useEffect(() => {
+    const fit = () => {
+      const stage = stageRef.current
+      const sheet = sheetRef.current
+      if (!stage || !sheet || window.matchMedia('print').matches) return
+      sheet.style.transform = 'none'
+      stage.style.width = '8.5in'
+      stage.style.height = 'auto'
+      const available = Math.max(280, stage.parentElement?.clientWidth || window.innerWidth - 16)
+      const scale = Math.min(1, available / sheet.offsetWidth)
+      sheet.style.transform = `scale(${scale})`
+      stage.style.width = `${sheet.offsetWidth * scale}px`
+      stage.style.height = `${sheet.offsetHeight * scale}px`
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    const reset = () => {
+      if (sheetRef.current) sheetRef.current.style.transform = 'none'
+      if (stageRef.current) {
+        stageRef.current.style.width = 'auto'
+        stageRef.current.style.height = 'auto'
+      }
+    }
+    window.addEventListener('beforeprint', reset)
+    return () => {
+      window.removeEventListener('resize', fit)
+      window.removeEventListener('beforeprint', reset)
+    }
+  }, [request.id])
+
   return (
-    <article className="print-root pto-approval-form" data-testid="pto-approval-form">
-      <header className="pto-form-head">
-        <BrandMark size={42} />
-        <div>
-          <p className="eyebrow">Big Shift Energy</p>
-          <h2>PTO Request Approval Form</h2>
-          <p className="muted">{facilityName}</p>
+    <div className="pto-form-stage" ref={stageRef}>
+      <article className="print-root pto-approval-form" data-testid="pto-approval-form" ref={sheetRef}>
+        <header className="pto-letterhead">
+          {facilityLogo ? <img src={facilityLogo} alt={facilityName} /> : null}
+          <div>
+            <p className="pto-facility-name">{facilityName}</p>
+            {contact ? <p className="pto-facility-contact">{contact}</p> : null}
+          </div>
+        </header>
+        <div className="pto-doc-title">
+          <div />
+          <h2>Paid Time Off / Time-Off Request Approval</h2>
+          <div className="pto-doc-meta">
+            <div>Request ID: {request.id}</div>
+            <div>Generated: {generated}</div>
+          </div>
         </div>
-      </header>
+        <div className={`pto-stamp ${stamp.toLowerCase()}`}>{stamp}</div>
 
-      <dl className="pto-form-grid">
-        <div>
-          <dt>Employee name</dt>
-          <dd>{request.staffName}</dd>
-        </div>
-        <div>
-          <dt>Role</dt>
-          <dd>{request.role}</dd>
-        </div>
-        <div>
-          <dt>Request type</dt>
-          <dd>{request.kind}</dd>
-        </div>
-        <div>
-          <dt>Approval status</dt>
-          <dd>Approved</dd>
-        </div>
-        <div>
-          <dt>Shift</dt>
-          <dd>{shiftLabel(request.shift)}</dd>
-        </div>
-        <div>
-          <dt>Date(s)</dt>
-          <dd>{ptoDateLabel(request)}</dd>
-        </div>
-        <div>
-          <dt>Unit</dt>
-          <dd>{request.zone === 'House' ? 'House (Whole Building)' : request.zone}</dd>
-        </div>
-        <div>
-          <dt>Note</dt>
-          <dd>{request.note || '—'}</dd>
-        </div>
-      </dl>
+        <h3>Employee Information</h3>
+        <table className="pto-info-table">
+          <tbody>
+            <tr>
+              <th>Employee Name</th>
+              <td>{request.staffName}</td>
+              <th>Role</th>
+              <td>{request.role}</td>
+            </tr>
+            <tr>
+              <th>Request Type</th>
+              <td>{request.kind}</td>
+              <th>Date Submitted</th>
+              <td>None</td>
+            </tr>
+          </tbody>
+        </table>
 
-      <p className="pto-form-copy">
-        This form confirms the approved time-off request for HR. Print, sign, and file with the personnel record.
-      </p>
+        <h3>Requested Time Off</h3>
+        <table className="pto-shift-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Shift</th>
+              <th>Unit/Floor</th>
+              <th>Hours</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((date) => (
+              <tr key={date}>
+                <td>{formatDay(date)}</td>
+                <td>{shiftLabel(request.shift)}{shift ? ` · ${shift.hours}` : ''}</td>
+                <td>{request.zone === 'House' ? 'House' : request.zone}</td>
+                <td>{hours.toFixed(1)}</td>
+                <td>{request.status === 'approved' ? 'Removed from schedule' : stamp}</td>
+              </tr>
+            ))}
+            <tr className="pto-total-row">
+              <td colSpan={3}>Total hours</td>
+              <td>{(rows.length * hours).toFixed(1)}</td>
+              <td />
+            </tr>
+          </tbody>
+        </table>
+        {request.note ? <p className="pto-note-line">Shift / partial-day note: {request.note}</p> : null}
 
-      <div className="pto-sign-grid">
-        <div>
-          <span>Administrator Signature</span>
-          <i />
-        </div>
-        <div>
-          <span>Printed Name &amp; Title</span>
-          <i />
-        </div>
-        <div>
-          <span>Date</span>
-          <i />
-        </div>
-      </div>
-    </article>
+        <h3>Employee Reason / Notes</h3>
+        <div className="pto-note-box">{noteText(request.note)}</div>
+
+        <h3>Admin Note</h3>
+        <div className="pto-note-box">{noteText(request.decisionNote)}</div>
+
+        <section className="pto-approval-block">
+          <h3>Approval</h3>
+          <table className="pto-info-table">
+            <tbody>
+              <tr>
+                <th>Approved By</th>
+                <td>{approvedBy || 'None'}{title ? `, ${title}` : ''}</td>
+              </tr>
+              <tr>
+                <th>Approval Date/Time</th>
+                <td>None</td>
+              </tr>
+            </tbody>
+          </table>
+          <div className="pto-sign-grid">
+            <div><div className="pto-sign-line" /><div className="pto-sign-label">Administrator / DON Signature</div></div>
+            <div><div className="pto-sign-line" /><div className="pto-sign-label">Date</div></div>
+            <div><div className="pto-sign-line" /><div className="pto-sign-label">Employee Acknowledgment Signature</div></div>
+            <div><div className="pto-sign-line" /><div className="pto-sign-label">Date</div></div>
+          </div>
+        </section>
+
+        <footer className="pto-form-footer">
+          <span>{facilityName}, Confidential Personnel Record</span>
+          <span>Page 1</span>
+          <span>Generated by Big Shift Energy</span>
+        </footer>
+      </article>
+    </div>
   )
 }
