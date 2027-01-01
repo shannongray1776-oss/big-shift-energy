@@ -9,7 +9,6 @@ import WalkthroughModal from '../components/WalkthroughModal'
 import { checkoutHrefForPlan, stripeUrlForPlan, type CheckoutPlan } from '../lib/checkout'
 import {
   AI_ASSISTANT_LEAD_INTEREST,
-  ANNUAL_LEAD_INTEREST,
   DEFAULT_LEAD_INTEREST,
   FOUNDING_LEAD_INTEREST,
   MULTI_FACILITY_LEAD_INTEREST,
@@ -668,10 +667,10 @@ export default function LandingPage() {
                   <li>Include all applicable Standard features</li>
                   <li>14-day free trial. Card required.</li>
                 </ul>
-                <p className="muted">Annual checkout is arranged by inquiry so the correct billing interval is confirmed before any charge.</p>
-                <button className="btn btn-navy" type="button" onClick={() => setLeadInterest(ANNUAL_LEAD_INTEREST)}>
-                  Ask About Annual Billing
-                </button>
+                <p className="muted">Annual checkout starts from facility setup. Add-ons on annual billing stay on the inquiry form.</p>
+                <Link className="btn btn-navy" to="/onboarding?plan=standard&interval=annual" data-testid="checkout-annual">
+                  Start Annual Trial
+                </Link>
               </article>
             </div>
 

@@ -20,10 +20,33 @@ export interface SessionPayload {
   currentFacilityId: string | null
 }
 
-const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
+const PRODUCTION_API = 'https://bse-api-0u85.onrender.com'
+
+function resolveApiBase(): string {
+  const configured = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '')
+  if (configured) return configured
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname
+    if (host === 'bigshiftenergy.app' || host === 'www.bigshiftenergy.app' || host === 'big-shift-energy.onrender.com') {
+      return PRODUCTION_API
+    }
+  }
+  return ''
+}
 
 export function apiUrl(path: string): string {
-  return `${API_BASE}${path}`
+  return `${resolveApiBase()}${path}`
+}
+
+export class ApiError extends Error {
+  status: number
+  billingRequired: boolean
+
+  constructor(message: string, status: number, billingRequired = false) {
+    super(message)
+    this.status = status
+    this.billingRequired = billingRequired
+  }
 }
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}, facilityId?: string | null): Promise<T> {
@@ -35,9 +58,9 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, facility
     headers,
     credentials: 'include',
   })
-  const data = (await response.json().catch(() => ({}))) as T & { error?: string }
+  const data = (await response.json().catch(() => ({}))) as T & { error?: string; billingRequired?: boolean }
   if (!response.ok) {
-    throw new Error(data.error || `Request failed (${response.status})`)
+    throw new ApiError(data.error || `Request failed (${response.status})`, response.status, Boolean(data.billingRequired))
   }
   return data
 }

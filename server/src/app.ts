@@ -1,11 +1,13 @@
 import cookieParser from 'cookie-parser'
 import cors from 'cors'
 import express, { type NextFunction, type Request, type Response } from 'express'
-import { billingAllowsAccess } from './billing.js'
+import { billingAllowsAccess, checkoutBlockReason, isFoundingInviteValid, normalizeCheckoutSelection } from './billing.js'
 import { generateAdminJoinCode, generateAgencyJoinCode, generateStaffJoinCode, normalizeJoinCode } from './codes.js'
 import { hashPassword, hashToken, normalizeEmail, randomToken, verifyPassword } from './crypto.js'
 import { pool, withBypass, withTenant, withUser, type DbClient } from './db.js'
-import { env } from './env.js'
+import { env, stripeCheckoutEnabled } from './env.js'
+import { createCheckoutSessionForFacility, handleStripeEvent, syncAdditionalBuildingBilling } from './stripeBilling.js'
+import { createLiveStripeGateway } from './stripeClient.js'
 import { manualStaffEmail, passwordResetEmail, sendAppEmail } from './mail.js'
 import { publicPushConfig, sendPush } from './push.js'
 import { loadFacility, loadSnapshot, saveSnapshot, type MembershipRole } from './snapshot.js'
@@ -108,7 +110,7 @@ async function requireFacility(req: AuthedRequest, res: Response, next: NextFunc
     return
   }
   if (!billingAllowsAccess(facility.billing_status)) {
-    res.status(402).json({ error: 'This building needs an active subscription.' })
+    res.status(402).json({ error: 'Update billing to keep using this building.', billingRequired: true })
     return
   }
   req.facilityId = requested
@@ -160,6 +162,7 @@ async function createFacilityForOwner(
     beds?: number
     units?: string[]
     customMinimums?: Record<string, unknown>
+    plan?: 'standard' | 'founding'
   },
 ) {
   const facility = await client.query(
@@ -188,7 +191,10 @@ async function createFacilityForOwner(
     `INSERT INTO facility_memberships (user_id, facility_id, role) VALUES ($1,$2,'owner_admin')`,
     [userId, row.id],
   )
-  await client.query(`INSERT INTO subscriptions (facility_id, status, plan) VALUES ($1,'trialing','founding')`, [row.id])
+  await client.query(`INSERT INTO subscriptions (facility_id, status, plan) VALUES ($1,'trialing',$2)`, [
+    row.id,
+    input.plan === 'founding' ? 'founding' : 'standard',
+  ])
   const codes = {
     staff: generateStaffJoinCode(),
     agency: generateAgencyJoinCode(),
@@ -212,12 +218,54 @@ export function createApp() {
       credentials: true,
     }),
   )
+  app.post(
+    '/api/stripe/webhook',
+    express.raw({ type: 'application/json' }),
+    asyncHandler(async (req, res) => {
+      if (!stripeCheckoutEnabled() || !env.stripeWebhookSecret) {
+        res.status(503).json({ error: 'Stripe webhooks are not configured.' })
+        return
+      }
+      const signature = req.header('stripe-signature')
+      if (!signature || !Buffer.isBuffer(req.body)) {
+        res.status(400).json({ error: 'Missing Stripe signature.' })
+        return
+      }
+      let event
+      try {
+        event = createLiveStripeGateway().constructEvent(req.body, signature, env.stripeWebhookSecret)
+      } catch {
+        res.status(400).json({ error: 'Stripe signature verification failed.' })
+        return
+      }
+      const result = await handleStripeEvent(createLiveStripeGateway(), event)
+      res.json({ received: true, duplicate: result.duplicate })
+    }),
+  )
   app.use(express.json({ limit: '2mb' }))
   app.use(cookieParser(env.sessionSecret))
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, service: 'big-shift-energy-api' })
   })
+
+  app.get('/api/billing/config', (_req, res) => {
+    res.json({
+      checkoutEnabled: stripeCheckoutEnabled(),
+      publishableKey: env.stripePublishableKey || null,
+    })
+  })
+
+  app.post(
+    '/api/billing/founding-invite',
+    asyncHandler(async (req, res) => {
+      if (!isFoundingInviteValid(String(req.body?.code || ''))) {
+        res.status(403).json({ error: 'That founding invitation code is not valid.' })
+        return
+      }
+      res.json({ ok: true })
+    }),
+  )
 
   app.post(
     '/api/auth/register',
@@ -398,6 +446,19 @@ export function createApp() {
         res.status(400).json({ error: 'Census is counts only. Resident records are not stored.' })
         return
       }
+      const selection = normalizeCheckoutSelection({
+        plan: req.body?.plan,
+        interval: req.body?.interval,
+        agencySync: req.body?.agencySync,
+        foundingInviteCode: req.body?.foundingInviteCode,
+      })
+      if (selection.plan === 'founding') {
+        const blocked = checkoutBlockReason(selection)
+        if (blocked) {
+          res.status(403).json({ error: blocked })
+          return
+        }
+      }
       const created = await withBypass((client) =>
         createFacilityForOwner(client, req.userId!, {
           name,
@@ -406,12 +467,176 @@ export function createApp() {
           beds: req.body?.beds,
           units: req.body?.units,
           customMinimums: req.body?.customMinimums,
+          plan: selection.plan,
         }),
       )
       await withBypass((client) =>
         client.query(`UPDATE sessions SET current_facility_id = $2 WHERE id = $1`, [req.sessionId, created.facility.id]),
       )
-      res.status(201).json(created)
+      let billing: { synced: boolean; reason?: string } | undefined
+      if (stripeCheckoutEnabled()) {
+        try {
+          billing = await syncAdditionalBuildingBilling(createLiveStripeGateway(), {
+            userId: req.userId!,
+            newFacilityId: created.facility.id,
+          })
+        } catch (error) {
+          console.error(error)
+          billing = { synced: false, reason: 'stripe_update_failed' }
+        }
+      }
+      res.status(201).json({ ...created, billing })
+    }),
+  )
+
+  app.get(
+    '/api/billing',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const facilityId = req.header('x-facility-id') || req.facilityId
+      if (!facilityId) {
+        res.status(400).json({ error: 'Choose a building first.' })
+        return
+      }
+      const membership = await withUser(req.userId!, async (client) => {
+        const result = await client.query(
+          `SELECT role FROM facility_memberships WHERE user_id = $1 AND facility_id = $2`,
+          [req.userId, facilityId],
+        )
+        return result.rows[0] as { role: MembershipRole } | undefined
+      })
+      if (!membership || membership.role !== 'owner_admin') {
+        res.status(403).json({ error: 'Only the building owner can manage billing.' })
+        return
+      }
+      const row = await withBypass(async (client) => {
+        const result = await client.query(
+          `SELECT f.id, f.name, f.billing_status, s.plan, s.status, s.billing_interval, s.agency_sync,
+                  s.trial_end, s.current_period_end, s.stripe_customer_id
+           FROM facilities f
+           JOIN subscriptions s ON s.facility_id = f.id
+           WHERE f.id = $1`,
+          [facilityId],
+        )
+        return result.rows[0]
+      })
+      if (!row) {
+        res.status(404).json({ error: 'Building not found.' })
+        return
+      }
+      res.json({
+        facilityId: row.id,
+        facilityName: row.name,
+        status: row.status || row.billing_status,
+        plan: row.plan || 'standard',
+        interval: row.billing_interval,
+        agencySync: Boolean(row.agency_sync),
+        trialEnd: row.trial_end,
+        currentPeriodEnd: row.current_period_end,
+        checkoutEnabled: stripeCheckoutEnabled(),
+        canOpenPortal: Boolean(row.stripe_customer_id) && stripeCheckoutEnabled(),
+        accessAllowed: billingAllowsAccess(row.status || row.billing_status),
+      })
+    }),
+  )
+
+  app.post(
+    '/api/billing/checkout',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      if (!stripeCheckoutEnabled()) {
+        res.status(503).json({ error: 'Card checkout is not configured yet.', fallback: 'inquiry' })
+        return
+      }
+      const facilityId = String(req.body?.facilityId || req.header('x-facility-id') || req.facilityId || '')
+      const membership = await withUser(req.userId!, async (client) => {
+        const result = await client.query(
+          `SELECT role FROM facility_memberships WHERE user_id = $1 AND facility_id = $2`,
+          [req.userId, facilityId],
+        )
+        return result.rows[0] as { role: MembershipRole } | undefined
+      })
+      if (!membership || membership.role !== 'owner_admin') {
+        res.status(403).json({ error: 'Only the building owner can start checkout.' })
+        return
+      }
+      const selection = normalizeCheckoutSelection({
+        plan: req.body?.plan,
+        interval: req.body?.interval,
+        agencySync: req.body?.agencySync,
+        foundingInviteCode: req.body?.foundingInviteCode,
+      })
+      if (req.body?.agencySync && selection.interval === 'year') {
+        res.status(400).json({
+          error: 'Annual checkout covers the building plan only. Ask about add-ons by inquiry.',
+          fallback: 'inquiry',
+        })
+        return
+      }
+      const blocked = checkoutBlockReason(selection)
+      if (blocked) {
+        res.status(403).json({ error: blocked })
+        return
+      }
+      const facility = await withBypass(async (client) => {
+        const result = await client.query(
+          `SELECT f.name, s.stripe_customer_id
+           FROM facilities f JOIN subscriptions s ON s.facility_id = f.id
+           WHERE f.id = $1`,
+          [facilityId],
+        )
+        return result.rows[0] as { name: string; stripe_customer_id: string | null } | undefined
+      })
+      if (!facility) {
+        res.status(404).json({ error: 'Building not found.' })
+        return
+      }
+      const session = await createCheckoutSessionForFacility(createLiveStripeGateway(), {
+        facilityId,
+        userId: req.userId!,
+        email: req.userEmail || '',
+        name: req.userName || facility.name,
+        facilityName: facility.name,
+        selection,
+        existingCustomerId: facility.stripe_customer_id,
+      })
+      res.json(session)
+    }),
+  )
+
+  app.post(
+    '/api/billing/portal',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      if (!stripeCheckoutEnabled()) {
+        res.status(503).json({ error: 'Billing management is not configured yet.' })
+        return
+      }
+      const facilityId = String(req.body?.facilityId || req.header('x-facility-id') || req.facilityId || '')
+      const membership = await withUser(req.userId!, async (client) => {
+        const result = await client.query(
+          `SELECT role FROM facility_memberships WHERE user_id = $1 AND facility_id = $2`,
+          [req.userId, facilityId],
+        )
+        return result.rows[0] as { role: MembershipRole } | undefined
+      })
+      if (!membership || membership.role !== 'owner_admin') {
+        res.status(403).json({ error: 'Only the building owner can manage billing.' })
+        return
+      }
+      const customer = await withBypass(async (client) => {
+        const result = await client.query(`SELECT stripe_customer_id FROM subscriptions WHERE facility_id = $1`, [facilityId])
+        return result.rows[0]?.stripe_customer_id as string | undefined
+      })
+      if (!customer) {
+        res.status(400).json({ error: 'This building does not have a Stripe customer yet.' })
+        return
+      }
+      const portal = await createLiveStripeGateway().createPortalSession({
+        customerId: customer,
+        returnUrl: `${env.appUrl.replace(/\/$/, '')}/billing`,
+      })
+      res.json(portal)
     }),
   )
 
