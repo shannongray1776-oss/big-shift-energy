@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import BrandWordmark from '../components/BrandWordmark'
 import LeadCaptureForm from '../components/LeadCaptureForm'
@@ -8,6 +8,8 @@ import PublicHeader from '../components/PublicHeader'
 import WalkthroughModal from '../components/WalkthroughModal'
 import { checkoutHrefForPlan, stripeUrlForPlan, type CheckoutPlan } from '../lib/checkout'
 import {
+  AI_ASSISTANT_LEAD_INTEREST,
+  ANNUAL_LEAD_INTEREST,
   DEFAULT_LEAD_INTEREST,
   FOUNDING_LEAD_INTEREST,
   MULTI_FACILITY_LEAD_INTEREST,
@@ -15,109 +17,302 @@ import {
 } from '../lib/leads'
 
 const PROBLEMS = [
-  { title: 'Last-minute call-offs', body: 'A 5:40 AM text can undo a night of planning before the first med pass starts.' },
-  { title: 'Unfilled shifts', body: 'Open holes hide in group chats until the floor is already short.' },
-  { title: 'Manual PPD calculations', body: 'Census changes, hours move, and someone is still rebuilding the math by hand.' },
-  { title: 'Staffing ratio deficiencies', body: 'A shift can look covered until RN, LPN, CNA, or night-hour checks are counted separately.' },
-  { title: 'Excessive agency utilization', body: 'Agency fills the gap, then nobody can see how much of the building is running on outside hours.' },
-  { title: 'Scheduling discrepancies', body: 'The paper sheet, the spreadsheet, and the floor are rarely looking at the same day.' },
-  { title: 'Communication breakdowns', body: 'The useful sentence gets buried under screenshots, call-backs, and half-updated threads.' },
-  { title: 'Administrative reporting demands', body: 'Survey week still turns into a scavenger hunt for zones or master monthly schedule printouts.' },
-  { title: 'Limited operational visibility', body: 'Leadership cannot see census, PPD, agency hours, and open shifts in one live picture.' },
+  { title: 'Last-Minute Call-Offs', body: 'Identify coverage gaps and coordinate staffing changes directly from the schedule.' },
+  { title: 'Unfilled Shifts', body: 'See exactly where coverage is needed by date, floor, shift, and position.' },
+  {
+    title: 'Manual Staffing Calculations',
+    body: 'Monitor PPD, census-dependent staffing requirements, and role-specific coverage indicators.',
+  },
+  { title: 'Agency Utilization', body: 'Distinguish in-house staffing from agency coverage and review staffing hours.' },
+  { title: 'Communication Breakdowns', body: 'Keep announcements, staffing updates, and employee requests organized.' },
+  {
+    title: 'Administrative Reporting',
+    body: 'Access staffing sheets, attendance information, schedule exports, and operational reports.',
+  },
+]
+
+const FEATURES = [
+  {
+    id: 'dashboard',
+    label: 'Live Dashboard',
+    heading: 'Live Dashboard',
+    body: 'See census, PPD, staffing ratios, urgent coverage needs, agency hours, notifications, announcements, and staffing trends in one live picture.',
+    highlights: [
+      'Census and live PPD',
+      'Staffing ratio indicators',
+      'Urgent coverage needs',
+      'Agency hours and notifications',
+      'Facility announcements and staffing trends',
+    ],
+    preview: 'dashboard' as const,
+  },
+  {
+    id: 'daily',
+    label: 'Daily Scheduling',
+    heading: 'Daily Scheduling',
+    body: 'Manage the day by shift, floor, and position, including partial-shift coverage and Needs Only filtering.',
+    highlights: [
+      'Shift and floor management',
+      'Partial-shift coverage',
+      'Employee assignments',
+      'Call-off processing and staffing adjustments',
+      'Needs Only filtering',
+    ],
+    preview: 'schedule' as const,
+  },
+  {
+    id: 'monthly',
+    label: 'Monthly Scheduling',
+    heading: 'Monthly Scheduling',
+    body: 'Review the month as a coverage calendar, including open shifts, projected staffing, master schedule uploads, and zones or master monthly schedule printouts.',
+    highlights: [
+      'Interactive monthly coverage calendar',
+      'Open shifts by date and position',
+      'Projected staffing indicators',
+      'Master schedule uploads and recurring rotations',
+      'Monthly exports and zones or master monthly schedule printouts',
+    ],
+    preview: 'monthly' as const,
+  },
+  {
+    id: 'intelligence',
+    label: 'Staffing Intelligence',
+    heading: 'Staffing Intelligence',
+    body: 'Census-dependent calculations and configurable staffing minimums surface PPD, RN, LPN, and CNA indicators, shift-specific coverage, and fractional staffing-hour shortages.',
+    highlights: [
+      'Census-dependent calculations',
+      'Configurable staffing minimums',
+      'PPD monitoring',
+      'RN, LPN, and CNA indicators',
+      'Shift-specific coverage and fractional hour shortages',
+    ],
+    preview: 'dashboard' as const,
+    note: 'Big Shift Energy supports staffing oversight. Facilities remain responsible for independently verifying their applicable regulatory requirements.',
+  },
+  {
+    id: 'agency',
+    label: 'Agency Management',
+    heading: 'Agency Management',
+    body: 'Keep agency coverage distinct from in-house staffing, including utilization, hours, designated opportunities, and agency-specific access.',
+    highlights: [
+      'Agency and in-house staffing separation',
+      'Agency utilization and agency hours',
+      'Designated staffing opportunities',
+      'Agency-specific access',
+    ],
+    preview: 'schedule' as const,
+  },
+  {
+    id: 'attendance',
+    label: 'Attendance and Call-Offs',
+    heading: 'Attendance and Call-Offs',
+    body: 'Log call-offs and NCNS events, review attendance history, and export filterable reports for administrative follow-up.',
+    highlights: [
+      'Call-off logging',
+      'NCNS documentation',
+      'Employee attendance history',
+      'Repeat incident identification',
+      'Filterable and exportable reports',
+    ],
+    preview: 'schedule' as const,
+  },
+  {
+    id: 'requests',
+    label: 'Employee Requests',
+    heading: 'Employee Requests',
+    body: 'Employees can review personal schedules, request available shifts, and submit PTO for administrative review.',
+    highlights: [
+      'Personal scheduling access',
+      'Available shifts',
+      'Shift pickup requests',
+      'PTO requests',
+      'Administrative review and approval',
+    ],
+    preview: 'schedule' as const,
+  },
+  {
+    id: 'communication',
+    label: 'Team Communication',
+    heading: 'Team Communication',
+    body: 'Keep facility announcements, Team Chat, staffing updates, and supported notifications in one organized place.',
+    highlights: [
+      'Facility announcements',
+      'Team Chat',
+      'Staffing updates',
+      'Supported notifications',
+      'Organized communication',
+    ],
+    preview: 'dashboard' as const,
+  },
+  {
+    id: 'admin',
+    label: 'Administration and Reporting',
+    heading: 'Administration and Reporting',
+    body: 'Manage the staff roster, accounts, authorized role-based workspaces, change review, and staffing reports with PDF and Excel exports.',
+    highlights: [
+      'Staff roster and account management',
+      'Authorized role-based workspaces',
+      'Change review',
+      'Staffing reports',
+      'PDF and Excel exports, including zones or master monthly schedule printouts',
+    ],
+    preview: 'monthly' as const,
+  },
 ]
 
 const AUDIENCES = [
   {
-    title: 'Administrators and Executive Leadership',
-    body: 'Gain visibility into staffing trends, agency utilization, and operational performance.',
+    title: 'Nursing Leadership',
+    body: 'Directors of Nursing, Assistant Directors of Nursing, and clinical leaders can monitor staffing, review coverage, and identify concerns that need attention.',
   },
   {
-    title: 'Directors and Assistant Directors of Nursing',
-    body: 'Monitor staffing needs, review staffing calculations, coordinate coverage, and reduce administrative complexity.',
-  },
-  {
-    title: 'Regional Clinical Leadership',
-    body: 'Gain clearer insight into facility staffing operations. Each building keeps its own dedicated workspace.',
+    title: 'Administrators and Regional Leadership',
+    body: 'Review agency utilization, staffing trends, and building-level workforce information through authorized facility workspaces.',
   },
   {
     title: 'RN Supervisors and Unit Managers',
-    body: 'Access current staffing information, identify shortages, and coordinate changes directly from the floor.',
+    body: 'Coordinate coverage, manage staffing changes, and access current staffing information directly from the floor.',
   },
   {
     title: 'Staffing Coordinators',
-    body: 'Maintain organized schedules, process coverage requests, manage staffing changes, and identify upcoming needs.',
+    body: 'Build schedules, manage requests, review available coverage, and maintain organized staffing records.',
   },
   {
     title: 'Nursing Employees',
-    body: 'Access schedules, request shifts, communicate with leadership, and receive important updates.',
+    body: 'Access personal schedules, request available shifts, submit eligible requests, and receive staffing updates.',
   },
   {
     title: 'Agency Personnel',
-    body: 'Access designated staffing opportunities and relevant information through appropriately restricted accounts.',
+    body: 'Access designated staffing opportunities through appropriately restricted accounts.',
   },
 ]
 
 const FAQS = [
   {
+    id: 'nursing-homes',
     q: 'Is Big Shift Energy specifically designed for nursing homes?',
     a: 'Yes. It is a staffing command center for skilled nursing and long-term care: daily schedules, PPD, ratios, agency hours, call-off logs, and zones or master monthly schedule printouts.',
   },
   {
-    q: 'Do we need to replace our payroll system?',
-    a: 'No. Big Shift Energy is designed to complement existing facility systems. It does not require an organization to replace payroll or clinical software.',
-  },
-  {
-    q: 'Can supervisors access the platform from their phones?',
-    a: 'Yes. Supervisors can review staffing, move coverage, and log call-offs from a phone. The web app is mobile-friendly and can be installed to a home screen.',
-  },
-  {
+    id: 'master-schedule',
     q: 'Can we use our existing master schedule?',
     a: 'Yes. Facilities can upload a master schedule or start from a ready-made template, then roll the monthly schedule forward.',
   },
   {
-    q: 'Can agency staff access the platform?',
+    id: 'payroll',
+    q: 'Does Big Shift Energy replace our payroll system?',
+    a: 'No. Big Shift Energy is designed to complement existing facility systems. It does not require an organization to replace payroll or clinical software.',
+  },
+  {
+    id: 'phones',
+    q: 'Can supervisors access the application from their phones?',
+    a: 'Yes. Supervisors can review staffing, move coverage, and log call-offs from a phone. The web app is mobile-friendly and can be installed to a home screen.',
+  },
+  {
+    id: 'employee-requests',
+    q: 'Can employees request available shifts?',
+    a: 'Yes. Employees can request pickups and additional shifts. Leadership reviews those requests before the live board changes.',
+  },
+  {
+    id: 'agency-access',
+    q: 'Can agency employees access designated staffing opportunities?',
     a: 'Yes. Agency accounts use a separate join path and see designated staffing opportunities without in-house PTO details.',
   },
   {
-    q: 'Can employees request open shifts?',
-    a: 'Yes. Employees can request pickups, swaps, and additional shifts. Leadership reviews those requests before the live board changes.',
-  },
-  {
-    q: 'Does the platform support facility-specific staffing requirements?',
+    id: 'requirements',
+    q: 'Can we configure our own staffing requirements?',
     a: 'Yes. Census-dependent calculations and configurable staffing minimums can reflect the building’s own RN, LPN, CNA, floor, and night-hour expectations.',
   },
   {
-    q: 'Can we use Big Shift Energy across multiple facilities?',
-    a: 'Yes. Multi-facility operators can run dedicated workspaces for each building. A centralized multi-facility dashboard is not part of the current product.',
+    id: 'calculations',
+    q: 'How does Big Shift Energy calculate staffing indicators?',
+    a: 'The workspace uses census, scheduled hours, configured minimums, and role-specific coverage checks to show PPD and staffing indicators. Facilities remain responsible for independently verifying applicable regulatory requirements.',
   },
   {
-    q: 'How does pricing work?',
-    a: 'The first building is $199 per month flat, not per user, with a 14-day free trial and a card required. Annual billing is $1,990 per building per year. Each additional building is $100 per month. Groups can request personalized Multi-Facility pricing. The AI Staffing Assistant is an optional $99 per building per month add-on.',
+    id: 'multiple-facilities',
+    q: 'Can we operate multiple facilities?',
+    a: 'Yes. Each building keeps its own dedicated workspace. Standard additional buildings are $100 per month. Larger groups can request personalized multi-facility pricing. A centralized regional dashboard is not part of the current product.',
   },
   {
-    q: 'Who can join Founding Facilities?',
-    a: 'Founding Facilities are hand-picked and by invitation only. Invited buildings receive 3 months free, then $150 per building per month for life.',
+    id: 'cost',
+    q: 'How much does Big Shift Energy cost?',
+    a: 'The first building is $199 per month flat, not per user, with a 14-day free trial and a card required. Annual billing is $1,990 per building per year. Each additional building is $100 per month. Groups can request personalized multi-facility pricing. The AI Staffing Assistant is an optional $99 per building per month add-on.',
   },
   {
-    q: 'How does onboarding work?',
-    a: 'A facility can start setup online: plan, ratios and floor minimums, master schedule, then in-house and agency join codes. Founding buildings also get hands-on template help.',
+    id: 'trial',
+    q: 'What is included in the free trial?',
+    a: 'The 14-day trial uses the Standard facility workspace. A card is required to start. After the trial, monthly billing is $199 for the first building unless a different approved arrangement is in place.',
   },
   {
+    id: 'ai-assistant',
+    q: 'What is the AI Staffing Assistant?',
+    a: 'It is an optional $99 per building per month add-on that helps bring agency staffing portal confirmation activity into the existing staffing workspace. Leadership still reviews coverage before relying on it. It does not guarantee fills or replace administrative decisions.',
+  },
+  {
+    id: 'onboarding',
+    q: 'How does facility onboarding work?',
+    a: 'A facility can start setup online: plan, ratios and floor minimums, master schedule, then in-house and agency join codes. Founding buildings also get dedicated onboarding assistance.',
+  },
+  {
+    id: 'export',
     q: 'Can we export our staffing information?',
     a: 'Yes. Supported exports include daily staffing sheets, zones or master monthly schedule printouts, monthly Excel exports, call-off reports, hours breakdowns, and agency utilization summaries.',
   },
   {
-    q: 'Does the public demo contain real employee information?',
-    a: 'No. Oakridge Meadows is a fictional 96-bed building. The names, census, and messages are invented.',
+    id: 'demo-privacy',
+    q: 'Is our employee information visible in the public demo?',
+    a: 'No. Oakridge Meadows is a fictional 96-bed building. The names, census, and messages are invented and stay isolated from production facility data.',
   },
   {
-    q: 'Is the mobile application available?',
-    a: 'Android application submitted to the Google Play Store. Availability coming soon, pending approval. iPhone users can open the supported web application or add it to the home screen. An Apple App Store application has not been released.',
+    id: 'mobile-apps',
+    q: 'Is the application available on Android and iPhone?',
+    a: 'The Android application has been submitted to the Google Play Store and is pending approval. iPhone users can open the supported web application or add it to the home screen. An Apple App Store application has not been released.',
   },
+  {
+    id: 'walkthrough',
+    q: 'How do we request a personalized walkthrough?',
+    a: 'Use Schedule a 15-Minute Walkthrough on this page, or email shannon@bigshiftenergy.app.',
+  },
+  {
+    id: 'founding',
+    q: 'Who qualifies for the Founding Facilities program?',
+    a: 'Founding Facilities are by invitation only. Invited buildings receive 3 months free, then $150 per building per month for life, subject to the existing approved offer terms.',
+  },
+  {
+    id: 'cancel',
+    q: 'How do cancellation and billing work?',
+    a: 'Standard monthly billing is $199 for the first building, with a 14-day trial and a card required. Annual billing is $1,990 per building per year when that pathway is arranged. Additional buildings are $100 per month. Questions about cancellation or an existing subscription can be sent to shannon@bigshiftenergy.app.',
+  },
+]
+
+const BUILDING_EXAMPLES = [
+  { buildings: 1, cost: '$199' },
+  { buildings: 2, cost: '$299' },
+  { buildings: 3, cost: '$399' },
+  { buildings: 4, cost: '$499' },
+  { buildings: 5, cost: '$599' },
 ]
 
 export default function LandingPage() {
   const [leadInterest, setLeadInterest] = useState<LeadInterest | null>(null)
+  const [featureId, setFeatureId] = useState(FEATURES[0].id)
+  const [openFaq, setOpenFaq] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null
+    const hash = window.location.hash.replace('#', '')
+    return FAQS.some((item) => item.id === hash) ? hash : null
+  })
+  const [showWalkthroughForm, setShowWalkthroughForm] = useState(false)
+  const selectedFeature = useMemo(
+    () => FEATURES.find((item) => item.id === featureId) ?? FEATURES[0],
+    [featureId],
+  )
+
+  useEffect(() => {
+    const hash = window.location.hash.replace('#', '')
+    if (!hash) return
+    const target = document.getElementById(hash)
+    if (target) target.scrollIntoView()
+  }, [])
 
   return (
     <div className="site-shell marketing-shell">
@@ -128,7 +323,7 @@ export default function LandingPage() {
 
       <main id="main">
         <section className="hero marketing-hero" id="hero">
-          <div className="wrap hero-grid">
+          <div className="wrap hero-grid hero-grid-split">
             <div>
               <p className="eyebrow">Staffing command center for skilled nursing</p>
               <h1>
@@ -136,10 +331,9 @@ export default function LandingPage() {
                 you.
               </h1>
               <p className="hero-copy">
-                Big Shift Energy is the staffing command center built specifically for skilled nursing and long-term
-                care. Manage schedules, monitor staffing ratios and PPD, coordinate agency coverage, log call-offs, and
-                keep your entire team connected — without the spreadsheets, endless group texts, and unnecessary
-                administrative chaos.
+                Big Shift Energy is a staffing command center built specifically for skilled nursing and long-term care.
+                Manage schedules, monitor staffing ratios and PPD, coordinate agency coverage, and keep your entire team
+                connected without the spreadsheets, endless group texts, and administrative chaos.
               </p>
               <p className="brand-statement">Built by nursing leadership. Designed for the floor. Actively used in long-term care.</p>
               <div className="hero-actions">
@@ -147,11 +341,40 @@ export default function LandingPage() {
                   Explore the Live Demo
                 </Link>
                 <PlanCheckoutButton plan="standard" className="btn btn-navy">
-                  Start 14-day trial
+                  Start 14-Day Trial
                 </PlanCheckoutButton>
               </div>
+              <p className="trial-note">14-day free trial. Card required. First building $199/month after the trial.</p>
             </div>
-            <DashboardPreview />
+            <figure className="landing-reel-card" data-testid="landing-reel">
+              <video
+                controls
+                playsInline
+                muted
+                preload="metadata"
+                poster="/video-poster.png?v=c4"
+                src="/bse-landing-reel.mp4?v=3"
+              >
+                <track
+                  kind="captions"
+                  src="/bse-landing-reel.vtt"
+                  srcLang="en"
+                  label="English captions"
+                  default
+                />
+                Your browser does not support embedded video. Open the live demo to explore the product.
+              </video>
+              <figcaption>See Big Shift Energy in action. Product walkthrough using the fictional Oakridge Meadows demo.</figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section className="credibility-strip" aria-label="Product credibility highlights">
+          <div className="wrap credibility-grid">
+            <p>Built by an Active Nursing Leader</p>
+            <p>Designed for Skilled Nursing and LTC</p>
+            <p>Actively Used in a Healthcare Facility</p>
+            <p>Flat-Rate Facility Pricing</p>
           </div>
         </section>
 
@@ -160,13 +383,15 @@ export default function LandingPage() {
             <p className="eyebrow">The problem</p>
             <h2>Staffing a nursing home shouldn’t require a second full-time job.</h2>
             <p className="section-lead">
-              Long-term care leaders are expected to manage resident care, regulatory compliance, employee concerns,
-              admissions, operational emergencies, and staffing — frequently at the same time.
+              Long-term care leaders are responsible for resident care, regulatory oversight, employee concerns,
+              admissions, and the daily operations of their buildings. Somewhere in the middle of all that, they’re also
+              expected to keep every shift staffed.
             </p>
             <p className="section-lead">
-              Yet many facilities are still relying on disconnected spreadsheets, paper schedules, group texts, phone
-              calls, and manual staffing calculations to keep their buildings running.
+              When schedules, call-offs, staffing calculations, and coverage requests are scattered across spreadsheets,
+              paper schedules, and group messages, even a routine staffing change can become unnecessarily complicated.
             </p>
+            <p className="section-lead">Big Shift Energy brings those responsibilities together in one connected workspace.</p>
             <div className="problem-grid">
               {PROBLEMS.map((item) => (
                 <article className="problem-card" key={item.title}>
@@ -175,10 +400,6 @@ export default function LandingPage() {
                 </article>
               ))}
             </div>
-            <p className="closing-statement">
-              The problem isn’t that nursing leaders aren’t working hard enough. It’s that they’re working with tools
-              that weren’t designed for the realities of long-term care.
-            </p>
           </div>
         </section>
 
@@ -187,132 +408,140 @@ export default function LandingPage() {
             <p className="eyebrow">Product</p>
             <h2>One platform. One live staffing picture.</h2>
             <p className="section-lead">
-              Big Shift Energy brings the moving pieces of long-term care staffing into one connected operational
-              workspace. From the nursing office to the floor, everyone has access to the information they need to make
-              faster, more informed decisions.
+              From the nursing office to the floor, Big Shift Energy gives your team a shared view of staffing needs,
+              scheduling changes, and daily operations.
             </p>
-            <div className="feature-block">
-              <div>
-                <h3>Live Staffing Dashboard</h3>
-                <p>
-                  Monitor census, staffing hours, PPD, configured staffing indicators, open shifts, agency utilization,
-                  facility announcements, and notifications within one centralized workspace.
-                </p>
-              </div>
-              <DashboardPreview />
-            </div>
           </div>
         </section>
 
-        <section className="section ivory-section" id="features" data-testid="landing-features">
+        <section className="section ivory-section feature-showcase" id="features" data-testid="landing-features">
           <div className="wrap">
             <p className="eyebrow">Features</p>
-            <h2>The floor jobs, in one operational workspace.</h2>
-
-            <article className="feature-block">
+            <h2>Everything your staffing team needs, in one place.</h2>
+            <div className="feature-tabs" role="tablist" aria-label="Product features">
+              {FEATURES.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  id={`tab-${item.id}`}
+                  aria-selected={featureId === item.id}
+                  aria-controls={`panel-${item.id}`}
+                  className={`feature-tab${featureId === item.id ? ' is-active' : ''}`}
+                  onClick={() => setFeatureId(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <label className="feature-select-label" htmlFor="feature-select">
+              Feature category
+              <select
+                id="feature-select"
+                value={featureId}
+                onChange={(event) => setFeatureId(event.target.value)}
+              >
+                {FEATURES.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <article
+              className="feature-panel"
+              role="tabpanel"
+              id={`panel-${selectedFeature.id}`}
+              aria-labelledby={`tab-${selectedFeature.id}`}
+            >
               <div>
-                <h3>Daily Schedule Management</h3>
-                <p>Manage staffing by shift, position, and floor.</p>
+                <h3>{selectedFeature.heading}</h3>
+                <p>{selectedFeature.body}</p>
                 <ul>
-                  <li>Add staff, adjust entered hours, and move assignments</li>
-                  <li>Process call-offs and review canceled shifts</li>
-                  <li>Identify unfilled positions</li>
-                  <li>Filter by floor, shift, agency status, and nursing position</li>
-                  <li>Search for employees and use the Needs Only filter</li>
+                  {selectedFeature.highlights.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
                 </ul>
+                {'note' in selectedFeature && selectedFeature.note ? <p className="feature-note">{selectedFeature.note}</p> : null}
+                <Link className="btn btn-navy" to="/demo">
+                  Open this in the live demo
+                </Link>
               </div>
-              <SchedulePreview />
+              <FeaturePreview kind={selectedFeature.preview} />
             </article>
+          </div>
+        </section>
 
-            <article className="feature-copy">
-              <h3>Staffing Intelligence</h3>
-              <p>
-                Census-dependent staffing calculations and configurable staffing minimums identify PPD shortfalls,
-                shift-specific shortages, position-specific deficiencies, RN / LPN / CNA indicators, fractional hour
-                gaps, and floor-specific coverage needs.
+        <section className="section navy-section" id="ai-assistant">
+          <div className="wrap ai-grid">
+            <div>
+              <p className="eyebrow">AI Staffing Assistant</p>
+              <h2>Let your staffing software do more of the follow-up.</h2>
+              <p className="section-lead">
+                Agency coverage often involves multiple platforms, repeated confirmation checks, and constant follow-up.
+                The optional Big Shift Energy AI Staffing Assistant helps bring agency confirmation activity into your
+                existing staffing workflow, giving leadership a clearer picture of coverage that still requires attention.
               </p>
-              <p>
-                Projected staffing hours, entered hours, and verified actual worked hours stay distinct. The software
-                supports oversight. It does not independently guarantee regulatory compliance.
+              <ul className="plain-list">
+                <li>Supported agency staffing portal confirmation monitoring</li>
+                <li>Agency staffing confirmation follow-up</li>
+                <li>Improved visibility into coverage activity</li>
+                <li>Centralized review of relevant agency updates</li>
+                <li>Continued administrative oversight</li>
+              </ul>
+              <p className="section-lead">
+                An agency confirms coverage for an upcoming shift. Instead of repeatedly checking multiple supported
+                agency staffing portals, leadership can review relevant confirmation activity within the staffing
+                workspace and verify the coverage before relying on it.
               </p>
-            </article>
-
-            <article className="feature-block">
-              <div>
-                <h3>Monthly Schedule Management</h3>
-                <ul>
-                  <li>Interactive monthly coverage calendars and daily PPD indicators</li>
-                  <li>Open shifts by date, plus needs by position and shift</li>
-                  <li>Remaining staffing needs from the current date forward</li>
-                  <li>Master schedule uploads and monthly schedule rollover</li>
-                  <li>Excel exports and printable daily staffing sheets</li>
-                  <li>Print output as zones or master monthly schedule</li>
-                </ul>
-              </div>
-              <MonthlyPreview />
-            </article>
-
-            <div className="feature-grid">
-              <article className="feature-card">
-                <h3>Agency Management</h3>
-                <p>
-                  Distinguish agency staffing from in-house staffing. Review agency hours, in-house hours, utilization
-                  percentages, coverage opportunities, and agency-specific access permissions.
-                </p>
-              </article>
-              <article className="feature-card">
-                <h3>Call-Off and Attendance Management</h3>
-                <p>
-                  Employee attendance summaries, call-off logs, no-call/no-show documentation, chronological incident
-                  logs, date-based filtering, and CSV reports support administrative oversight, HR coordination, and
-                  internal quality improvement.
-                </p>
-              </article>
-              <article className="feature-card">
-                <h3>Shift Requests and PTO</h3>
-                <p>
-                  Centralized workflows for shift pickups, swaps, additional shift requests, paid and unpaid time-off
-                  requests, administrative review, and request history.
-                </p>
-              </article>
-              <article className="feature-card">
-                <h3>Team Communication</h3>
-                <p>
-                  Facility announcements, organized team messaging, supported push notifications, and important staffing
-                  updates keep the building on the same page.
-                </p>
-              </article>
-              <article className="feature-card">
-                <h3>Administrative Oversight</h3>
-                <p>
-                  Staff roster management, user account management, role-based access, notifications and change review,
-                  available review and undo controls, and administrative reports.
-                </p>
-              </article>
-              <article className="feature-card">
-                <h3>Reporting and Exports</h3>
-                <p>
-                  Daily staffing sheets, zones or master monthly schedule printouts, monthly Excel exports, call-off
-                  reports, staffing hours breakdowns, and agency utilization summaries.
-                </p>
-              </article>
+              <p className="ai-price">Optional add-on — $99 per building/month.</p>
+              <button className="btn btn-primary" type="button" onClick={() => setLeadInterest(AI_ASSISTANT_LEAD_INTEREST)}>
+                Explore the AI Staffing Assistant
+              </button>
             </div>
           </div>
         </section>
 
         <section className="section" id="story" data-testid="landing-story">
-          <div className="wrap founder-wrap">
-            <p className="eyebrow">Our story</p>
-            <h2>I didn’t set out to build a software company. I set out to make my own job manageable.</h2>
+          <div className="wrap founder-layout">
+            <p className="eyebrow founder-kicker">Our Story</p>
+            <h2 className="founder-heading">I didn’t set out to build a software company. I set out to make my own job manageable.</h2>
+            <p className="founder-opening">I’m Shannon Gray, an Assistant Director of Nursing working in long-term care.</p>
+            <figure className="founder-profile">
+              <picture>
+                <source
+                  type="image/avif"
+                  srcSet="/founder/shannon-gray-390.avif 390w, /founder/shannon-gray-640.avif 640w, /founder/shannon-gray-941.avif 941w"
+                  sizes="(max-width: 720px) 88vw, 38vw"
+                />
+                <source
+                  type="image/webp"
+                  srcSet="/founder/shannon-gray-390.webp 390w, /founder/shannon-gray-640.webp 640w, /founder/shannon-gray-941.webp 941w"
+                  sizes="(max-width: 720px) 88vw, 38vw"
+                />
+                <img
+                  src="/founder/shannon-gray-640.jpg"
+                  srcSet="/founder/shannon-gray-390.jpg 390w, /founder/shannon-gray-640.jpg 640w, /founder/shannon-gray-941.jpg 941w"
+                  sizes="(max-width: 720px) 88vw, 38vw"
+                  width={640}
+                  height={1137}
+                  loading="lazy"
+                  decoding="async"
+                  alt="Shannon Gray, founder of Big Shift Energy and Assistant Director of Nursing"
+                />
+              </picture>
+              <figcaption>
+                <strong>Shannon Gray, ADON</strong>
+                <span>Founder, Big Shift Energy</span>
+                <span>Assistant Director of Nursing | Infection Prevention Certified</span>
+              </figcaption>
+            </figure>
             <div className="founder-story">
-              <p>
-                I’m Shannon Gray, Assistant Director of Nursing working in long-term care.
-              </p>
               <p>
                 Like many nursing leaders, my responsibilities rarely fit neatly into a job description. Between clinical
                 oversight, infection prevention, wound care, staff development, regulatory compliance, and the everyday
-                realities of running a 93-bed nursing facility, staffing became one more responsibility that demanded an
-                unreasonable amount of time and attention.
+                realities of helping run a 93-bed nursing facility, staffing became one more responsibility that demanded
+                an unreasonable amount of time and attention.
               </p>
               <p>
                 I was constantly navigating spreadsheets, last-minute call-offs, agency coordination, staffing ratios,
@@ -320,98 +549,68 @@ export default function LandingPage() {
               </p>
               <p>What frustrated me most wasn’t the work itself. It was how unnecessarily complicated the tools made it.</p>
               <p>
-                I didn’t need another generic scheduling platform. I needed something that understood how a nursing home
-                actually operates.
-              </p>
-              <p>
-                Something that could tell me where I was short, what my staffing numbers looked like, which shifts needed
-                coverage, and how changes affected the bigger picture — without requiring me to open five spreadsheets or
-                make ten phone calls.
+                I needed something that understood how a nursing home actually operates. Something that could tell me
+                where I was short, what my staffing numbers looked like, which shifts needed coverage, and how a single
+                staffing change affected the bigger picture.
               </p>
               <p>So, I built it.</p>
+              <p>Big Shift Energy started as a practical solution to a problem I was experiencing every single day.</p>
               <p>
-                Big Shift Energy started as a practical solution to a problem I was experiencing every single day. It
-                wasn’t designed in a boardroom by people trying to imagine what nursing leaders might need. It was built
-                from inside a working nursing facility, shaped by real staffing challenges, real operational demands, and
-                the people responsible for keeping the building running.
+                I built it while actively working in nursing leadership, using the challenges I encountered in my own
+                building to guide its development. Every improvement has been shaped by the realities of managing staffing
+                alongside the countless other responsibilities that come with running a nursing facility.
               </p>
               <p>
-                And honestly, I was tired of solving the same problems over and over again with tools that made them
-                harder than they needed to be.
+                Today, Big Shift Energy is actively being used in a skilled nursing facility, where it continues to evolve
+                alongside real-world operational needs.
               </p>
               <p>
-                Today, the software is actively being used in a skilled nursing facility, where its functionality
-                continues to evolve alongside real-world needs.
-              </p>
-              <p>
-                My goal is simple: give nursing leaders better tools, give employees better communication, and give
-                healthcare organizations better visibility into their operations.
+                My goal is simple. Give nursing leaders better tools, give employees better communication, and give
+                healthcare organizations a clearer understanding of their staffing operations.
               </p>
               <p>
                 Because the people responsible for caring for everyone else deserve technology that actually makes their
                 lives easier.
               </p>
               <p className="founder-close">Built by nursing leadership. For nursing leadership.</p>
-              <p className="founder-signoff">— Shannon Gray, ADON</p>
+              <p className="founder-signoff">— Shannon Gray</p>
             </div>
-
-            <figure className="founder-profile">
-              <picture>
-                <source
-                  type="image/avif"
-                  srcSet="/founder/shannon-gray-390.avif 390w, /founder/shannon-gray-640.avif 640w, /founder/shannon-gray-941.avif 941w"
-                  sizes="(max-width: 720px) 88vw, 420px"
-                />
-                <source
-                  type="image/webp"
-                  srcSet="/founder/shannon-gray-390.webp 390w, /founder/shannon-gray-640.webp 640w, /founder/shannon-gray-941.webp 941w"
-                  sizes="(max-width: 720px) 88vw, 420px"
-                />
-                <img
-                  src="/founder/shannon-gray-640.jpg"
-                  srcSet="/founder/shannon-gray-390.jpg 390w, /founder/shannon-gray-640.jpg 640w, /founder/shannon-gray-941.jpg 941w"
-                  sizes="(max-width: 720px) 88vw, 420px"
-                  width={640}
-                  height={1137}
-                  loading="lazy"
-                  decoding="async"
-                  alt="Shannon Gray, founder of Big Shift Energy and Assistant Director of Nursing at a 93-bed facility"
-                />
-              </picture>
-              <figcaption>
-                <strong>Shannon Gray</strong>
-                <span>Founder of Big Shift Energy</span>
-                <span>Assistant Director of Nursing | Infection Prevention Certified</span>
-              </figcaption>
-            </figure>
           </div>
         </section>
 
-        <section className="section navy-section" id="implementation">
+        <section className="section ivory-section" id="implementation" data-testid="landing-benefits">
           <div className="wrap">
             <p className="eyebrow">Real-world implementation</p>
             <h2>Built in the real world. Not just for it.</h2>
             <p className="section-lead">
-              Big Shift Energy is actively being used in a skilled nursing facility, where the platform continues to
-              evolve around the operational demands of long-term care.
+              Big Shift Energy is actively used in a skilled nursing facility. Its ongoing development is informed by the
+              daily operational challenges experienced by nursing leadership, supervisors, staffing coordinators, and
+              healthcare employees.
             </p>
-            <p className="section-lead">
-              Unlike solutions developed around hypothetical workflows, Big Shift Energy has been shaped by the everyday
-              staffing challenges experienced by nursing leadership, supervisors, and healthcare employees.
-            </p>
-            <ul className="plain-list">
+            <ul className="plain-list compact-list">
               <li>Active facility implementation</li>
-              <li>Real-world product development</li>
-              <li>Continuous improvement based on operational needs</li>
+              <li>Continuous improvement informed by real-world use</li>
               <li>Facility-specific branding</li>
               <li>Dedicated facility workspaces</li>
-              <li>Support for administrative and floor-level workflows</li>
+              <li>Administrative and employee-facing workflows</li>
             </ul>
+          </div>
+        </section>
+
+        <section className="section" id="demo" data-testid="landing-demo">
+          <div className="wrap demo-cta">
+            <p className="eyebrow">Live interactive demo</p>
+            <h2>Don’t take our word for it. Take the controls.</h2>
             <p className="section-lead">
-              Live operational information, employee identities, private communications, and confidential facility
-              details stay out of the public site. Future verified testimonials and measurable results will be added only
-              when they can be published accurately.
+              Explore a fully interactive sample facility and experience how Big Shift Energy handles the everyday
+              realities of long-term care staffing.
             </p>
+            <p className="section-lead">No sales call. No registration required.</p>
+            <div className="hero-actions">
+              <Link className="btn btn-primary" to="/demo">
+                Launch Interactive Demo
+              </Link>
+            </div>
           </div>
         </section>
 
@@ -419,7 +618,7 @@ export default function LandingPage() {
           <div className="wrap">
             <p className="eyebrow">Who it’s built for</p>
             <h2>Different responsibilities. One connected staffing platform.</h2>
-            <div className="audience-grid">
+            <div className="audience-grid audience-grid-compact">
               {AUDIENCES.map((item) => (
                 <article className="audience-card" key={item.title}>
                   <h3>{item.title}</h3>
@@ -430,205 +629,171 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="section" id="demo" data-testid="landing-demo">
-          <div className="wrap">
-            <p className="eyebrow">Live interactive demo</p>
-            <h2>Don’t take our word for it. Take the controls.</h2>
-            <p className="section-lead">
-              Explore a fully interactive sample facility and experience how Big Shift Energy supports everyday staffing
-              operations.
-            </p>
-            <p className="section-lead">
-              No sales call. No registration required to explore the public demo. Just the ability to see how it works.
-            </p>
-            <div className="hero-actions">
-              <Link className="btn btn-primary" to="/demo">
-                Launch Interactive Demo
-              </Link>
-            </div>
-            <figure className="landing-reel-card" data-testid="landing-reel">
-              <video
-                controls
-                playsInline
-                preload="metadata"
-                poster="/video-poster.png?v=c4"
-                src="/bse-landing-reel.mp4?v=3"
-              >
-                Your browser does not support embedded video. Open the live demo to explore the product.
-              </video>
-              <figcaption>
-                Product walkthrough. Captions are limited in the current reel; the interactive demo remains the full
-                product tour. Audio does not play automatically.
-              </figcaption>
-            </figure>
-          </div>
-        </section>
-
-        <section className="section ivory-section" id="why" data-testid="landing-benefits">
-          <div className="wrap">
-            <p className="eyebrow">Why Big Shift Energy</p>
-            <h2>Healthcare staffing isn’t generic. Your software shouldn’t be either.</h2>
-            <ul className="differentiator-list">
-              <li>Developed by an active nursing leader</li>
-              <li>Designed specifically around long-term care workflows</li>
-              <li>Actively used in a real-world skilled nursing environment</li>
-              <li>Census-dependent staffing intelligence</li>
-              <li>Shift and floor-specific visibility</li>
-              <li>Centralized scheduling and communication</li>
-              <li>Agency and in-house staffing separation</li>
-              <li>Accessible supervisory workflows</li>
-              <li>Administrative review and reporting</li>
-              <li>Straightforward pricing</li>
-            </ul>
-            <p className="section-lead">
-              Big Shift Energy is designed to complement existing facility systems rather than require an organization to
-              replace its entire payroll or clinical software infrastructure. No unsupported integration claims are made
-              here.
-            </p>
-          </div>
-        </section>
-
         <section className="section" id="pricing">
           <div className="wrap">
             <p className="eyebrow">Pricing</p>
-            <h2>Straightforward pricing. No unnecessary complications.</h2>
+            <h2>Straightforward pricing. Built around your building.</h2>
             <p className="section-lead">
-              Healthcare organizations deserve practical staffing tools with predictable pricing. Big Shift Energy is
-              designed to deliver meaningful operational value without unnecessarily complicated software contracts.
+              Predictable facility-based pricing with the tools your staffing team needs. No per-user pricing for your
+              standard facility workspace.
             </p>
-            <div className="price-grid">
+            <div className="price-grid-primary">
               <article className="price-card featured">
-                <p className="spotlight-badge">Self-serve</p>
                 <h3>Standard</h3>
-                <p className="price">$199/mo</p>
-                <p>Flat per building, not per user. 14-day free trial, card required.</p>
+                <p className="price">$199/month</p>
+                <p>Per building.</p>
                 <ul>
-                  <li>Unlimited Admin and Floor Supervisor logins</li>
-                  <li>Live PPD and configured staffing ratios</li>
-                  <li>Regular vs. agency hours</li>
-                  <li>Call-off log and zones or master monthly schedule PDFs</li>
-                  <li>Shift requests, PTO review, announcements, and team chat</li>
+                  <li>Unlimited administrator and floor supervisor logins</li>
+                  <li>Staffing dashboard</li>
+                  <li>Daily and monthly scheduling</li>
+                  <li>PPD and configured staffing ratios</li>
+                  <li>Agency and in-house staffing oversight</li>
+                  <li>Call-off logs</li>
+                  <li>Employee requests</li>
+                  <li>Team communication</li>
+                  <li>Existing reports and exports, including zones or master monthly schedule printouts</li>
                 </ul>
+                <p>14-day free trial. Card required.</p>
                 <PlanCheckoutButton plan="standard" className="btn btn-primary">
-                  Start 14-day trial
+                  Start 14-Day Trial
                 </PlanCheckoutButton>
               </article>
-              <article className="price-card">
+              <article className="price-card featured">
                 <h3>Annual</h3>
-                <p className="price">$1,990/yr</p>
-                <p>Per building. Two months free compared with monthly billing.</p>
+                <p className="price">$1,990/year</p>
+                <p>Per building.</p>
                 <ul>
-                  <li>Same Standard workspace for one building</li>
-                  <li>$1,990 per year instead of $2,388</li>
-                  <li>14-day free trial, card required</li>
+                  <li>Save $398 annually</li>
+                  <li>Equivalent to two months free compared with monthly billing</li>
+                  <li>Include all applicable Standard features</li>
+                  <li>14-day free trial. Card required.</li>
                 </ul>
-                <PlanCheckoutButton plan="standard" className="btn btn-navy">
-                  Start 14-day trial
-                </PlanCheckoutButton>
-              </article>
-              <article className="price-card">
-                <h3>Additional buildings</h3>
-                <p className="price">$100/mo</p>
-                <p>Each additional building is $100 per month. The first building stays $199/mo flat.</p>
-                <ul>
-                  <li>2 buildings = $299/mo</li>
-                  <li>3 buildings = $399/mo</li>
-                  <li>Each building keeps its own workspace</li>
-                </ul>
-                <button className="btn btn-ghost" type="button" onClick={() => setLeadInterest(MULTI_FACILITY_LEAD_INTEREST)}>
-                  Discuss multi-building
-                </button>
-              </article>
-              <article className="price-card">
-                <h3>AI Staffing Assistant</h3>
-                <p className="price">$99/mo</p>
-                <p>Optional add-on, per building. Connects confirmations from your agency staffing portals.</p>
-                <ul>
-                  <li>Optional add-on to Standard or Annual</li>
-                  <li>Agency confirmation follow-up in the staffing workspace</li>
-                  <li>Does not replace facility review of agency fills</li>
-                </ul>
-                <button className="btn btn-ghost" type="button" onClick={() => setLeadInterest(DEFAULT_LEAD_INTEREST)}>
-                  Ask about the add-on
-                </button>
-              </article>
-              <article className="price-card">
-                <p className="spotlight-badge">By invitation</p>
-                <h3>Founding Facilities</h3>
-                <p className="price">3 months free</p>
-                <p>Hand-picked only. Then $150 per building per month for life.</p>
-                <ul>
-                  <li>Invitation required</li>
-                  <li>Hands-on onboarding for invited buildings</li>
-                  <li>Locked-in founding rate after the free period</li>
-                </ul>
-                <button className="btn btn-navy" type="button" onClick={() => setLeadInterest(FOUNDING_LEAD_INTEREST)}>
-                  Claim a Founding spot
+                <p className="muted">Annual checkout is arranged by inquiry so the correct billing interval is confirmed before any charge.</p>
+                <button className="btn btn-navy" type="button" onClick={() => setLeadInterest(ANNUAL_LEAD_INTEREST)}>
+                  Ask About Annual Billing
                 </button>
               </article>
             </div>
-            <div className="multi-facility-line">
-              <div>
-                <h3>Multi-Facility</h3>
-                <p>
-                  Personalized pricing for groups based on their specific needs. Tell us how many buildings you run and
-                  we will build a plan with you.
-                </p>
-              </div>
-              <div className="hero-actions">
-                <button className="btn btn-primary" type="button" onClick={() => setLeadInterest(MULTI_FACILITY_LEAD_INTEREST)}>
-                  Build your plan
-                </button>
-                <a className="btn btn-ghost" href="mailto:shannon@bigshiftenergy.app">
-                  Contact us
+
+            <div className="price-secondary">
+              <article className="price-card">
+                <h3>Additional Buildings</h3>
+                <p className="price">$100/month</p>
+                <p>For each additional building under the applicable standard monthly pricing structure. Each facility receives its own dedicated workspace.</p>
+                <table className="price-table">
+                  <thead>
+                    <tr>
+                      <th>Buildings</th>
+                      <th>Monthly cost</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {BUILDING_EXAMPLES.map((row) => (
+                      <tr key={row.buildings}>
+                        <td>{row.buildings}</td>
+                        <td>{row.cost}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="muted">These examples apply to standard monthly pricing. They do not apply to separately negotiated agreements.</p>
+              </article>
+              <article className="price-card">
+                <h3>AI Staffing Assistant</h3>
+                <p className="price">+$99/month per building</p>
+                <p>Optional add-on. Helps bring agency staffing portal confirmation activity into the staffing workspace. Leadership still verifies coverage before relying on it.</p>
+                <a className="btn btn-ghost" href="#ai-assistant">
+                  See the AI Staffing Assistant
                 </a>
-              </div>
+              </article>
+            </div>
+
+            <div className="price-specials">
+              <article className="price-card">
+                <p className="spotlight-badge">By invitation only</p>
+                <h3>Founding Facilities</h3>
+                <p className="price">3 months free</p>
+                <ul>
+                  <li>Three months free</li>
+                  <li>$150 per building per month for life following the promotional period, subject to the existing approved offer terms</li>
+                  <li>Dedicated onboarding assistance</li>
+                  <li>Invitation required</li>
+                </ul>
+                <button className="btn btn-navy" type="button" onClick={() => setLeadInterest(FOUNDING_LEAD_INTEREST)}>
+                  Request Founding Facility Consideration
+                </button>
+              </article>
+              <article className="price-card">
+                <h3>Multi-Facility Organizations</h3>
+                <p>
+                  Personalized pricing is available for groups whose needs go beyond standard additional-building pricing.
+                  Standard extra buildings remain $100/month. Custom organizational agreements are quoted separately.
+                </p>
+                <button className="btn btn-primary" type="button" onClick={() => setLeadInterest(MULTI_FACILITY_LEAD_INTEREST)}>
+                  Discuss Your Organization
+                </button>
+              </article>
             </div>
           </div>
         </section>
 
         <section className="section ivory-section" id="mobile">
-          <div className="wrap">
-            <p className="eyebrow">Mobile accessibility</p>
-            <h2>Staffing doesn’t stop when you leave the office.</h2>
-            <p className="section-lead">
-              Whether you’re managing coverage from the nursing office, coordinating a call-off from home, or checking
-              staffing directly from the floor, Big Shift Energy is designed to keep your team connected.
-            </p>
-            <ul className="plain-list">
-              <li>Mobile-friendly access</li>
-              <li>Supported push notifications</li>
-              <li>Installable application functionality</li>
-              <li>Facility announcements</li>
-              <li>Scheduling updates</li>
-              <li>Open-shift notifications</li>
-              <li>Cross-device communication</li>
-            </ul>
-            <p className="section-lead">
-              Android application submitted to the Google Play Store. Availability coming soon, pending approval.
-            </p>
-            <p className="section-lead">
-              iPhone access is through the supported web application or the home-screen installation process. An Apple
-              App Store application has not been released.
-            </p>
+          <div className="wrap mobile-grid">
+            <div>
+              <p className="eyebrow">Mobile accessibility</p>
+              <h2>Staffing doesn’t stop when you leave the office.</h2>
+              <p className="section-lead">
+                Whether you’re managing a call-off from home, reviewing coverage during morning meeting, or checking
+                staffing directly from the floor, Big Shift Energy keeps your team connected.
+              </p>
+              <ul className="plain-list">
+                <li>Mobile-friendly scheduling</li>
+                <li>Personal schedule access</li>
+                <li>Open-shift requests</li>
+                <li>Supported notifications</li>
+                <li>Team Chat</li>
+                <li>Facility announcements</li>
+                <li>Home-screen installation where supported</li>
+              </ul>
+              <p className="section-lead">
+                Android application submitted to the Google Play Store. Availability coming soon, pending approval.
+              </p>
+              <p className="section-lead">
+                iPhone access is through the supported web application or the home-screen installation process. An Apple
+                App Store application has not been released.
+              </p>
+              <details className="install-guide">
+                <summary>Home-screen installation instructions</summary>
+                <p>On iPhone, open Big Shift Energy in Safari, tap Share, then tap Add to Home Screen.</p>
+                <p>On Android, open the site in Chrome, tap the menu, then tap Install app or Add to Home screen.</p>
+              </details>
+            </div>
+            <div className="phone-frame" aria-label="Approved product preview in a mobile frame">
+              <DashboardPreview />
+            </div>
           </div>
         </section>
 
         <section className="section" id="trust">
           <div className="wrap">
-            <p className="eyebrow">Security, privacy, and enterprise credibility</p>
-            <h2>Clear access. Clear ownership. No inflated claims.</h2>
+            <p className="eyebrow">Security and privacy</p>
+            <h2>Your facility. Your information. Your control.</h2>
+            <p className="section-lead">
+              Healthcare organizations need clear control over who can access their staffing information. Big Shift Energy
+              provides dedicated facility workspaces, role-based access, administrative oversight, and practical tools for
+              managing workforce information.
+            </p>
             <div className="feature-grid">
               <article className="feature-card">
                 <h3>Role-based access</h3>
                 <p>Admin, supervisor, in-house, and agency accounts see the workflows that belong to their role.</p>
               </article>
               <article className="feature-card">
-                <h3>Facility-specific environments</h3>
+                <h3>Dedicated facility workspaces</h3>
                 <p>Each building keeps a dedicated workspace and its own join paths.</p>
               </article>
               <article className="feature-card">
-                <h3>Account management</h3>
+                <h3>Administrative account management</h3>
                 <p>Administrators manage staff rosters, user accounts, and invite links from Accounts.</p>
               </article>
               <article className="feature-card">
@@ -640,14 +805,22 @@ export default function LandingPage() {
                 <p>Leadership can review requests, inspect changes, and use available undo controls.</p>
               </article>
               <article className="feature-card">
-                <h3>Data ownership and export</h3>
-                <p>Facilities can export staffing sheets, schedules, call-off reports, and hours summaries.</p>
+                <h3>Data export capabilities</h3>
+                <p>Facilities can export staffing sheets, zones or master monthly schedule printouts, call-off reports, and hours summaries.</p>
+              </article>
+              <article className="feature-card">
+                <h3>Facility-specific access permissions</h3>
+                <p>Join codes and role assignments keep access tied to the building and the person’s job.</p>
               </article>
             </div>
             <p className="section-lead">
-              Questions about implementation, security, or organizational deployment:{' '}
-              <a href="mailto:shannon@bigshiftenergy.app">shannon@bigshiftenergy.app</a>. Read the{' '}
-              <Link to="/privacy">privacy policy</Link> and <Link to="/terms">terms of service</Link>.
+              The interactive demo uses fictional Oakridge Meadows data. Approved product footage on this site is a
+              walkthrough of that sample workspace, not a live facility record.
+            </p>
+            <p className="section-lead">
+              Privacy Policy, Terms of Service, customer support, and security or implementation questions:{' '}
+              <Link to="/privacy">Privacy Policy</Link>, <Link to="/terms">Terms of Service</Link>, and{' '}
+              <a href="mailto:shannon@bigshiftenergy.app">shannon@bigshiftenergy.app</a>.
             </p>
             <p className="section-lead">
               Big Shift Energy supports staffing oversight and operational decision-making. It does not replace a
@@ -662,10 +835,19 @@ export default function LandingPage() {
             <h2>Direct answers for nursing leadership.</h2>
             <div className="faq-list">
               {FAQS.map((item) => (
-                <article className="faq-item" key={item.q}>
-                  <h3>{item.q}</h3>
+                <details
+                  className="faq-item"
+                  key={item.id}
+                  id={item.id}
+                  open={openFaq === item.id}
+                  onToggle={(event) => {
+                    const nextOpen = event.currentTarget.open
+                    setOpenFaq((current) => (nextOpen ? item.id : current === item.id ? null : current))
+                  }}
+                >
+                  <summary>{item.q}</summary>
                   <p>{item.a}</p>
-                </article>
+                </details>
               ))}
             </div>
           </div>
@@ -676,7 +858,7 @@ export default function LandingPage() {
             <BrandWordmark variant="stacked" tone="dark" />
             <h2>You have a building to run. Let staffing be one less thing fighting you.</h2>
             <p className="section-lead">
-              See what happens when your schedules, staffing indicators, agency coordination, and team communication
+              See what happens when your schedules, staffing indicators, agency coordination, and employee communication
               finally work together.
             </p>
             <div className="hero-actions">
@@ -684,15 +866,22 @@ export default function LandingPage() {
                 Explore the Live Demo
               </Link>
               <PlanCheckoutButton plan="standard" className="btn btn-ghost">
-                Start 14-day trial
+                Start a 14-Day Trial
               </PlanCheckoutButton>
-              <button className="btn btn-ghost" type="button" onClick={() => setLeadInterest(DEFAULT_LEAD_INTEREST)}>
+              <button className="btn btn-ghost" type="button" onClick={() => setShowWalkthroughForm((value) => !value)}>
                 Schedule a 15-Minute Walkthrough
               </button>
             </div>
-            <div className="contact-grid">
-              <LeadCaptureForm idPrefix="contact" variant="page" defaultInterest={DEFAULT_LEAD_INTEREST} />
-            </div>
+            <p className="trial-note trial-note-light">14-day free trial. Card required.</p>
+            {showWalkthroughForm ? (
+              <div className="contact-grid">
+                <LeadCaptureForm idPrefix="contact" variant="page" defaultInterest={DEFAULT_LEAD_INTEREST} />
+              </div>
+            ) : (
+              <p className="section-lead">
+                Prefer email? Write to <a href="mailto:shannon@bigshiftenergy.app">shannon@bigshiftenergy.app</a>.
+              </p>
+            )}
           </div>
         </section>
       </main>
@@ -711,6 +900,12 @@ export default function LandingPage() {
       {leadInterest ? <WalkthroughModal interest={leadInterest} onClose={() => setLeadInterest(null)} /> : null}
     </div>
   )
+}
+
+function FeaturePreview({ kind }: { kind: 'dashboard' | 'schedule' | 'monthly' }) {
+  if (kind === 'schedule') return <SchedulePreview />
+  if (kind === 'monthly') return <MonthlyPreview />
+  return <DashboardPreview />
 }
 
 function PlanCheckoutButton({

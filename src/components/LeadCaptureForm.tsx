@@ -33,7 +33,7 @@ function demoSafeInterest(interest: LeadInterest): string {
 }
 
 export default function LeadCaptureForm({
-  defaultInterest = '15-Min Walkthrough',
+  defaultInterest = 'Personalized walkthrough',
   idPrefix,
   variant = 'modal',
   hidePricing = false,
@@ -130,7 +130,7 @@ export default function LeadCaptureForm({
         </div>
 
         <div className="field">
-          <label htmlFor={`${prefix}-role`}>Role</label>
+          <label htmlFor={`${prefix}-role`}>Professional Role</label>
           <select
             id={`${prefix}-role`}
             name="role"
@@ -217,7 +217,7 @@ export default function LeadCaptureForm({
         </div>
 
         <div className="field full">
-          <label htmlFor={`${prefix}-interest`}>Offer / Interest</label>
+          <label htmlFor={`${prefix}-interest`}>Area of Interest</label>
           <select
             id={`${prefix}-interest`}
             name="interest"
@@ -236,12 +236,12 @@ export default function LeadCaptureForm({
         </div>
 
         <div className="field full">
-          <label htmlFor={`${prefix}-note`}>Short Note</label>
+          <label htmlFor={`${prefix}-note`}>Optional Message</label>
           <textarea
             id={`${prefix}-note`}
             name="message"
             rows={3}
-            placeholder="Biggest staffing headache right now or preferred time for a 15-min call"
+            placeholder="Biggest staffing headache right now or a preferred time for a 15-minute call"
             value={form.note}
             onChange={(event) => update('note', event.target.value)}
           />
