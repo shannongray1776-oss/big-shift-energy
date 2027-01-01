@@ -53,7 +53,9 @@ export default function DashboardHome({
           <span>
             {needs[0]
               ? needs[0].detail ?? `NEED ${needs[0].role} · ${needs[0].zone} · ${needs[0].timeLabel}`
-              : 'All shifts covered for this date.'}
+              : ratiosMet
+                ? 'Scheduled positions filled. Staffing requirements met for this date.'
+                : 'Scheduled Positions: Filled. Staffing Requirements: Short. Additional coverage required to meet configured staffing ratios.'}
           </span>
         </button>
         <button type="button" className="dash-alert notice" data-testid="new-notifications" onClick={onOpenNotifications}>

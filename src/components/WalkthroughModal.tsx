@@ -11,7 +11,7 @@ interface WalkthroughModalProps {
 const DEMO_WALKTHROUGH_INTRO =
   "Share a few details and we'll set up a practical 15-minute walkthrough for your building."
 const PRICING_WALKTHROUGH_INTRO =
-  'Share a few details and we will set up a practical 15-minute walkthrough for your building. Founding Facilities are by invitation: 3 months free, then $150/month for life.'
+  'Share a few details and we will follow up at shannon@bigshiftenergy.app. Founding Facilities are by invitation only: 3 months free, then $150 per building per month for life.'
 
 export default function WalkthroughModal({ interest, onClose, hidePricing = false }: WalkthroughModalProps) {
   return (

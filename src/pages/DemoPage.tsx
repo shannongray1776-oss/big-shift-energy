@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import AccountsPanel from '../components/AccountsPanel'
 import AgencySyncPanel from '../components/AgencySyncPanel'
 import AnnouncementsPanel from '../components/AnnouncementsPanel'
@@ -28,6 +28,7 @@ import ShiftRequestQueue from '../components/ShiftRequestQueue'
 import SwitchRoleModal from '../components/SwitchRoleModal'
 import TeamChat from '../components/TeamChat'
 import UrgentNeedBanner from '../components/UrgentNeedBanner'
+import WalkthroughModal from '../components/WalkthroughModal'
 import ZonesSheet from '../components/ZonesSheet'
 import { LiveExtrasPanel } from '../components/LiveExtrasPanel'
 import {
@@ -266,6 +267,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
   const [moreOpen, setMoreOpen] = useState(false)
   const [healthOpen, setHealthOpen] = useState(false)
   const [guideStep, setGuideStep] = useState<number | null>(null)
+  const [walkthroughOpen, setWalkthroughOpen] = useState(false)
   const [preview, setPreview] = useState<PreviewSession | null>(null)
   const [announcements, setAnnouncements] = useState<Announcement[]>(() =>
     isLive && live ? live.initialAnnouncements : loadAnnouncements(),
@@ -1248,6 +1250,24 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
           </button>
         </div>
       ) : null}
+      {!isLive ? (
+        <div className="demo-exit-bar" data-testid="demo-exit-bar">
+          <Link to="/" data-testid="exit-demo">
+            Exit Demo
+          </Link>
+          <div className="hero-actions">
+            <Link className="btn btn-ghost btn-small" to="/onboarding?plan=standard">
+              Start a trial
+            </Link>
+            <a className="btn btn-ghost btn-small" href="/#pricing">
+              See plans on the website
+            </a>
+            <button className="btn btn-ghost btn-small" type="button" onClick={() => setWalkthroughOpen(true)}>
+              Request a walkthrough
+            </button>
+          </div>
+        </div>
+      ) : null}
       <header className="hp-header">
         <div className="hp-header-row">
           <div className="hp-brand">
@@ -2012,6 +2032,9 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
         />
       ) : null}
 
+      {walkthroughOpen ? (
+        <WalkthroughModal interest="Personalized walkthrough" hidePricing onClose={() => setWalkthroughOpen(false)} />
+      ) : null}
       {toast && !modal ? <div className="toast">{toast}</div> : null}
     </div>
   )

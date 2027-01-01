@@ -13,18 +13,17 @@ export default function SignInPage() {
         <p className="eyebrow">Sign in</p>
         <h1>Facility access stays with the building.</h1>
         <p className="section-lead">
-          Big Shift Energy does not offer a public sign-in that opens a live facility workspace. Staff, agency, and
-          admin access is issued by the facility through its own invite links.
-        </p>
-        <p className="section-lead">
-          Visitors can explore the fictional Oakridge Meadows demo without an account. Facility teams should use the
-          join link provided by their scheduler or administrator.
+          Existing customers can sign in with the email and password for their building account. Staff, agency, and admin
+          access is issued by the facility through its own invite links.
         </p>
         <div className="hero-actions">
-          <Link className="btn btn-primary" to="/demo">
+          <Link className="btn btn-primary" to="/login">
+            Sign In
+          </Link>
+          <Link className="btn btn-navy" to="/demo">
             Explore the Live Demo
           </Link>
-          <a className="btn btn-navy" href="mailto:shannon@bigshiftenergy.app">
+          <a className="btn btn-ghost" href="mailto:shannon@bigshiftenergy.app">
             Contact support
           </a>
         </div>

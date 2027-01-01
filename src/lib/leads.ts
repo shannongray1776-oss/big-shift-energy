@@ -13,24 +13,27 @@ export const LEAD_ROLES = [
 ] as const
 
 export const LEAD_INTERESTS = [
-  '15-Min Walkthrough',
-  'Founding Facility (3 months free → $150/mo for life)',
-  'Standard ($199/mo per building, 14-day trial)',
-  'Multi-Facility (personalized group pricing)',
+  'Personalized walkthrough',
+  'Standard subscription',
+  'Annual subscription',
+  'Multi-facility pricing',
+  'AI Staffing Assistant',
+  'Founding Facility consideration',
+  'General inquiry',
 ] as const
 
 export type LeadRole = (typeof LEAD_ROLES)[number]
 export type LeadInterest = (typeof LEAD_INTERESTS)[number]
 
-export const DEFAULT_LEAD_INTEREST: LeadInterest = '15-Min Walkthrough'
-export const FOUNDING_LEAD_INTEREST: LeadInterest =
-  'Founding Facility (3 months free → $150/mo for life)'
-export const STANDARD_LEAD_INTEREST: LeadInterest =
-  'Standard ($199/mo per building, 14-day trial)'
-export const MULTI_FACILITY_LEAD_INTEREST: LeadInterest =
-  'Multi-Facility (personalized group pricing)'
+export const DEFAULT_LEAD_INTEREST: LeadInterest = 'Personalized walkthrough'
+export const FOUNDING_LEAD_INTEREST: LeadInterest = 'Founding Facility consideration'
+export const STANDARD_LEAD_INTEREST: LeadInterest = 'Standard subscription'
+export const ANNUAL_LEAD_INTEREST: LeadInterest = 'Annual subscription'
+export const MULTI_FACILITY_LEAD_INTEREST: LeadInterest = 'Multi-facility pricing'
+export const AI_ASSISTANT_LEAD_INTEREST: LeadInterest = 'AI Staffing Assistant'
+export const GENERAL_LEAD_INTEREST: LeadInterest = 'General inquiry'
 
-export const DEMO_LEAD_INTERESTS = ['15-Min Walkthrough', 'Multiple buildings'] as const
+export const DEMO_LEAD_INTERESTS = ['Personalized walkthrough', 'Multiple buildings'] as const
 export const DEMO_MULTI_FACILITY_INTEREST = 'Multiple buildings'
 
 export const LEAD_TIMEOUT_MESSAGE =
@@ -205,10 +208,13 @@ export async function submitLead(values: LeadFormValues, source = 'Website'): Pr
 }
 
 export function modalTitleForInterest(interest: LeadInterest): string {
-  if (interest === FOUNDING_LEAD_INTEREST) return 'Claim a Founding Spot'
-  if (interest === STANDARD_LEAD_INTEREST) return 'Start a 14-day trial'
-  if (interest === MULTI_FACILITY_LEAD_INTEREST) return 'Build your plan'
-  return 'Book a 15-Min Walkthrough'
+  if (interest === FOUNDING_LEAD_INTEREST) return 'Request Founding Facility Consideration'
+  if (interest === STANDARD_LEAD_INTEREST) return 'Ask about Standard'
+  if (interest === ANNUAL_LEAD_INTEREST) return 'Ask about annual billing'
+  if (interest === MULTI_FACILITY_LEAD_INTEREST) return 'Discuss Your Organization'
+  if (interest === AI_ASSISTANT_LEAD_INTEREST) return 'Ask about the AI Staffing Assistant'
+  if (interest === GENERAL_LEAD_INTEREST) return 'Send a general inquiry'
+  return 'Schedule a 15-Minute Walkthrough'
 }
 
 export interface OnboardingSubmission {

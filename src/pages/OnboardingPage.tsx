@@ -262,6 +262,10 @@ export default function OnboardingPage() {
                 />
               </div>
             </div>
+            <p className="muted" data-testid="billing-interval">
+              Billing interval: monthly. Standard is $199/month for the first building, with a 14-day free trial and a
+              card required. Annual billing is arranged by inquiry at shannon@bigshiftenergy.app.
+            </p>
             <div className="plan-pick">
               <PlanCard
                 plan="standard"
