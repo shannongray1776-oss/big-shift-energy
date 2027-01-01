@@ -106,11 +106,13 @@ export function StaffingNotesPanel({
   date,
   notes,
   canEdit,
+  canDelete = false,
   onChange,
 }: {
   date: string
   notes: StaffingNote[]
   canEdit: boolean
+  canDelete?: boolean
   onChange: (notes: StaffingNote[]) => void
 }) {
   const dayNotes = notes.filter((item) => item.date === date)
@@ -128,6 +130,20 @@ export function StaffingNotesPanel({
               {note.urgent ? 'Urgent · ' : ''}
               {note.shift && note.shift !== 'daily' ? `${note.shift} · ` : 'Daily · '}
               {note.body}
+              {canDelete ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-small"
+                  data-testid={`delete-note-${note.id}`}
+                  onClick={() => {
+                    if (window.confirm('Delete this staffing note?')) {
+                      onChange(notes.filter((item) => item.id !== note.id))
+                    }
+                  }}
+                >
+                  Delete
+                </button>
+              ) : null}
             </li>
           ))}
         </ul>

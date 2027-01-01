@@ -47,6 +47,7 @@ describe('HP parity helpers', () => {
     expect(live).toContain('Open Shifts')
     expect(live).toContain('Outage Watch')
     expect(live).toContain('Staffing Notes')
+    expect(live).toContain('Delete this staffing note?')
     expect(live).toContain('Master Rotation')
     expect(live).toContain('Email all staff')
     expect(live).not.toMatch(/tracker|tracking|Huntingdon|HP Staffing|SolReviva/i)

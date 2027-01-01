@@ -1675,6 +1675,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
             date={date}
             notes={workspace.notes ?? []}
             canEdit={canManageBoard}
+            canDelete={effectiveView === 'admin' && !preview}
             onChange={(notes) => setWorkspace((current) => ({ ...current, notes }))}
           />
         ) : null}
