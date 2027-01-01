@@ -1218,6 +1218,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     const record: CallOffRecord = {
       id: `co-live-${Date.now()}`,
       name: assignment.name,
+      staffId: assignment.staffId,
       role: assignment.role,
       date: assignment.date,
       shift: assignment.shift,

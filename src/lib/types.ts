@@ -68,6 +68,7 @@ export interface Assignment {
 export interface CallOffRecord {
   id: string
   name: string
+  staffId?: string
   role: Role
   date: string
   shift: ShiftId

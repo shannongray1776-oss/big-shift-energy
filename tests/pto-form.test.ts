@@ -52,6 +52,34 @@ describe('PTO approval form', () => {
     expect(marked[0]?.pto).toBe(true)
   })
 
+  it('falls back to the schedule name when a staff id is missing', () => {
+    const marked = markAssignmentsForPto([
+      {
+        id: 'a2',
+        name: 'W. Drenning',
+        role: 'CNA',
+        zone: '1st Floor',
+        shift: '1',
+        date: '2026-12-21',
+        length: 1,
+        kind: 'regular',
+        calledOff: false,
+      },
+    ], {
+      id: 'pto-2',
+      kind: 'PTO',
+      status: 'approved',
+      staffName: 'W. Drenning',
+      role: 'CNA',
+      startDate: '2026-12-21',
+      endDate: '2026-12-21',
+      shift: '1',
+      zone: '1st Floor',
+      note: '',
+    })
+    expect(marked[0]?.pto).toBe(true)
+  })
+
   it('renders a signed approval PDF', async () => {
     const pdf = await renderSignedPtoPdf({
       facilityName: 'Oakridge Meadows Skilled Nursing & Rehab',
