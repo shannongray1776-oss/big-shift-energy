@@ -71,7 +71,10 @@ function namesMatch(left: string, right: string): boolean {
 export function markAssignmentsForPto(assignments: Assignment[], request: PtoRequest): Assignment[] {
   const dates = new Set(datesInRange(request.startDate, request.endDate))
   return assignments.map((assignment) => {
-    if (!namesMatch(assignment.name, request.staffName)) return assignment
+    const samePerson = request.staffId && assignment.staffId
+      ? assignment.staffId === request.staffId
+      : namesMatch(assignment.name, request.staffName)
+    if (!samePerson) return assignment
     if (!dates.has(assignment.date)) return assignment
     if (assignment.shift !== request.shift) return assignment
     if (assignment.kind === 'agency') return assignment

@@ -792,6 +792,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     const assignment: Assignment = {
       id: `asg-live-${Date.now()}`,
       name: input.name.trim(),
+      staffId: input.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-'),
       role: input.role,
       zone,
       shift: input.shift,
@@ -1968,7 +1969,13 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
       ) : null}
 
       {modal === 'add' ? (
-        <AddStaffModal defaultFloor={addFloor} defaultShift={mobileShift} onClose={() => setModal(null)} onSave={addStaff} />
+        <AddStaffModal
+          defaultFloor={addFloor}
+          defaultShift={mobileShift}
+          staffNames={[...new Set(state.assignments.filter((item) => item.kind !== 'agency').map((item) => item.name))]}
+          onClose={() => setModal(null)}
+          onSave={addStaff}
+        />
       ) : null}
 
       {modal === 'hours' ? <AddHoursModal onClose={() => setModal(null)} onSave={addHours} /> : null}
@@ -2136,11 +2143,13 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
 function AddStaffModal({
   defaultFloor,
   defaultShift,
+  staffNames,
   onClose,
   onSave,
 }: {
   defaultFloor: Floor
   defaultShift: ShiftId
+  staffNames: string[]
   onClose: () => void
   onSave: (input: {
     name: string
@@ -2172,7 +2181,10 @@ function AddStaffModal({
         <div className="form-grid">
           <div className="field full">
             <label htmlFor="staff-name">Name</label>
-            <input id="staff-name" required value={name} onChange={(event) => setName(event.target.value)} />
+            <input id="staff-name" required list="active-staff-accounts" value={name} onChange={(event) => setName(event.target.value)} />
+            <datalist id="active-staff-accounts">
+              {staffNames.map((item) => <option key={item} value={item} />)}
+            </datalist>
           </div>
         </div>
         <div className="picker-block">
