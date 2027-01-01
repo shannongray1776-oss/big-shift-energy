@@ -637,7 +637,7 @@ export default function LandingPage() {
               Predictable facility-based pricing with the tools your staffing team needs. No per-user pricing for your
               standard facility workspace.
             </p>
-            <div className="price-grid price-grid-primary">
+            <div className="price-grid-primary">
               <article className="price-card featured">
                 <h3>Standard</h3>
                 <p className="price">$199/month</p>

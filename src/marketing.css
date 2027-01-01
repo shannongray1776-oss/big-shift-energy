@@ -181,6 +181,14 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   margin-top: 24px;
+  width: 100%;
+}
+
+.price-grid-primary .price-card,
+.price-secondary .price-card,
+.price-specials .price-card {
+  min-width: 0;
+  width: 100%;
 }
 
 .price-table {
@@ -514,6 +522,8 @@
 
 .spotlight-badge {
   display: inline-block;
+  align-self: flex-start;
+  width: fit-content;
   background: #f4b942;
   color: #0b192c;
   font-weight: 800;
