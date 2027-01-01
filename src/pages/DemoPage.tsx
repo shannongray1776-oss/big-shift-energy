@@ -1916,7 +1916,12 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
             </button>
           }
         >
-          <PtoApprovalForm request={printPto} facilityName={facilityName} />
+          <PtoApprovalForm
+            request={printPto}
+            facilityName={facilityName}
+            approvedBy={live?.userName || ''}
+            approvedByTitle={view === 'supervisor' ? 'RN Supervisor' : view === 'admin' ? 'Administrator' : ''}
+          />
         </Modal>
       ) : null}
 
