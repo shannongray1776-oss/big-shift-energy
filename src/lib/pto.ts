@@ -130,6 +130,101 @@ export function createPtoRequest(input: {
   }
 }
 
+function assignmentMatchesRequest(assignment: Assignment, request: PtoRequest): boolean {
+  const samePerson = request.staffId && assignment.staffId
+    ? assignment.staffId === request.staffId
+    : namesMatch(assignment.name, request.staffName)
+  return Boolean(samePerson && assignment.shift === request.shift && assignment.kind !== 'agency')
+}
+
+function requestCovers(assignment: Assignment, request: PtoRequest): boolean {
+  return assignmentMatchesRequest(assignment, request) && datesInRange(request.startDate, request.endDate).includes(assignment.date)
+}
+
+export function ptoAmendmentLabel(amendment: {
+  editedBy: string
+  editedAt: string
+  oldStartDate: string
+  oldEndDate: string
+  newStartDate: string
+  newEndDate: string
+}): string {
+  const oldRange = amendment.oldStartDate === amendment.oldEndDate
+    ? amendment.oldStartDate
+    : `${amendment.oldStartDate} – ${amendment.oldEndDate}`
+  const newRange = amendment.newStartDate === amendment.newEndDate
+    ? amendment.newStartDate
+    : `${amendment.newStartDate} – ${amendment.newEndDate}`
+  return `Amended by ${amendment.editedBy} on ${amendment.editedAt}: ${oldRange} -> ${newRange}`
+}
+
+export function amendApprovedPto(
+  state: DemoState,
+  requestId: string,
+  patch: {
+    kind: PtoKind
+    startDate: string
+    endDate: string
+    shift: ShiftId
+    decisionNote: string
+    restoreRemovedShifts: boolean
+    editedBy: string
+    editedAt: string
+  },
+): DemoState {
+  const current = state.ptoRequests.find((item) => item.id === requestId)
+  if (!current || current.status !== 'approved') return state
+  const startDate = patch.startDate <= patch.endDate ? patch.startDate : patch.endDate
+  const endDate = patch.startDate <= patch.endDate ? patch.endDate : patch.startDate
+  const nextRequest: PtoRequest = {
+    ...current,
+    kind: patch.kind,
+    startDate,
+    endDate,
+    shift: patch.shift,
+    decisionNote: patch.decisionNote.trim(),
+  }
+  const amendment = {
+    editedBy: patch.editedBy,
+    editedAt: patch.editedAt,
+    oldStartDate: current.startDate,
+    oldEndDate: current.endDate,
+    oldShift: current.shift,
+    oldKind: current.kind,
+    newStartDate: startDate,
+    newEndDate: endDate,
+    newShift: patch.shift,
+    newKind: patch.kind,
+    note: patch.decisionNote.trim(),
+    restoredShifts: patch.restoreRemovedShifts,
+  }
+  const otherApproved = state.ptoRequests.filter((item) => item.id !== requestId && item.status === 'approved')
+  let assignments = state.assignments.map((assignment) => {
+    const wasCovered = requestCovers(assignment, current)
+    const stillCovered = requestCovers(assignment, nextRequest)
+    if (wasCovered && !stillCovered && patch.restoreRemovedShifts) {
+      const coveredElsewhere = otherApproved.some((item) => requestCovers(assignment, item))
+      if (!coveredElsewhere && assignment.pto) {
+        return { ...assignment, pto: false, ptoKind: undefined }
+      }
+    }
+    if (stillCovered && assignment.pto) {
+      return { ...assignment, ptoKind: patch.kind }
+    }
+    return assignment
+  })
+  assignments = markAssignmentsForPto(assignments, nextRequest)
+  return {
+    ...state,
+    assignments,
+    ptoRequests: state.ptoRequests.map((item) =>
+      item.id === requestId
+        ? { ...nextRequest, amendments: [...(current.amendments ?? []), amendment] }
+        : item,
+    ),
+  }
+}
+
 export function applySeededApprovedPto(assignments: Assignment[], requests: PtoRequest[]): Assignment[] {
   let next = assignments
   for (const request of requests.filter((item) => item.status === 'approved')) {

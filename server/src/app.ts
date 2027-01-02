@@ -1431,6 +1431,7 @@ export function createApp() {
         signerTitle: String(req.body?.signerTitle || ''),
         signedAt: String(req.body?.signedAt || ''),
         signaturePng: String(req.body.signaturePng),
+        amendmentLine: String(req.body?.amendmentLine || ''),
       })
       const subject = 'Your PTO request has been approved'
       const text = 'Your PTO request has been approved. The signed approval form is attached for your records.'

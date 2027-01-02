@@ -2836,12 +2836,37 @@ textarea:focus-visible,
   margin-bottom: 8px;
 }
 
-.pto-form {
+.pto-form,
+.pto-amend-form {
   margin: 16px 0;
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: white;
+}
+
+.pto-amend-form {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.pto-amendment-line {
+  margin: 4px 0 0;
+  color: #52647a;
+  font-size: 12px;
+}
+
+.pto-restore-check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 8px 0;
+}
+
+.pto-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .pto-section-title {
@@ -2856,6 +2881,7 @@ textarea:focus-visible,
 
 .pto-card {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px;
   align-items: flex-start;

@@ -1,0 +1,13 @@
+ALTER TABLE pto_requests ADD COLUMN IF NOT EXISTS amendments jsonb NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE pto_requests ADD COLUMN IF NOT EXISTS staff_id text;
+ALTER TABLE pto_requests ADD COLUMN IF NOT EXISTS staff_email text;
+ALTER TABLE pto_requests ADD COLUMN IF NOT EXISTS admin_signature text;
+ALTER TABLE pto_requests ADD COLUMN IF NOT EXISTS admin_signer_name text;
+ALTER TABLE pto_requests ADD COLUMN IF NOT EXISTS admin_signer_title text;
+ALTER TABLE pto_requests ADD COLUMN IF NOT EXISTS admin_signed_at text;
+ALTER TABLE pto_requests ADD COLUMN IF NOT EXISTS admin_signature_void boolean NOT NULL DEFAULT false;
+ALTER TABLE pto_requests ADD COLUMN IF NOT EXISTS admin_signature_void_reason text;
+ALTER TABLE pto_requests ADD COLUMN IF NOT EXISTS employee_signature text;
+ALTER TABLE pto_requests ADD COLUMN IF NOT EXISTS employee_signed_at text;
+ALTER TABLE pto_requests ADD COLUMN IF NOT EXISTS signed_email_sent_at text;
+ALTER TABLE pto_requests ADD COLUMN IF NOT EXISTS signed_email_recipient text;

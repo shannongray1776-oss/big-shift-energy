@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import SignaturePad from './SignaturePad'
-import { PTO_KINDS, ptoDateLabel, pendingPtoRequests } from '../lib/pto'
+import { PTO_KINDS, ptoAmendmentLabel, ptoDateLabel, pendingPtoRequests } from '../lib/pto'
 import { FLOORS, ROLES, SHIFTS, shiftLabel } from '../lib/staffing'
 import type { DemoView, Floor, PtoKind, PtoRequest, Role, ShiftId, Zone } from '../lib/types'
 
@@ -16,6 +16,7 @@ export default function PtoPanel({
   onSign,
   onAcknowledge,
   onEmail,
+  onAmend,
   savedSignature = '',
   signerName = '',
   coveragePreview,
@@ -42,12 +43,24 @@ export default function PtoPanel({
   onSign?: (request: PtoRequest, png: string) => void
   onAcknowledge?: (request: PtoRequest, png: string) => void
   onEmail?: (request: PtoRequest) => void
+  onAmend?: (
+    request: PtoRequest,
+    patch: {
+      kind: PtoKind
+      startDate: string
+      endDate: string
+      shift: ShiftId
+      decisionNote: string
+      restoreRemovedShifts: boolean
+    },
+  ) => void
   savedSignature?: string
   signerName?: string
   readOnly?: boolean
 }) {
   const [pane, setPane] = useState<'pending' | 'history'>('pending')
   const canReview = !readOnly && (view === 'admin' || view === 'supervisor')
+  const canAmend = !readOnly && view === 'admin' && Boolean(onAmend)
   const canSubmit = !readOnly && (view === 'inhouse' || view === 'admin' || view === 'supervisor')
   const pending = pendingPtoRequests(requests)
   const history = requests.filter((item) => item.status !== 'pending')
@@ -55,6 +68,7 @@ export default function PtoPanel({
   const [signing, setSigning] = useState<PtoRequest | null>(null)
   const [acking, setAcking] = useState<PtoRequest | null>(null)
   const [draft, setDraft] = useState('')
+  const [editingId, setEditingId] = useState<string | null>(null)
 
   return (
     <section className="panel pto-panel request-split page-panel" data-testid="pto-panel">
@@ -146,8 +160,28 @@ export default function PtoPanel({
                 data-testid={request.status === 'approved' ? 'pto-approved-card' : 'pto-declined-card'}
               >
                 <PtoCardBody request={request} />
+                {request.status === 'approved' && editingId === request.id && onAmend ? (
+                  <PtoAmendForm
+                    request={request}
+                    onCancel={() => setEditingId(null)}
+                    onSave={(patch) => {
+                      onAmend(request, patch)
+                      setEditingId(null)
+                    }}
+                  />
+                ) : null}
                 {request.status === 'approved' ? (
                   <div className="pto-card-actions">
+                    {canAmend && editingId !== request.id ? (
+                      <button
+                        className="btn btn-ghost btn-small"
+                        type="button"
+                        data-testid="edit-approved-pto"
+                        onClick={() => setEditingId(request.id)}
+                      >
+                        Edit
+                      </button>
+                    ) : null}
                     {onPrint ? (
                     <button
                       className="btn btn-navy btn-small"
@@ -204,7 +238,120 @@ function PtoCardBody({ request }: { request: PtoRequest }) {
       </p>
       {request.note ? <p>{request.note}</p> : null}
       {request.decisionNote ? <p className="muted">Decision note: {request.decisionNote}</p> : null}
+      {(request.amendments ?? []).map((amendment) => (
+        <p className="pto-amendment-line" key={`${amendment.editedAt}-${amendment.newStartDate}`}>
+          {ptoAmendmentLabel(amendment)}
+          {amendment.note ? ` · ${amendment.note}` : ''}
+        </p>
+      ))}
     </div>
+  )
+}
+
+function PtoAmendForm({
+  request,
+  onSave,
+  onCancel,
+}: {
+  request: PtoRequest
+  onSave: (patch: {
+    kind: PtoKind
+    startDate: string
+    endDate: string
+    shift: ShiftId
+    decisionNote: string
+    restoreRemovedShifts: boolean
+  }) => void
+  onCancel: () => void
+}) {
+  const [kind, setKind] = useState<PtoKind>(request.kind)
+  const [startDate, setStartDate] = useState(request.startDate)
+  const [endDate, setEndDate] = useState(request.endDate)
+  const [shift, setShift] = useState<ShiftId>(request.shift)
+  const [decisionNote, setDecisionNote] = useState(request.decisionNote ?? '')
+  const [restoreRemovedShifts, setRestoreRemovedShifts] = useState(false)
+
+  return (
+    <form
+      className="pto-amend-form"
+      data-testid="pto-amend-form"
+      onSubmit={(event) => {
+        event.preventDefault()
+        onSave({ kind, startDate, endDate, shift, decisionNote, restoreRemovedShifts })
+      }}
+    >
+      <div className="picker-row" role="group" aria-label="Amended request type">
+        {PTO_KINDS.map((item) => (
+          <button
+            key={item}
+            className={`picker-btn${kind === item ? ' is-selected' : ''}`}
+            type="button"
+            onClick={() => setKind(item)}
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+      <div className="form-grid">
+        <div className="field">
+          <label htmlFor={`pto-amend-start-${request.id}`}>Start date</label>
+          <input
+            id={`pto-amend-start-${request.id}`}
+            type="date"
+            value={startDate}
+            onChange={(event) => setStartDate(event.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor={`pto-amend-end-${request.id}`}>End date</label>
+          <input
+            id={`pto-amend-end-${request.id}`}
+            type="date"
+            value={endDate}
+            onChange={(event) => setEndDate(event.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor={`pto-amend-shift-${request.id}`}>Shift</label>
+          <select
+            id={`pto-amend-shift-${request.id}`}
+            value={shift}
+            onChange={(event) => setShift(event.target.value as ShiftId)}
+          >
+            {SHIFTS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.short}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field full">
+          <label htmlFor={`pto-amend-note-${request.id}`}>Decision note</label>
+          <input
+            id={`pto-amend-note-${request.id}`}
+            value={decisionNote}
+            onChange={(event) => setDecisionNote(event.target.value)}
+          />
+        </div>
+      </div>
+      <label className="pto-restore-check">
+        <input
+          type="checkbox"
+          checked={restoreRemovedShifts}
+          onChange={(event) => setRestoreRemovedShifts(event.target.checked)}
+        />{' '}
+        Restore removed shifts
+      </label>
+      <p className="muted">Dropping days leaves those shifts off unless restore is checked. Adding days removes the employee’s shifts the same way approval does. Signatures stay in place.</p>
+      <div className="form-actions">
+        <button className="btn btn-primary btn-small" type="submit" data-testid="save-pto-amendment">
+          Save amendment
+        </button>
+        <button className="btn btn-ghost btn-small" type="button" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
   )
 }
 

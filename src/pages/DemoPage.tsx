@@ -100,6 +100,7 @@ import {
 } from '../lib/coverage'
 import { evaluateFacilityDay, evaluateFacilityPpd, facilityRulesFromLive } from '../lib/facilityRules'
 import {
+  amendApprovedPto,
   applyApprovedPto,
   createPtoRequest,
   declinePtoRequest,
@@ -735,6 +736,24 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     showToast(`${request.kind} request submitted for ${request.staffName}.`)
   }
 
+  function amendPto(
+    request: PtoRequest,
+    patch: {
+      kind: PtoKind
+      startDate: string
+      endDate: string
+      shift: ShiftId
+      decisionNote: string
+      restoreRemovedShifts: boolean
+    },
+  ) {
+    if (preview || view !== 'admin') return
+    const editedBy = live?.userName || 'Administrator'
+    const editedAt = new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York' })
+    setState((current) => amendApprovedPto(current, request.id, { ...patch, editedBy, editedAt }))
+    showToast(`${request.staffName} approved time off was amended. Board, PA ratios, open shifts, and live PPD updated.`)
+  }
+
   function approvePto(request: PtoRequest, decisionNote?: string) {
     if (preview) return
     setState((current) => applyApprovedPto(current, { ...request, decisionNote: decisionNote ?? request.decisionNote }))
@@ -796,6 +815,9 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
           signerName: request.adminSignerName,
           signerTitle: request.adminSignerTitle,
           signedAt: request.adminSignedAt,
+          amendmentLine: request.amendments?.length
+            ? `Amended by ${request.amendments[request.amendments.length - 1].editedBy} on ${request.amendments[request.amendments.length - 1].editedAt}: ${request.amendments[request.amendments.length - 1].oldStartDate} -> ${request.amendments[request.amendments.length - 1].newStartDate}`
+            : '',
         }),
       })
       const data = await response.json().catch(() => ({}))
@@ -2036,6 +2058,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
             onSign={signPto}
             onAcknowledge={acknowledgePto}
             onEmail={emailSignedPto}
+            onAmend={view === 'admin' && !preview ? amendPto : undefined}
             savedSignature={typeof localStorage === 'undefined' ? '' : localStorage.getItem('bse.signature') || ''}
             signerName={live?.userName || ''}
           />

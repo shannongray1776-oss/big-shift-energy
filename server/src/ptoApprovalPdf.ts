@@ -20,6 +20,7 @@ export function renderSignedPtoPdf(input: {
   signerTitle: string
   signedAt: string
   signaturePng?: string
+  amendmentLine?: string
 }): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'LETTER', margins: { top: 36, bottom: 28, left: 42, right: 42 } })
@@ -48,6 +49,11 @@ export function renderSignedPtoPdf(input: {
     doc.text(`Shift: ${clip(input.shift, 40)}`)
     doc.text(`Unit/Floor: ${clip(input.zone, 40)}`)
     doc.text(`Note: ${clip(input.note || 'None', 180)}`, { width: 520, height: 28, ellipsis: true })
+    if (input.amendmentLine) {
+      doc.font('Times-Roman').fontSize(8).fillColor('#52647A')
+        .text(clip(input.amendmentLine, 140), { width: 520, lineBreak: false })
+      doc.fillColor('#07294A').fontSize(10)
+    }
     const lineY = Math.min(doc.y + 32, 680)
     if (input.signaturePng?.startsWith('data:image/png;base64,')) {
       try {
