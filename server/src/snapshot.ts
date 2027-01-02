@@ -177,6 +177,19 @@ export async function loadSnapshot(
             zone: row.zone,
             note: row.note,
             decisionNote: row.decision_note ?? '',
+            staffId: row.staff_id ?? undefined,
+            staffEmail: row.staff_email ?? undefined,
+            adminSignature: row.admin_signature ?? undefined,
+            adminSignerName: row.admin_signer_name ?? undefined,
+            adminSignerTitle: row.admin_signer_title ?? undefined,
+            adminSignedAt: row.admin_signed_at ?? undefined,
+            adminSignatureVoid: Boolean(row.admin_signature_void),
+            adminSignatureVoidReason: row.admin_signature_void_reason ?? undefined,
+            employeeSignature: row.employee_signature ?? undefined,
+            employeeSignedAt: row.employee_signed_at ?? undefined,
+            signedEmailSentAt: row.signed_email_sent_at ?? undefined,
+            signedEmailRecipient: row.signed_email_recipient ?? undefined,
+            amendments: Array.isArray(row.amendments) ? row.amendments : [],
           })),
     },
     announcements: announcements.rows.map((row) => ({
@@ -346,8 +359,11 @@ export async function saveSnapshot(
     for (const item of state.ptoRequests as Record<string, unknown>[]) {
       await client.query(
         `INSERT INTO pto_requests (
-           id, facility_id, kind, status, staff_name, role, start_date, end_date, shift, zone, note, decision_note
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+           id, facility_id, kind, status, staff_name, role, start_date, end_date, shift, zone, note, decision_note,
+           staff_id, staff_email, admin_signature, admin_signer_name, admin_signer_title, admin_signed_at,
+           admin_signature_void, admin_signature_void_reason, employee_signature, employee_signed_at,
+           signed_email_sent_at, signed_email_recipient, amendments
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25::jsonb)`,
         [
           String(item.id),
           facilityId,
@@ -361,6 +377,19 @@ export async function saveSnapshot(
           String(item.zone ?? '1st Floor'),
           String(item.note ?? ''),
           String(item.decisionNote ?? ''),
+          item.staffId ? String(item.staffId) : null,
+          item.staffEmail ? String(item.staffEmail) : null,
+          item.adminSignature ? String(item.adminSignature) : null,
+          item.adminSignerName ? String(item.adminSignerName) : null,
+          item.adminSignerTitle ? String(item.adminSignerTitle) : null,
+          item.adminSignedAt ? String(item.adminSignedAt) : null,
+          Boolean(item.adminSignatureVoid),
+          item.adminSignatureVoidReason ? String(item.adminSignatureVoidReason) : null,
+          item.employeeSignature ? String(item.employeeSignature) : null,
+          item.employeeSignedAt ? String(item.employeeSignedAt) : null,
+          item.signedEmailSentAt ? String(item.signedEmailSentAt) : null,
+          item.signedEmailRecipient ? String(item.signedEmailRecipient) : null,
+          JSON.stringify(Array.isArray(item.amendments) ? item.amendments : []),
         ],
       )
     }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FACILITY_NAME, FULL_SHIFT_HOURS, SHIFTS, shiftLabel } from '../lib/staffing'
-import { datesInRange } from '../lib/pto'
+import { datesInRange, ptoAmendmentLabel } from '../lib/pto'
 import type { PtoRequest } from '../lib/types'
 
 function noteText(value?: string) {
@@ -177,6 +177,11 @@ export default function PtoApprovalForm({
 
         <h3>Admin Note</h3>
         <div className="pto-note-box">{noteText(request.decisionNote)}</div>
+        {(request.amendments ?? []).slice(-2).map((amendment) => (
+          <p className="pto-amendment-line" key={`${amendment.editedAt}-${amendment.newStartDate}`}>
+            {ptoAmendmentLabel(amendment)}
+          </p>
+        ))}
 
         <section className="pto-approval-block">
           <h3>Approval</h3>

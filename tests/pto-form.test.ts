@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { markAssignmentsForPto, PTO_KINDS } from '../src/lib/pto'
+import { amendApprovedPto, markAssignmentsForPto, ptoAmendmentLabel, PTO_KINDS } from '../src/lib/pto'
+import type { DemoState } from '../src/lib/types'
 import { renderSignedPtoPdf } from '../server/src/ptoApprovalPdf'
 
 describe('PTO approval form', () => {
@@ -18,6 +19,7 @@ describe('PTO approval form', () => {
     expect(source).toContain('Employee Acknowledgment Signature')
     expect(source).toContain('Electronically signed by')
     expect(source).toContain('Confidential Personnel Record')
+    expect(source).toContain('ptoAmendmentLabel')
     expect(source).not.toContain('Huntingdon Park')
     expect(source).not.toContain('Big Shift Energy</p>')
   })
@@ -118,5 +120,117 @@ describe('PTO approval form', () => {
     const pages = raw.match(/\/Type\s*\/Page(?!s)/g) || []
     expect(pages).toHaveLength(1)
     expect(pdf.subarray(0, 4).toString()).toBe('%PDF')
+  })
+
+  it('amends an approved request without voiding signatures and restores shifts only when asked', () => {
+    const request = {
+      id: 'pto-approved-1',
+      kind: 'PTO' as const,
+      status: 'approved' as const,
+      staffName: 'Keisha Brown',
+      role: 'CNA' as const,
+      startDate: '2026-12-21',
+      endDate: '2026-12-22',
+      shift: '1' as const,
+      zone: '1st Floor' as const,
+      note: 'Approved',
+      adminSignature: 'data:image/png;base64,abc',
+      employeeSignature: 'data:image/png;base64,def',
+    }
+    const state = {
+      assignments: [
+        {
+          id: 'keep',
+          name: 'Keisha Brown',
+          role: 'CNA',
+          zone: '1st Floor',
+          shift: '1',
+          date: '2026-12-21',
+          length: 1,
+          kind: 'regular',
+          calledOff: false,
+          pto: true,
+          ptoKind: 'PTO',
+        },
+        {
+          id: 'drop',
+          name: 'Keisha Brown',
+          role: 'CNA',
+          zone: '1st Floor',
+          shift: '1',
+          date: '2026-12-22',
+          length: 1,
+          kind: 'regular',
+          calledOff: false,
+          pto: true,
+          ptoKind: 'PTO',
+        },
+        {
+          id: 'add',
+          name: 'Keisha Brown',
+          role: 'CNA',
+          zone: '1st Floor',
+          shift: '2',
+          date: '2026-12-21',
+          length: 1,
+          kind: 'regular',
+          calledOff: false,
+        },
+      ],
+      ptoRequests: [request],
+    } as DemoState
+
+    const kept = amendApprovedPto(state, request.id, {
+      kind: 'Unpaid Time Off',
+      startDate: '2026-12-21',
+      endDate: '2026-12-21',
+      shift: '1',
+      decisionNote: 'Shortened after coverage changed',
+      restoreRemovedShifts: false,
+      editedBy: 'Administrator',
+      editedAt: 'Jan 2, 2027',
+    })
+    expect(kept.ptoRequests[0]?.adminSignature).toBe(request.adminSignature)
+    expect(kept.ptoRequests[0]?.employeeSignature).toBe(request.employeeSignature)
+    expect(kept.ptoRequests[0]?.kind).toBe('Unpaid Time Off')
+    expect(kept.assignments.find((item) => item.id === 'drop')?.pto).toBe(true)
+    expect(kept.assignments.find((item) => item.id === 'keep')?.ptoKind).toBe('Unpaid Time Off')
+    expect(ptoAmendmentLabel(kept.ptoRequests[0]!.amendments![0]!)).toBe(
+      'Amended by Administrator on Jan 2, 2027: 2026-12-21 – 2026-12-22 -> 2026-12-21',
+    )
+
+    const restored = amendApprovedPto(state, request.id, {
+      kind: 'PTO',
+      startDate: '2026-12-21',
+      endDate: '2026-12-21',
+      shift: '2',
+      decisionNote: 'Moved to second shift',
+      restoreRemovedShifts: true,
+      editedBy: 'Administrator',
+      editedAt: 'Jan 2, 2027',
+    })
+    expect(restored.assignments.find((item) => item.id === 'drop')?.pto).toBe(false)
+    expect(restored.assignments.find((item) => item.id === 'keep')?.pto).toBe(false)
+    expect(restored.assignments.find((item) => item.id === 'add')?.pto).toBe(true)
+  })
+
+  it('keeps an amended signed approval PDF on one page', async () => {
+    const pdf = await renderSignedPtoPdf({
+      facilityName: 'Oakridge Meadows Skilled Nursing & Rehab',
+      requestId: 'pto-approved-1',
+      staffName: 'Keisha Brown',
+      role: 'CNA',
+      kind: 'PTO',
+      dates: '2026-12-21',
+      shift: '1',
+      zone: '1st Floor',
+      note: 'Approved',
+      signerName: 'Administrator',
+      signerTitle: 'Administrator',
+      signedAt: 'Jan 1, 2027 ET',
+      amendmentLine: 'Amended by Administrator on Jan 2, 2027: 2026-12-21 – 2026-12-22 -> 2026-12-21',
+    })
+    const pages = pdf.toString('latin1').match(/\/Type\s*\/Page(?!s)/g) || []
+    expect(pages).toHaveLength(1)
   })
 })

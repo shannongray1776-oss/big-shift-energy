@@ -191,6 +191,22 @@ export interface PtoRequest {
   employeeSignedAt?: string
   signedEmailSentAt?: string
   signedEmailRecipient?: string
+  amendments?: PtoAmendment[]
+}
+
+export interface PtoAmendment {
+  editedBy: string
+  editedAt: string
+  oldStartDate: string
+  oldEndDate: string
+  oldShift: ShiftId
+  oldKind: PtoKind
+  newStartDate: string
+  newEndDate: string
+  newShift: ShiftId
+  newKind: PtoKind
+  note: string
+  restoredShifts: boolean
 }
 
 export interface ShiftRequest {
