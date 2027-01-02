@@ -5,6 +5,8 @@ This mirrors HP Staffing’s Play approach: a Trusted Web Activity around the li
 - Package: `app.bigshiftenergy.bse`
 - Launch URL: `https://bigshiftenergy.app/app?android=1`
 - Host: `bigshiftenergy.app`
+- Minimum SDK: 24
+- Current upload: versionCode 2, versionName 1.0.1
 
 ## Build
 
