@@ -62,7 +62,7 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           # Default packages still request the retired "tools" SDK package.
-          packages: platform-tools platforms;android-35 build-tools;35.0.0
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
       - name: Build unsigned release bundle
         working-directory: android
         run: ./gradlew bundleRelease --stacktrace

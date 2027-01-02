@@ -80,7 +80,7 @@ describe('Digital Asset Links and Play listing guardrails', () => {
     expect(manifest).toContain(ANDROID_PACKAGE_NAME)
     expect(manifest).toContain('/app?android=1')
     expect(manifest).toContain('"minSdkVersion": 24')
-    expect(manifest).toContain('"appVersionCode": 2')
+    expect(manifest).toContain('"appVersionCode": 3')
   })
 
   it('keeps Play listing copy free of pricing, facility names, and tracker language', () => {
