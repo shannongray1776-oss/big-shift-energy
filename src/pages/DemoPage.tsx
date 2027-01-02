@@ -31,6 +31,7 @@ import UrgentNeedBanner from '../components/UrgentNeedBanner'
 import WalkthroughModal from '../components/WalkthroughModal'
 import ZonesSheet from '../components/ZonesSheet'
 import { LiveExtrasPanel } from '../components/LiveExtrasPanel'
+import { shouldHidePurchaseUi } from '../lib/androidApp'
 import {
   CallOffLogPanel,
   ManualEmailPanel,
@@ -1338,12 +1339,16 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
             Exit Demo
           </Link>
           <div className="hero-actions">
-            <Link className="btn btn-ghost btn-small" to="/onboarding?plan=standard">
-              Start a trial
-            </Link>
-            <a className="btn btn-ghost btn-small" href="/#pricing">
-              See plans on the website
-            </a>
+            {shouldHidePurchaseUi() ? null : (
+              <>
+                <Link className="btn btn-ghost btn-small" to="/onboarding?plan=standard">
+                  Start a trial
+                </Link>
+                <a className="btn btn-ghost btn-small" href="/#pricing">
+                  See plans on the website
+                </a>
+              </>
+            )}
             <button className="btn btn-ghost btn-small" type="button" onClick={() => setWalkthroughOpen(true)}>
               Request a walkthrough
             </button>
@@ -1402,7 +1407,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
               Guide
             </button>
           ) : null}
-          {isLive && view === 'admin' && !preview ? (
+          {isLive && view === 'admin' && !preview && !shouldHidePurchaseUi() ? (
             <a className="hp-icon-btn" href="/billing">
               Billing
             </a>

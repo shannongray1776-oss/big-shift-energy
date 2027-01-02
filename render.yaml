@@ -16,7 +16,15 @@ services:
     runtime: static
     buildCommand: npm ci && npm run build && mkdir -p dist/demo && cp dist/index.html dist/demo/index.html
     staticPublishPath: dist
+    headers:
+      - path: /.well-known/assetlinks.json
+        name: Content-Type
+        value: application/json
+      - path: /.well-known/assetlinks.json
+        name: Cache-Control
+        value: public, max-age=300
     routes:
+      # Render serves an existing file before rewrite rules. Keep this catch-all for SPA routes.
       - type: rewrite
         source: /*
         destination: /index.html
