@@ -76,6 +76,10 @@ services:
         sync: false
       - key: FOUNDING_INVITE_CODES
         sync: false
+      - key: PLAY_REVIEWER_EMAIL
+        sync: false
+      - key: PLAY_REVIEWER_PASSWORD
+        sync: false
       - key: NODE_ENV
         value: production
       - key: HOST
