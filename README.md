@@ -28,6 +28,10 @@ npm run dev
 
 The signed-in app lives at `/app`. `/demo` stays a static browser-only preview and never calls the API.
 
+## Android Play app
+
+The Google Play app is a Trusted Web Activity, the same packaging approach used for HP Staffing. Package name: `app.bigshiftenergy.bse`. It opens `https://bigshiftenergy.app/app?android=1`. Digital Asset Links live at `public/.well-known/assetlinks.json`. Play listing copy and graphics are in `play/`. See `android/README.md` and `play/shannon-play-console.md`.
+
 ### API + Postgres (Step 1)
 
 Copy `.env.example` to `.env`, start Postgres, then:

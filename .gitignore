@@ -16,6 +16,18 @@ dist-ssr
 .env.*
 !.env.example
 
+# Android / Play signing — never commit keys or passwords
+*.keystore
+*.jks
+keystore.properties
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/captures/
+play/*.aab
+play/*.apk
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

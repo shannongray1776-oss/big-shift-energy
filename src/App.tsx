@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import AndroidBillingNotice from './components/AndroidBillingNotice'
 import AppPage from './pages/AppPage'
 import DemoPage from './pages/DemoPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
@@ -11,8 +12,16 @@ import PrivacyPage from './pages/PrivacyPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import SignInPage from './pages/SignInPage'
 import TermsPage from './pages/TermsPage'
+import { androidAppRedirect, isAndroidApp } from './lib/androidApp'
 
 export default function App() {
+  const location = useLocation()
+  if (isAndroidApp()) {
+    const redirect = androidAppRedirect(location.pathname, location.hash)
+    if (redirect === 'login') return <Navigate to="/login" replace />
+    if (redirect === 'billing-notice') return <AndroidBillingNotice />
+  }
+
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
@@ -32,7 +41,7 @@ export default function App() {
       <Route path="/join/admin" element={<JoinPage audience="admin" />} />
       <Route path="/join/admin/:code" element={<JoinPage audience="admin" />} />
       <Route path="/join/:code" element={<JoinPage audience="staff" />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<Navigate to={isAndroidApp() ? '/login' : '/'} replace />} />
     </Routes>
   )
 }

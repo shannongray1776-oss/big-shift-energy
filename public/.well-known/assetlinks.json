@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.bigshiftenergy.bse",
+      "sha256_cert_fingerprints": [
+        "ED:28:21:95:74:3C:10:35:90:91:55:9C:04:1F:1C:49:B9:7B:B5:19:05:C6:77:1D:39:78:BD:77:16:D4:D3:26",
+        "PLACEHOLDER_PLAY_APP_SIGNING_SHA256_REPLACE_FROM_PLAY_CONSOLE"
+      ]
+    }
+  }
+]

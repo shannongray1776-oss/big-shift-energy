@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom'
+import { shouldHidePurchaseUi } from '../lib/androidApp'
 import BrandWordmark from './BrandWordmark'
 import LegalFooter from './LegalFooter'
 
 export default function PublicFooter() {
+  const hidePurchase = shouldHidePurchaseUi()
   return (
     <footer className="site-footer">
       <div className="wrap footer-grid footer-grid-4">
@@ -15,7 +17,7 @@ export default function PublicFooter() {
           <a href="/#product">Product Overview</a>
           <a href="/#features">Features</a>
           <a href="/#ai-assistant">AI Staffing Assistant</a>
-          <a href="/#pricing">Pricing</a>
+          {hidePurchase ? null : <a href="/#pricing">Pricing</a>}
           <Link to="/demo">Interactive Demo</Link>
         </nav>
         <nav aria-label="Company">

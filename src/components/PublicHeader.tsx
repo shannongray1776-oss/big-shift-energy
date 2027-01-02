@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { shouldHidePurchaseUi } from '../lib/androidApp'
 import BrandWordmark from './BrandWordmark'
 
 const NAV = [
@@ -12,6 +13,8 @@ const NAV = [
 export default function PublicHeader({ current }: { current?: 'home' | 'signin' | 'legal' }) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState('')
+  const hidePurchase = shouldHidePurchaseUi()
+  const nav = hidePurchase ? NAV.filter((item) => item.id !== 'pricing') : NAV
 
   useEffect(() => {
     if (current !== 'home') return
@@ -50,7 +53,7 @@ export default function PublicHeader({ current }: { current?: 'home' | 'signin' 
           {open ? 'Close' : 'Menu'}
         </button>
         <nav id="public-nav" className={`nav-links${open ? ' is-open' : ''}`} aria-label="Primary">
-          {NAV.map((item) => (
+          {nav.map((item) => (
             <a
               key={item.href}
               href={item.href}
@@ -71,9 +74,11 @@ export default function PublicHeader({ current }: { current?: 'home' | 'signin' 
           >
             Sign In
           </Link>
-          <Link className="btn btn-primary btn-small" to="/onboarding?plan=standard" onClick={() => setOpen(false)}>
-            Get Started
-          </Link>
+          {hidePurchase ? null : (
+            <Link className="btn btn-primary btn-small" to="/onboarding?plan=standard" onClick={() => setOpen(false)}>
+              Get Started
+            </Link>
+          )}
         </nav>
       </div>
     </header>

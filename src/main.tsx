@@ -4,6 +4,9 @@ import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import './marketing.css'
 import App from './App.tsx'
+import { rememberAndroidAppContext } from './lib/androidApp'
+
+rememberAndroidAppContext()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

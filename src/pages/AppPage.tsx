@@ -13,6 +13,8 @@ import type { Announcement } from '../lib/announcements'
 import type { StoredJoinCodes } from '../lib/joinCodes'
 import type { ChatMessage, DemoState, DemoView } from '../lib/types'
 import DemoPage from './DemoPage'
+import AndroidBillingNotice from '../components/AndroidBillingNotice'
+import { shouldHidePurchaseUi } from '../lib/androidApp'
 
 interface SnapshotPayload {
   facility: {
@@ -121,7 +123,7 @@ export default function AppPage() {
 
   if (!session) return <Navigate to="/login" replace />
 
-  if (billingRequired) return <Navigate to="/billing" replace />
+  if (billingRequired) return shouldHidePurchaseUi() ? <AndroidBillingNotice /> : <Navigate to="/billing" replace />
 
   const membership = session.facilities.find((item) => item.id === session.currentFacilityId) ?? session.facilities[0]
 
