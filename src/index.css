@@ -2811,13 +2811,17 @@ textarea:focus-visible,
 
 .pto-approval-form {
   width: 8.5in;
+  height: 11in;
   min-height: 11in;
   box-sizing: border-box;
   background: white;
   color: #07294A;
-  padding: 0.6in;
+  padding: 0.42in 0.5in 0.36in;
   transform-origin: top left;
   font-family: "Times New Roman", Times, serif;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .pto-letterhead {
@@ -2828,11 +2832,11 @@ textarea:focus-visible,
   padding-bottom: 10px;
 }
 
-.pto-letterhead img { height: 62px; width: auto; }
+.pto-letterhead img { height: 42px; width: auto; }
 
 .pto-facility-name {
   margin: 0;
-  font-size: 20px;
+  font-size: 16px;
   line-height: 1.15;
   font-weight: 700;
 }
@@ -2843,14 +2847,14 @@ textarea:focus-visible,
   display: grid;
   grid-template-columns: 1.85in 1fr 1.85in;
   align-items: start;
-  margin: 12px 0 8px;
+  margin: 8px 0 4px;
 }
 
 .pto-doc-title h2 {
   margin: 0;
   text-align: center;
-  font-size: 17px;
-  line-height: 1.2;
+  font-size: 15px;
+  line-height: 1.15;
   font-family: "Times New Roman", Times, serif;
   letter-spacing: 0;
 }
@@ -2864,10 +2868,10 @@ textarea:focus-visible,
 
 .pto-stamp {
   display: inline-block;
-  margin: 4px 0 12px;
+  margin: 2px 0 6px;
   border: 2px solid currentColor;
-  padding: 2px 10px;
-  font: 800 13px "Segoe UI", sans-serif;
+  padding: 1px 8px;
+  font: 800 12px "Segoe UI", sans-serif;
   letter-spacing: 0.12em;
 }
 
@@ -2876,8 +2880,8 @@ textarea:focus-visible,
 .pto-stamp.pending { color: #07294A; }
 
 .pto-approval-form h3 {
-  margin: 12px 0 6px;
-  font-size: 13px;
+  margin: 7px 0 3px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #07294A;
@@ -2895,22 +2899,26 @@ textarea:focus-visible,
 .pto-approval-form th,
 .pto-approval-form td {
   border: 1px solid #07294A;
-  padding: 5px 7px;
+  padding: 2px 5px;
   text-align: left;
   vertical-align: top;
-  font-size: 12px;
+  font-size: 10px;
+  line-height: 1.2;
 }
 
 .pto-approval-form th { background: #e7eef5; font-weight: 700; }
 .pto-info-table th { width: 24%; }
 .pto-total-row td { font-weight: 700; }
-.pto-note-line { margin: 6px 0 0; font-size: 12px; }
+.pto-note-line { margin: 3px 0 0; font-size: 10px; }
 
 .pto-note-box {
   border: 1px solid #07294A;
-  min-height: 42px;
-  padding: 7px 8px;
-  font-size: 12px;
+  min-height: 22px;
+  max-height: 34px;
+  overflow: hidden;
+  padding: 3px 6px;
+  font-size: 10px;
+  line-height: 1.25;
   break-inside: avoid;
   page-break-inside: avoid;
 }
@@ -2920,12 +2928,12 @@ textarea:focus-visible,
 .pto-sign-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 18px 28px;
-  margin-top: 16px;
+  gap: 8px 20px;
+  margin-top: 8px;
 }
 
-.pto-sign-line { border-bottom: 1px solid #07294A; min-height: 42px; display: flex; align-items: flex-end; }
-.pto-sign-line img { height: 40px; width: auto; max-width: 100%; }
+.pto-sign-line { border-bottom: 1px solid #07294A; min-height: 28px; display: flex; align-items: flex-end; font-size: 10px; }
+.pto-sign-line img { height: 26px; width: auto; max-width: 100%; }
 .pto-sign-grid > div { min-width: 0; }
 .pto-sign-meta { margin-top: 2px; font-size: 10px; color: #52647A; }
 .signature-pad canvas { width: 100%; height: 140px; border: 1px solid #07294A; background: white; touch-action: none; display: block; }
@@ -2934,7 +2942,7 @@ textarea:focus-visible,
 .pto-sign-label { margin-top: 4px; font-size: 11px; font-weight: 700; }
 
 .pto-form-footer {
-  margin-top: 16px;
+  margin-top: auto;
   border-top: 1px solid #07294A;
   padding-top: 6px;
   display: flex;
@@ -3236,11 +3244,13 @@ textarea:focus-visible,
     position: absolute;
     left: 0;
     top: 0;
-    width: auto;
-    min-height: 0;
+    width: 8.5in;
+    height: 11in;
+    min-height: 11in;
     border: 0;
     margin: 0;
-    padding: 0.55in 0.6in;
+    padding: 0.42in 0.5in 0.36in;
+    overflow: hidden;
     transform: none !important;
   }
 
@@ -4840,4 +4850,103 @@ textarea:focus-visible,
 .announcement-badge.urgent {
   background: var(--rose-soft);
   color: var(--rose);
+}
+
+.view-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.hp-user-chip {
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.supervisor-dash {
+  background: var(--navy);
+  color: #f7f8fa;
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.supervisor-dash h2,
+.supervisor-dash .muted,
+.supervisor-dash .dash-section-kicker {
+  color: inherit;
+}
+
+.supervisor-dash-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.supervisor-dash-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid rgba(244, 185, 66, 0.28);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #f7f8fa;
+}
+
+.dash-alert.ok {
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.date-context {
+  margin: 8px 0 12px;
+}
+
+.board-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+
+.roster-search,
+.roster-form label,
+.calloff-log-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.month-day.covered {
+  background: var(--green-bg);
+}
+
+.month-day.ppd-short {
+  background: var(--rose-soft);
+}
+
+.month-ratio-flag {
+  display: block;
+  font-size: 10px;
+}
+
+.change-review-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.danger-action {
+  color: var(--rose);
+}
+
+.outage-watch.is-alert {
+  border-color: var(--rose);
 }

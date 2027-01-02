@@ -16,7 +16,6 @@ export default function PtoPanel({
   onSign,
   onAcknowledge,
   onEmail,
-  onSaveSignature,
   savedSignature = '',
   signerName = '',
   coveragePreview,
@@ -39,11 +38,10 @@ export default function PtoPanel({
   onDecline: (request: PtoRequest, decisionNote?: string) => void
   onCancel?: (request: PtoRequest) => void
   coveragePreview?: (request: PtoRequest) => string
-  onPrint: (request: PtoRequest) => void
+  onPrint?: (request: PtoRequest) => void
   onSign?: (request: PtoRequest, png: string) => void
   onAcknowledge?: (request: PtoRequest, png: string) => void
   onEmail?: (request: PtoRequest) => void
-  onSaveSignature?: (png: string) => void
   savedSignature?: string
   signerName?: string
   readOnly?: boolean
@@ -57,18 +55,9 @@ export default function PtoPanel({
   const [signing, setSigning] = useState<PtoRequest | null>(null)
   const [acking, setAcking] = useState<PtoRequest | null>(null)
   const [draft, setDraft] = useState('')
-  const [settingsOpen, setSettingsOpen] = useState(false)
 
   return (
     <section className="panel pto-panel request-split page-panel" data-testid="pto-panel">
-      {settingsOpen && canReview ? (
-        <section className="panel" data-testid="signature-settings">
-          <h3>Approval signature</h3>
-          {savedSignature ? <img className="signature-preview" src={savedSignature} alt="Saved signature" /> : null}
-          <SignaturePad defaultName={signerName} onChange={(png) => setDraft(png)} />
-          <button className="btn btn-navy btn-small" type="button" data-testid="signature-save" disabled={!draft} onClick={() => { onSaveSignature?.(draft); setSettingsOpen(false) }}>Save signature</button>
-        </section>
-      ) : null}
       {signing ? (
         <section className="panel" data-testid="pto-sign-screen">
           <h3>Sign approval</h3>
@@ -87,11 +76,6 @@ export default function PtoPanel({
         <div>
           <p className="dash-section-kicker">Time off</p>
           <h2>PTO Requests</h2>
-          {canReview ? (
-            <button className="btn btn-ghost btn-small" type="button" data-testid="pto-signature-settings" onClick={() => setSettingsOpen((open) => !open)}>
-              Approval signature
-            </button>
-          ) : null}
           <p className="page-panel-copy">
             In-house time off uses two request types only: PTO and Unpaid Time Off. Approving a request updates the live
             Daily Schedule, PA ratios, monthly open shifts, and live PPD.
@@ -164,6 +148,7 @@ export default function PtoPanel({
                 <PtoCardBody request={request} />
                 {request.status === 'approved' ? (
                   <div className="pto-card-actions">
+                    {onPrint ? (
                     <button
                       className="btn btn-navy btn-small"
                       type="button"
@@ -172,6 +157,7 @@ export default function PtoPanel({
                     >
                       Print / PDF Approval Form
                     </button>
+                    ) : null}
                     {canReview && !(request.adminSignature && !request.adminSignatureVoid) ? (
                       <button className="btn btn-navy btn-small" type="button" data-testid="pto-sign" onClick={() => {
                         if (savedSignature) onSign?.(request, savedSignature)

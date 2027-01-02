@@ -55,23 +55,45 @@ export function OutageWatchCard({
   onSave: (next: OutageBrief) => void
 }) {
   const [open, setOpen] = useState(false)
+  const [detailsOpen, setDetailsOpen] = useState(brief.status !== 'all_clear')
   const [draft, setDraft] = useState(brief)
+  const alertStatus = brief.status !== 'all_clear'
+  const showDetails = detailsOpen || alertStatus
   return (
-    <article className="panel" data-testid="outage-watch">
+    <article className={`panel outage-watch${brief.status !== 'all_clear' ? ' is-alert' : ''}`} data-testid="outage-watch">
       <p className="dash-section-kicker">Daily Outage Watch</p>
       <h2>{STATUS_LABEL[brief.status]}</h2>
       <p>{brief.headline}</p>
       <p className="muted">
-        {facilityName}
-        {address ? ` · ${address}` : ''}
+        System status is separate from staffing coverage.
+        {brief.updatedAt ? ` · Updated ${brief.updatedAt}` : ''}
+        {brief.updatedBy ? ` · ${brief.updatedBy}` : ''}
       </p>
-      <p>{brief.summary}</p>
-      {brief.impacts.length ? (
-        <ul>
-          {brief.impacts.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
+      <button className="btn btn-ghost btn-small" type="button" onClick={() => setDetailsOpen((value) => !value)}>
+        {showDetails ? 'Hide full report' : 'Show full report'}
+      </button>
+      {showDetails ? (
+        <>
+          <p className="muted">
+            {facilityName}
+            {address ? ` · ${address}` : ''}
+          </p>
+          <p>{brief.summary}</p>
+          {brief.impacts.length ? (
+            <ul>
+              {brief.impacts.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          ) : null}
+          {brief.prepSteps.length ? (
+            <ul>
+              {brief.prepSteps.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          ) : null}
+        </>
       ) : null}
       {canEdit ? (
         <button className="btn btn-ghost btn-small" type="button" onClick={() => setOpen((value) => !value)}>
@@ -191,6 +213,7 @@ export function CallOffLogPanel({
 }) {
   const [chip, setChip] = useState<'all' | 'calloff' | 'ncns' | 'agency' | 'inhouse'>('all')
   const [search, setSearch] = useState('')
+  const [logOpen, setLogOpen] = useState(false)
   const [manual, setManual] = useState({ name: '', role: 'CNA' as Role, date: '', shift: '1' as ShiftId, reason: '', kind: 'calloff' as 'calloff' | 'ncns' })
   const visible = records.filter((item) => {
     const hay = `${item.name} ${item.reason ?? ''} ${item.agencyName ?? ''}`.toLowerCase()
@@ -226,7 +249,20 @@ export function CallOffLogPanel({
           </button>
         ))}
       </div>
-      <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search call-offs" aria-label="Search call-offs" />
+      <label className="roster-search">
+        Staff search
+        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name" aria-label="Search call-offs" />
+      </label>
+      <button
+        className="btn btn-ghost btn-small"
+        type="button"
+        onClick={() => {
+          setChip('all')
+          setSearch('')
+        }}
+      >
+        Clear filters
+      </button>
       <div className="calloff-list">
         {grouped.map((group) => (
           <article className="calloff-card" key={group.key}>
@@ -264,6 +300,10 @@ export function CallOffLogPanel({
           </article>
         ))}
       </div>
+      <button className="btn btn-primary btn-small" type="button" data-testid="log-incident-toggle" onClick={() => setLogOpen((value) => !value)}>
+        {logOpen ? 'Close incident form' : 'Log incident'}
+      </button>
+      {logOpen ? (
       <form
         className="calloff-log-form"
         onSubmit={(event) => {
@@ -284,16 +324,19 @@ export function CallOffLogPanel({
             ...records,
           ])
           setManual({ ...manual, name: '', reason: '' })
+          setLogOpen(false)
         }}
       >
         <h3>Log a call-off / NCNS</h3>
-        <input value={manual.name} onChange={(event) => setManual({ ...manual, name: event.target.value })} placeholder="Staff name" />
-        <input type="date" value={manual.date} onChange={(event) => setManual({ ...manual, date: event.target.value })} />
-        <input value={manual.reason} onChange={(event) => setManual({ ...manual, reason: event.target.value })} placeholder="Reason" />
+        <p className="muted">The date below is the incident date. History filters above do not change this date.</p>
+        <label>Staff name<input value={manual.name} onChange={(event) => setManual({ ...manual, name: event.target.value })} /></label>
+        <label>Incident date<input type="date" value={manual.date} onChange={(event) => setManual({ ...manual, date: event.target.value })} /></label>
+        <label>Reason<input value={manual.reason} onChange={(event) => setManual({ ...manual, reason: event.target.value })} /></label>
         <button className="btn btn-primary btn-small" type="submit">
           Add entry
         </button>
       </form>
+      ) : null}
     </section>
   )
 }

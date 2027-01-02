@@ -30,7 +30,10 @@ import TeamChat from '../components/TeamChat'
 import UrgentNeedBanner from '../components/UrgentNeedBanner'
 import WalkthroughModal from '../components/WalkthroughModal'
 import ZonesSheet from '../components/ZonesSheet'
-import { LiveExtrasPanel } from '../components/LiveExtrasPanel'
+import { ChangeReviewPanel, LiveExtrasPanel } from '../components/LiveExtrasPanel'
+import ViewToggle from '../components/ViewToggle'
+import { appViewForDemoView, demoViewForAppView, viewLabel, type AppView, type MembershipRole } from '../lib/accessViews'
+import { ppdContextLabel } from '../lib/accessViews'
 import { shouldHidePurchaseUi } from '../lib/androidApp'
 import {
   CallOffLogPanel,
@@ -151,6 +154,7 @@ import type {
   PtoKind,
   PtoRequest,
   Role,
+  ShiftBoard,
   ShiftId,
   ShiftLength,
   ShiftRequest,
@@ -187,6 +191,7 @@ const TABS: { id: DemoTab; label: string; views: DemoView[] }[] = [
   { id: 'announcements', label: 'Announcements', views: ['admin', 'supervisor', 'inhouse', 'agency'] },
   { id: 'chat', label: 'Team Chat', views: ['admin', 'supervisor'] },
   { id: 'calloffs', label: 'Call-Offs', views: ['admin'] },
+  { id: 'review', label: 'Change Review', views: ['admin'] },
 ]
 
 function todayIso(): string {
@@ -198,6 +203,35 @@ function demoToday(dates: string[]): string {
   if (dates.includes(iso)) return iso
   if (dates.includes('2026-12-25')) return '2026-12-25'
   return dates[0] ?? SAMPLE_DATES[0].iso
+}
+
+type BoardFilter = 'all' | 'needs' | 'agency' | 'RN' | 'LPN' | 'CNA'
+
+function filterBoardRows(boards: ShiftBoard[], filter: BoardFilter, query: string): ShiftBoard[] {
+  const needle = query.trim().toLowerCase()
+  return boards.map((board) => {
+    const filterZone = (block: ShiftBoard['house']) => ({
+      ...block,
+      roles: block.roles.map((role) => ({
+        ...role,
+        rows: role.rows.filter((row) => {
+          if (filter === 'needs') return row.kind === 'need'
+          if (row.kind === 'need') return filter === 'all' && !needle
+          const person = row.assignment
+          if (!person) return false
+          if (filter === 'agency' && person.kind !== 'agency' && person.tag !== 'Agency') return false
+          if ((filter === 'RN' || filter === 'LPN' || filter === 'CNA') && person.role !== filter) return false
+          if (needle && !person.name.toLowerCase().includes(needle)) return false
+          return true
+        }),
+      })),
+    })
+    return { ...board, house: filterZone(board.house), floors: board.floors.map(filterZone) }
+  })
+}
+
+function boardHasVisibleRows(boards: ShiftBoard[]): boolean {
+  return boards.some((board) => [board.house, ...board.floors].some((zone) => zone.roles.some((role) => role.rows.length)))
 }
 
 function monthKeyFromIso(iso: string): string {
@@ -229,12 +263,16 @@ export interface LiveAppSession {
   userName?: string
   staffRole?: 'RN' | 'LPN' | 'CNA'
   view: DemoView
+  membershipRole?: MembershipRole
+  views?: AppView[]
+  appView?: AppView
   facilities: { id: string; name: string }[]
   initialState: DemoState
   initialAnnouncements: Announcement[]
   initialChat: ChatMessage[]
   initialJoinCodes: StoredJoinCodes
   onSwitchFacility: (id: string) => void
+  onSwitchView?: (view: AppView) => void
   onSignOut: () => void
   onRefresh?: () => Promise<void>
   persist: (payload: {
@@ -252,8 +290,15 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
   const [searchParams] = useSearchParams()
   const [state, setState] = useState<DemoState>(() => (isLive && live ? live.initialState : loadDemoState()))
   const [date, setDate] = useState(() => (isLive ? todayIso() : demoToday(datesInMonth(DEMO_MONTH))))
-  const [tab, setTab] = useState<DemoTab>(() => demoTabFromRequest(searchParams.get('tab')) || 'dashboard')
+  const [tab, setTab] = useState<DemoTab>(() => {
+    const requested = demoTabFromRequest(searchParams.get('tab'))
+    if (requested) return requested
+    if (isLive && live && (live.view === 'inhouse' || live.view === 'agency')) return 'myschedule'
+    return 'dashboard'
+  })
   const [floorFilter, setFloorFilter] = useState<FloorFilter>('all')
+  const [boardFilter, setBoardFilter] = useState<'all' | 'needs' | 'agency' | 'RN' | 'LPN' | 'CNA'>('all')
+  const [boardQuery, setBoardQuery] = useState('')
   const [mobileShift, setMobileShift] = useState<ShiftId>('1')
   const [modal, setModal] = useState<ModalKind>(null)
   const [selected, setSelected] = useState<Assignment | null>(null)
@@ -328,6 +373,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     [metrics.ppd, census, metrics.totalHours, isLive, liveRules],
   )
   const dayNeeds = useMemo(() => boards.flatMap((board) => board.needs), [boards])
+  const visibleBoards = useMemo(() => filterBoardRows(boards, boardFilter, boardQuery), [boards, boardFilter, boardQuery])
   const pendingRequests = useMemo(() => pendingShiftRequests(state.shiftRequests), [state.shiftRequests])
   const pendingPto = useMemo(() => pendingPtoRequests(state.ptoRequests), [state.ptoRequests])
   const ratiosMet = useMemo(
@@ -376,6 +422,24 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
   const selectedDate = describeDate(date)
 
   const monthDates = useMemo(() => datesInMonth(calendarMonth), [calendarMonth])
+  const monthStatus = useMemo(() => {
+    const status: Record<string, { ppdOk: boolean; ratiosOk: boolean }> = {}
+    for (const iso of monthDates) {
+      const dayCensus = state.censusByDate[iso] ?? (isLive ? 0 : STARTING_CENSUS)
+      const day = dayMetrics(state.assignments, iso, dayCensus, state.extraHours)
+      const ratios = isLive
+        ? evaluateFacilityDay(state.assignments, iso, dayCensus, liveRules)
+        : evaluateFacilityDay(state.assignments, iso, dayCensus, { rulesMode: 'pa' })
+      const ppd = isLive
+        ? evaluateFacilityPpd(day.ppd, dayCensus, day.totalHours, liveRules)
+        : evaluateFacilityPpd(day.ppd, dayCensus, day.totalHours, { rulesMode: 'pa' })
+      status[iso] = {
+        ppdOk: ppd.ok,
+        ratiosOk: (['1', '2', '3'] as ShiftId[]).every((shift) => ratios[shift].ok),
+      }
+    }
+    return status
+  }, [monthDates, state.assignments, state.censusByDate, state.extraHours, isLive, liveRules])
   const monthOpenNeeds = useMemo(() => {
     if (!isLive) return collectOpenNeeds(state.assignments, monthDates)
     return monthDates.flatMap((iso) =>
@@ -618,6 +682,10 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
 
   function switchView(next: DemoView) {
     if (preview) return
+    if (isLive && live?.onSwitchView) {
+      live.onSwitchView(appViewForDemoView(next))
+      return
+    }
     setView(next)
     const allowed = TABS.filter((item) => item.views.includes(next)).map((item) => item.id)
     if (!allowed.includes(tab)) setTab(next === 'admin' || next === 'supervisor' ? 'dashboard' : 'board')
@@ -1290,7 +1358,8 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     ...(effectiveView === 'admin' || effectiveView === 'supervisor' || isLive
       ? [{ id: 'chat', label: 'Chat', fullLabel: 'Team Chat', badge: chatSeen ? '' : '•', testId: 'tab-chat', railTestId: 'rail-chat' }]
       : []),
-    ...(effectiveView === 'admin' && !preview ? [{ id: 'calloffs', label: 'Call-Offs', fullLabel: 'Call-Offs' }] : []),
+    ...(effectiveView === 'admin' && !preview ? [{ id: 'calloffs', label: 'Call-Offs', fullLabel: 'Call-Off Log' }] : []),
+    ...(effectiveView === 'admin' && !preview ? [{ id: 'review', label: 'Review', fullLabel: 'Change Review', testId: 'tab-review', railTestId: 'rail-review' }] : []),
     ...(staffPortal ? [{ id: 'myschedule', label: 'My Schedule', fullLabel: 'My Schedule' }, { id: 'openshifts', label: 'Open Shifts', fullLabel: 'Open Shifts' }] : []),
   ]
   const bottomItems: NavItem[] = showDashboard
@@ -1304,11 +1373,11 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     : [
         { id: 'board', label: 'Daily' },
         { id: 'calendar', label: 'Monthly' },
-        ...(staffPortal ? [{ id: 'openshifts', label: 'Open' }] : []),
+        ...(staffPortal ? [{ id: 'myschedule', label: 'Mine' }, { id: 'openshifts', label: 'Open' }] : []),
         ...(!isAgencyView
           ? [{ id: 'pto', label: 'PTO', badge: pendingPto.length || '', testId: 'tab-pto' }]
           : [{ id: 'announcements', label: 'News' }]),
-        { id: 'announcements', label: 'News' },
+        ...(staffPortal ? [] : [{ id: 'announcements', label: 'News' }]),
         { id: 'more', label: 'More' },
       ].filter((item, index, list) => list.findIndex((entry) => entry.id === item.id) === index)
   const moreItems: NavItem[] = [
@@ -1318,7 +1387,8 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
     ...(effectiveView === 'admin' || effectiveView === 'supervisor' || isLive
       ? [{ id: 'chat', label: 'Chat', fullLabel: 'Team Chat', badge: chatSeen ? '' : '•', testId: 'more-chat' }]
       : []),
-    ...(effectiveView === 'admin' && !preview ? [{ id: 'calloffs', label: 'Call-Offs', fullLabel: 'Call-Offs' }] : []),
+    ...(effectiveView === 'admin' && !preview ? [{ id: 'calloffs', label: 'Call-Offs', fullLabel: 'Call-Off Log' }] : []),
+    ...(effectiveView === 'admin' && !preview ? [{ id: 'review', label: 'Review', fullLabel: 'Change Review', testId: 'more-review' }] : []),
     ...(staffPortal ? [{ id: 'myschedule', label: 'Mine', fullLabel: 'My Schedule' }] : []),
   ]
   const navActive = moreOpen ? 'more' : tab
@@ -1363,7 +1433,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
           </div>
           <DateSwitcher dates={dateIds} date={date} today={today} onChange={selectDate} />
           <div className="hp-header-spacer" />
-          <PdfButton onClick={() => openModal('zone')} />
+          {view === 'admin' && !preview ? <PdfButton onClick={() => openModal('zone')} /> : null}
           <button
             className="hp-icon-btn hp-alerts-btn"
             type="button"
@@ -1386,6 +1456,19 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
                 </button>
               ))}
             </div>
+          ) : null}
+          {isLive && live && !preview && (live.views?.length ?? 0) > 1 ? (
+            <>
+              <span className="hp-user-chip" data-testid="active-view-label">
+                {live.userName} · {viewLabel(live.appView ?? appViewForDemoView(view), live.membershipRole)}
+              </span>
+              <ViewToggle
+                views={live.views ?? []}
+                view={live.appView ?? appViewForDemoView(view)}
+                role={live.membershipRole}
+                onChange={(next) => switchView(demoViewForAppView(next))}
+              />
+            </>
           ) : null}
           {isLive && live && live.facilities.length > 1 ? (
             <select
@@ -1416,7 +1499,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
             {isLive ? 'Sign out' : 'Reset'}
           </button>
         </div>
-        <HealthBar census={census} ppd={metrics.ppd} ratiosMet={ratiosMet} onOpen={() => setHealthOpen(true)} />
+        <HealthBar census={census} ppd={metrics.ppd} ratiosMet={ratiosMet} ppdLabel={ppdContextLabel(date, today)} onOpen={() => setHealthOpen(true)} />
       </header>
       {guideStep !== null ? (
         <DemoGuide
@@ -1490,7 +1573,18 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
                 </>
               ) : null}
             </div>
-            <div className="floor-filter" aria-label="Floor filter">
+            <div className="floor-filter board-filters" aria-label="Staffing filters">
+              {(['all', 'needs', 'agency', 'RN', 'LPN', 'CNA'] as BoardFilter[]).map((item) => (
+                <button
+                  key={item}
+                  className={`text-tab${boardFilter === item ? ' active' : ''}`}
+                  type="button"
+                  data-testid={`board-filter-${item}`}
+                  onClick={() => setBoardFilter(item)}
+                >
+                  {item === 'all' ? 'All' : item === 'needs' ? 'Needs Only' : item === 'agency' ? 'Agency' : item}
+                </button>
+              ))}
               {(['all', ...FLOORS] as FloorFilter[]).map((item) => (
                 <button
                   key={item}
@@ -1498,22 +1592,46 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
                   type="button"
                   onClick={() => setFloorFilter(item)}
                 >
-                  {item === 'all' ? 'All' : item}
+                  {item === 'all' ? 'All floors' : item}
                 </button>
               ))}
+              <label className="roster-search">
+                Staff search
+                <input value={boardQuery} onChange={(event) => setBoardQuery(event.target.value)} placeholder="Search staff" aria-label="Search staff" />
+              </label>
+              <button
+                className="btn btn-ghost btn-small"
+                type="button"
+                data-testid="reset-board-filters"
+                onClick={() => {
+                  setBoardFilter('all')
+                  setBoardQuery('')
+                  setFloorFilter('all')
+                }}
+              >
+                Reset filters
+              </button>
             </div>
             <UrgentNeedBanner
               alerts={state.urgentNeeds.filter((alert) => alert.date === date)}
               onPickup={readOnlyPreview ? () => undefined : pickupUrgentNeed}
             />
-            <ThreeShiftBoard
-              boards={boards}
-              mobileShift={mobileShift}
-              onMobileShift={setMobileShift}
-              actions={staffingActions}
-              paByShift={paByShift}
-              focusShift
-            />
+            {!boardHasVisibleRows(visibleBoards) ? (
+              <p className="muted" data-testid="board-empty-state">
+                {boardFilter === 'needs' && !boardQuery
+                  ? 'All staffing needs are covered. No open staffing needs for the selected shift and filters.'
+                  : 'No staff match this search or filter.'}
+              </p>
+            ) : (
+              <ThreeShiftBoard
+                boards={visibleBoards}
+                mobileShift={mobileShift}
+                onMobileShift={setMobileShift}
+                actions={staffingActions}
+                paByShift={paByShift}
+                focusShift
+              />
+            )}
           </>
         ) : null}
 
@@ -1562,6 +1680,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
               selected={date}
               needByDate={monthNeeds.byDate}
               needByDateRole={monthNeeds.byDateRole}
+              statusByDate={monthStatus}
               onSelect={(iso) => {
                 selectDate(iso)
                 setTab('board')
@@ -1570,7 +1689,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
           </section>
         ) : null}
 
-        {isLive && (tab === 'dashboard' || !showDashboard) ? (
+        {isLive && tab !== 'dashboard' && !showDashboard ? (
           <OutageWatchCard
             brief={
               workspace.outage ?? {
@@ -1593,13 +1712,38 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
             paPpd={paPpd}
             ratiosMet={ratiosMet}
             needs={dayNeeds}
-            notificationCount={notificationCount}
+            notificationCount={effectiveView === 'admin' ? ((workspace.adminNotifications ?? []).filter((item) => !item.reviewed).length) : notificationCount}
             notificationHint={notificationHint}
             trend={trend}
             announcements={announcements}
             chatPreview={chatPreview}
+            date={date}
+            today={today}
+            supervisor={effectiveView === 'supervisor'}
+            admin={effectiveView === 'admin'}
+            outage={
+              isLive
+                ? workspace.outage ?? {
+                    status: 'all_clear',
+                    headline: 'No facility outages reported',
+                    summary: `${facilityName} systems are operating normally. This daily brief will update if weather, utilities, or building systems need attention.`,
+                    impacts: [],
+                    prepSteps: [],
+                  }
+                : undefined
+            }
+            facilityName={facilityName}
+            canEditOutage={view === 'admin' && !preview}
+            onSaveOutage={(brief: OutageBrief) => setWorkspace((current) => ({ ...current, outage: brief }))}
             onOpenDaily={() => setTab('board')}
-            onOpenNotifications={() => setTab(pendingPto.length ? 'pto' : 'requests')}
+            onOpenNeed={(need) => {
+              selectDate(need.date)
+              setMobileShift(need.shift)
+              setBoardFilter('needs')
+              setTab('board')
+            }}
+            onOpenTab={(next) => setTab(next as typeof tab)}
+            onOpenNotifications={() => setTab(effectiveView === 'admin' ? 'review' : pendingPto.length ? 'pto' : 'requests')}
             onOpenAnnouncements={() => setTab('announcements')}
             onOpenChat={() => {
               setTab('chat')
@@ -1671,7 +1815,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
           </>
         ) : null}
 
-        {isLive && tab === 'calloffs' ? (
+        {isLive && tab === 'calloffs' && view === 'admin' && !preview ? (
           <CallOffLogPanel records={state.callOffs} onChange={(callOffs) => setState((current) => ({ ...current, callOffs }))} />
         ) : null}
 
@@ -1700,14 +1844,13 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
               }))
               showToast(`Deleted ${calendarMonth} from this building.`)
             }}
+          />
+        ) : null}
+
+        {isLive && tab === 'review' && view === 'admin' && !preview ? (
+          <ChangeReviewPanel
             history={(workspace.history as { id: string; summary: string; undone?: boolean }[] | undefined) ?? []}
             notifications={(workspace.adminNotifications as { id: string; summary: string; reviewed?: boolean }[] | undefined) ?? []}
-            onUndo={() => {
-              const previous = workspace.previousAssignments as typeof state.assignments | undefined
-              if (!previous) return
-              setState((current) => ({ ...current, assignments: previous }))
-              showToast('Last schedule change undone.')
-            }}
             onUndoChange={(id) => {
               const entry = (workspace.history as { id: string; beforeAssignments?: typeof state.assignments; undone?: boolean }[] | undefined)?.find((item) => item.id === id)
               if (!entry?.beforeAssignments) return
@@ -1724,6 +1867,12 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
                 adminNotifications: (current.adminNotifications ?? []).map((item) =>
                   item.id === id ? { ...item, reviewed: true } : item,
                 ),
+              }))
+            }}
+            onReviewAll={() => {
+              setWorkspace((current) => ({
+                ...current,
+                adminNotifications: (current.adminNotifications ?? []).map((item) => ({ ...item, reviewed: true })),
               }))
             }}
           />
@@ -1877,16 +2026,15 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
                 : undefined
             }
             readOnly={readOnlyPreview}
-            onPrint={(request) => {
+            onPrint={view === 'admin' && !preview ? (request) => {
               setPrintPto(request)
               openModal('pto-form')
-            }}
+            } : undefined}
             onSign={signPto}
             onAcknowledge={acknowledgePto}
             onEmail={emailSignedPto}
             savedSignature={typeof localStorage === 'undefined' ? '' : localStorage.getItem('bse.signature') || ''}
             signerName={live?.userName || ''}
-            onSaveSignature={(png) => localStorage.setItem('bse.signature', png)}
           />
         ) : null}
 
@@ -1968,6 +2116,9 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
             setAccountEmails(saveAccountEmail(viewerEmailId, email, accountEmails))
             showToast(email.trim() ? `Email saved as ${email.trim().toLowerCase()}.` : 'Email cleared for this account.')
           }}
+          savedSignature={typeof localStorage === 'undefined' ? '' : localStorage.getItem('bse.signature') || ''}
+          signerName={live?.userName || ''}
+          onSaveSignature={view === 'admin' || view === 'supervisor' ? (png) => localStorage.setItem('bse.signature', png) : undefined}
           onClose={() => setEmailSheetOpen(false)}
         />
       ) : null}

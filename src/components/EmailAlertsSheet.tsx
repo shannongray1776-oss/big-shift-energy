@@ -4,6 +4,7 @@ import {
   previewNeedEmail,
   type EmailDeliveryResult,
 } from '../lib/emailAlerts'
+import SignaturePad from './SignaturePad'
 
 export default function EmailAlertsSheet({
   email,
@@ -12,6 +13,9 @@ export default function EmailAlertsSheet({
   onToggle,
   onSaveEmail,
   onClose,
+  savedSignature = '',
+  signerName = '',
+  onSaveSignature,
 }: {
   email: string
   enabled: boolean
@@ -19,11 +23,15 @@ export default function EmailAlertsSheet({
   onToggle: () => void
   onSaveEmail?: (email: string) => void
   onClose: () => void
+  savedSignature?: string
+  signerName?: string
+  onSaveSignature?: (png: string) => void
 }) {
   const origin = typeof window === 'undefined' ? '' : window.location.origin
   const [preview, setPreview] = useState<'need' | 'announcement' | null>(null)
   const [emailDraft, setEmailDraft] = useState(email)
   const [emailError, setEmailError] = useState('')
+  const [signatureDraft, setSignatureDraft] = useState('')
   const previewEmail = preview === 'announcement' ? previewAnnouncementEmail(origin) : previewNeedEmail(origin)
 
   return (
@@ -87,6 +95,23 @@ export default function EmailAlertsSheet({
             {enabled ? 'On' : 'Off'}
           </button>
         </section>
+        {onSaveSignature ? (
+          <section className="panel" data-testid="signature-settings">
+            <h3>Approval signature</h3>
+            <p className="muted">Saved on this account and applied when you sign a PTO approval.</p>
+            {savedSignature ? <img className="signature-preview" src={savedSignature} alt="Saved signature" /> : null}
+            <SignaturePad defaultName={signerName} onChange={(png) => setSignatureDraft(png)} />
+            <button
+              className="btn btn-navy btn-small"
+              type="button"
+              data-testid="signature-save"
+              disabled={!signatureDraft}
+              onClick={() => onSaveSignature(signatureDraft)}
+            >
+              Save signature
+            </button>
+          </section>
+        ) : null}
         {lastDelivery ? (
           <p className="email-alert-feedback" data-testid="email-alert-status">
             {lastDelivery.feedback}

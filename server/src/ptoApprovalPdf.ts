@@ -1,5 +1,11 @@
 import PDFDocument from 'pdfkit'
 
+function clip(value: string, max: number) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim()
+  if (text.length <= max) return text
+  return `${text.slice(0, Math.max(0, max - 1)).trim()}…`
+}
+
 export function renderSignedPtoPdf(input: {
   facilityName: string
   requestId: string
@@ -16,45 +22,49 @@ export function renderSignedPtoPdf(input: {
   signaturePng?: string
 }): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'LETTER', margins: { top: 48, bottom: 36, left: 48, right: 48 } })
+    const doc = new PDFDocument({ size: 'LETTER', margins: { top: 36, bottom: 28, left: 42, right: 42 } })
     const chunks: Buffer[] = []
     doc.on('data', (chunk) => chunks.push(chunk as Buffer))
     doc.on('end', () => resolve(Buffer.concat(chunks)))
     doc.on('error', reject)
-    doc.fillColor('#07294A').font('Times-Bold').fontSize(18).text(input.facilityName || 'Facility')
+    doc.addPage = (() => doc) as typeof doc.addPage
+    doc.fillColor('#07294A').font('Times-Bold').fontSize(14).text(clip(input.facilityName || 'Facility', 64), { lineBreak: false })
+    doc.moveDown(0.3)
+    doc.fontSize(12).text('Paid Time Off / Time-Off Request Approval', { align: 'center' })
+    doc.font('Times-Roman').fontSize(9).text(`Request ID: ${clip(input.requestId, 32)}`, { align: 'right' })
     doc.moveDown(0.4)
-    doc.fontSize(14).text('Paid Time Off / Time-Off Request Approval', { align: 'center' })
-    doc.font('Times-Roman').fontSize(10).text(`Request ID: ${input.requestId}`, { align: 'right' })
-    doc.moveDown()
-    doc.font('Times-Bold').fontSize(11)
-    const stampWidth = doc.widthOfString('APPROVED') + 22
-    doc.lineWidth(2).rect(48, doc.y, stampWidth, 18).stroke('#067647')
-    doc.fillColor('#067647').text('APPROVED', 48, doc.y + 4, { width: stampWidth, align: 'center', characterSpacing: 1.1 })
+    doc.font('Times-Bold').fontSize(10)
+    const stampWidth = doc.widthOfString('APPROVED') + 18
+    const stampY = doc.y
+    doc.lineWidth(1.5).rect(42, stampY, stampWidth, 16).stroke('#067647')
+    doc.fillColor('#067647').text('APPROVED', 42, stampY + 3, { width: stampWidth, align: 'center', characterSpacing: 1, lineBreak: false })
     doc.fillColor('#07294A').lineWidth(1)
-    doc.moveDown(0.8)
-    doc.font('Times-Roman').fontSize(11)
-    doc.text(`Employee: ${input.staffName}`)
-    doc.text(`Role: ${input.role}`)
-    doc.text(`Request type: ${input.kind}`)
-    doc.text(`Dates: ${input.dates}`)
-    doc.text(`Shift: ${input.shift}`)
-    doc.text(`Unit/Floor: ${input.zone}`)
-    doc.text(`Note: ${input.note || 'None'}`)
-    doc.moveDown()
-    const lineY = doc.y + 36
+    doc.y = stampY + 24
+    doc.font('Times-Roman').fontSize(10)
+    doc.text(`Employee: ${clip(input.staffName, 70)}`)
+    doc.text(`Role: ${clip(input.role, 40)}`)
+    doc.text(`Request type: ${clip(input.kind, 40)}`)
+    doc.text(`Dates: ${clip(input.dates, 90)}`)
+    doc.text(`Shift: ${clip(input.shift, 40)}`)
+    doc.text(`Unit/Floor: ${clip(input.zone, 40)}`)
+    doc.text(`Note: ${clip(input.note || 'None', 180)}`, { width: 520, height: 28, ellipsis: true })
+    const lineY = Math.min(doc.y + 32, 680)
     if (input.signaturePng?.startsWith('data:image/png;base64,')) {
-      doc.image(Buffer.from(input.signaturePng.split(',')[1], 'base64'), 48, lineY - 34, { height: 32 })
+      try {
+        doc.image(Buffer.from(input.signaturePng.split(',')[1], 'base64'), 42, lineY - 26, { height: 24 })
+      } catch {
+        // Keep the signature line if the image cannot be drawn.
+      }
     }
-    if (input.signedAt) doc.font('Times-Roman').fontSize(9).text(input.signedAt, 320, lineY - 14, { width: 220 })
-    doc.moveTo(48, lineY).lineTo(290, lineY).stroke('#07294A')
+    if (input.signedAt) doc.font('Times-Roman').fontSize(8).text(clip(input.signedAt, 42), 320, lineY - 12, { width: 220, lineBreak: false })
+    doc.moveTo(42, lineY).lineTo(290, lineY).stroke('#07294A')
     doc.moveTo(320, lineY).lineTo(520, lineY).stroke('#07294A')
-    doc.font('Times-Bold').fontSize(9).fillColor('#07294A')
-      .text('Administrator / DON Signature', 48, lineY + 4)
-      .text('Date', 320, lineY + 4)
-    doc.font('Times-Roman').fontSize(9).fillColor('#52647A')
-      .text(`Electronically signed by ${input.signerName}${input.signerTitle ? `, ${input.signerTitle}` : ''}`, 48, lineY + 16)
-    doc.moveDown(2)
-    doc.fontSize(9).fillColor('#52647A').text(`${input.facilityName}, Confidential Personnel Record`)
+    doc.font('Times-Bold').fontSize(8).fillColor('#07294A')
+      .text('Administrator / DON Signature', 42, lineY + 4, { lineBreak: false })
+      .text('Date', 320, lineY + 4, { lineBreak: false })
+    doc.font('Times-Roman').fontSize(8).fillColor('#52647A')
+      .text(`Electronically signed by ${clip(input.signerName, 40)}${input.signerTitle ? `, ${clip(input.signerTitle, 36)}` : ''}`, 42, lineY + 16, { width: 280, lineBreak: false })
+    doc.fontSize(8).fillColor('#52647A').text(`${clip(input.facilityName, 54)}, Confidential Personnel Record`, 42, 748, { lineBreak: false })
     doc.end()
   })
 }
