@@ -46,6 +46,16 @@ services:
         value: https://bigshiftenergy.app,https://www.bigshiftenergy.app,https://big-shift-energy.onrender.com
       - key: RESEND_API_KEY
         sync: false
+      - key: RESEND_WEBHOOK_SECRET
+        sync: false
+      - key: AGENCY_INBOUND_DOMAIN
+        value: agency.bigshiftenergy.app
+      - key: AI_PROVIDER
+        value: openai
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_MODEL
+        value: gpt-5.4-nano
       - key: BILLING_ENFORCE
         value: "false"
       - key: STRIPE_SECRET_KEY

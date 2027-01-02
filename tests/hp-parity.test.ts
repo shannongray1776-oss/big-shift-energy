@@ -579,6 +579,7 @@ describe('landing page arc and copy guardrails', () => {
       '../src/pages/JoinPage.tsx',
       '../src/components/DemoGuide.tsx',
       '../src/components/AgencySyncPanel.tsx',
+      '../src/components/LiveAgencySyncPanel.tsx',
       '../src/components/ShiftBoard.tsx',
       '../src/data/sample.ts',
       '../index.html',

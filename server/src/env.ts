@@ -9,6 +9,8 @@ export const env = {
   appUrl: process.env.APP_URL || 'http://localhost:5173',
   resendApiKey: process.env.RESEND_API_KEY || '',
   resendEmailsUrl: process.env.RESEND_EMAILS_URL || 'https://api.resend.com/emails',
+  resendWebhookSecret: process.env.RESEND_WEBHOOK_SECRET || '',
+  agencyInboundDomain: process.env.AGENCY_INBOUND_DOMAIN || 'agency.bigshiftenergy.app',
   port: Number(process.env.PORT || 3001),
   host: process.env.HOST || '0.0.0.0',
   corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:4173')
