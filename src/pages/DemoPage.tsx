@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import AccountsPanel from '../components/AccountsPanel'
 import AgencySyncPanel from '../components/AgencySyncPanel'
+import LiveAgencySyncPanel from '../components/LiveAgencySyncPanel'
 import AnnouncementsPanel from '../components/AnnouncementsPanel'
 import {
   BottomNav,
@@ -333,6 +334,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
   const lastAssignments = useRef(state.assignments)
   const lastApplied = useRef('')
   const persistBusy = useRef(false)
+  const persistPaused = useRef(false)
   const [emailHold, setEmailHold] = useState(true)
   const facilityName = isLive && live ? live.facilityName : FACILITY_NAME
   const facilityBeds = isLive && live ? live.beds : FACILITY_BEDS
@@ -506,6 +508,7 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
   useEffect(() => {
     if (!isLive || !live) return
     const handle = window.setTimeout(() => {
+      if (persistPaused.current) return
       persistBusy.current = true
       void live.persist({
         state,
@@ -2259,20 +2262,38 @@ export default function DemoPage({ mode = 'demo', live }: { mode?: 'demo' | 'liv
       ) : null}
 
       {modal === 'agency' ? (
-        <AgencySyncPanel
-          date={date}
-          needs={dayNeeds}
-          posts={state.agencyPosts}
-          buffers={state.buffersByShift}
-          log={state.syncLog}
-          onClose={() => setModal(null)}
-          onToggleBuffer={toggleBuffer}
-          onPostNeed={postNeedToAgencies}
-          onPostOpenDay={postOpenDay}
-          onRunSync={runHourlySync}
-          onSimulatePickup={simulateAgencyPickup}
-          onCancelPost={cancelAgencyPost}
-        />
+        isLive && live ? (
+          <LiveAgencySyncPanel
+            facilityId={live.facilityId}
+            canRegenerate={view === 'admin'}
+            onClose={() => setModal(null)}
+            onScheduleChanged={async () => {
+              persistPaused.current = true
+              persistBusy.current = true
+              try {
+                await live.onRefresh?.()
+              } finally {
+                persistBusy.current = false
+                persistPaused.current = false
+              }
+            }}
+          />
+        ) : (
+          <AgencySyncPanel
+            date={date}
+            needs={dayNeeds}
+            posts={state.agencyPosts}
+            buffers={state.buffersByShift}
+            log={state.syncLog}
+            onClose={() => setModal(null)}
+            onToggleBuffer={toggleBuffer}
+            onPostNeed={postNeedToAgencies}
+            onPostOpenDay={postOpenDay}
+            onRunSync={runHourlySync}
+            onSimulatePickup={simulateAgencyPickup}
+            onCancelPost={cancelAgencyPost}
+          />
+        )
       ) : null}
 
       {modal === 'requests' ? (

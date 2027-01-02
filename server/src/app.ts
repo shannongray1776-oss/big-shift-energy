@@ -20,6 +20,14 @@ import {
   type AppView,
 } from './accessViews.js'
 import { loadFacility, loadSnapshot, saveSnapshot, type MembershipRole } from './snapshot.js'
+import {
+  decideConfirmation,
+  loadAgencySyncStatus,
+  processReceivedEmail,
+  regenerateInboundAddress,
+  rememberWebhookEvent,
+} from './agencyInbound.js'
+import { readSvixHeaders, verifyResendWebhook } from './resendWebhook.js'
 
 const COOKIE = 'bse_session'
 const SESSION_DAYS = 14
@@ -275,6 +283,47 @@ export function createApp() {
       }
       const result = await handleStripeEvent(createLiveStripeGateway(), event)
       res.json({ received: true, duplicate: result.duplicate })
+    }),
+  )
+  app.post(
+    '/api/resend/webhook',
+    express.raw({ type: 'application/json' }),
+    asyncHandler(async (req, res) => {
+      if (!env.resendWebhookSecret) {
+        res.status(503).json({ error: 'Inbound email webhooks are not configured.' })
+        return
+      }
+      if (!Buffer.isBuffer(req.body)) {
+        res.status(400).json({ error: 'Missing webhook payload.' })
+        return
+      }
+      const payload = req.body.toString('utf8')
+      let event: { type?: string; data?: { email_id?: string; from?: string; to?: string[]; subject?: string } }
+      try {
+        event = verifyResendWebhook(payload, readSvixHeaders(req), env.resendWebhookSecret) as typeof event
+      } catch {
+        res.status(400).json({ error: 'Webhook signature verification failed.' })
+        return
+      }
+      const eventId = req.header('svix-id') || req.header('webhook-id') || ''
+      if (eventId) {
+        const fresh = await rememberWebhookEvent(eventId, String(event.type || 'unknown'))
+        if (!fresh) {
+          res.json({ received: true, duplicate: true })
+          return
+        }
+      }
+      if (event.type === 'email.received' && event.data?.email_id) {
+        const result = await processReceivedEmail({
+          emailId: event.data.email_id,
+          from: event.data.from,
+          to: event.data.to,
+          subject: event.data.subject,
+        })
+        res.json({ received: true, outcome: result.outcome })
+        return
+      }
+      res.json({ received: true, ignored: true })
     }),
   )
   app.use(express.json({ limit: '2mb' }))
@@ -1483,6 +1532,68 @@ export function createApp() {
         }
       }
       res.json({ sent, enabled: publicPushConfig().enabled })
+    }),
+  )
+
+  app.get(
+    '/api/agency-sync',
+    requireAuth,
+    requireFacility,
+    requireScheduleManager,
+    asyncHandler(async (req, res) => {
+      const facility = await withTenant(req.facilityId!, req.userId!, (client) => loadFacility(client, req.facilityId!))
+      const status = await loadAgencySyncStatus(req.facilityId!, req.userId!, facility?.name || 'Building')
+      res.json(status)
+    }),
+  )
+
+  app.post(
+    '/api/agency-sync/address/regenerate',
+    requireAuth,
+    requireFacility,
+    requireAdminView,
+    asyncHandler(async (req, res) => {
+      const facility = await withTenant(req.facilityId!, req.userId!, (client) => loadFacility(client, req.facilityId!))
+      const status = await loadAgencySyncStatus(req.facilityId!, req.userId!, facility?.name || 'Building')
+      if (!status.enabled) {
+        res.status(402).json({ error: 'The AI Staffing Assistant add-on is required to manage this address.' })
+        return
+      }
+      const address = await regenerateInboundAddress(req.facilityId!, facility?.name || 'Building')
+      res.json({ address })
+    }),
+  )
+
+  app.post(
+    '/api/agency-sync/confirmations/:confirmationId/approve',
+    requireAuth,
+    requireFacility,
+    requireScheduleManager,
+    asyncHandler(async (req, res) => {
+      const result = await decideConfirmation({
+        facilityId: req.facilityId!,
+        userId: req.userId!,
+        confirmationId: String(req.params.confirmationId || ''),
+        action: 'approve',
+        edits: req.body ?? {},
+      })
+      res.json(result)
+    }),
+  )
+
+  app.post(
+    '/api/agency-sync/confirmations/:confirmationId/dismiss',
+    requireAuth,
+    requireFacility,
+    requireScheduleManager,
+    asyncHandler(async (req, res) => {
+      const result = await decideConfirmation({
+        facilityId: req.facilityId!,
+        userId: req.userId!,
+        confirmationId: String(req.params.confirmationId || ''),
+        action: 'dismiss',
+      })
+      res.json(result)
     }),
   )
 

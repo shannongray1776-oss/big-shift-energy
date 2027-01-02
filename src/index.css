@@ -1934,6 +1934,63 @@ textarea:focus-visible,
   color: var(--muted);
 }
 
+.agency-address-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.agency-address-row code {
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 0.92rem;
+}
+
+.agency-setup-steps {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+
+.agency-confirm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.agency-confirm-card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--canvas);
+  display: grid;
+  gap: 8px;
+}
+
+.agency-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.agency-edit-grid label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.agency-edit-grid input,
+.agency-edit-grid select {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+
 .kpi-readout .pa-ppd {
   border-left: 1px solid var(--line);
   border-radius: 0;
